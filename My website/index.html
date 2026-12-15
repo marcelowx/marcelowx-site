@@ -4,13 +4,58 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>Marcelowx.com | Bilingual Weather, Climate & Geospatial Science</title>
+  <title>MarceloWXTV | Marcelo Rivera González, Bilingual Meteorologist</title>
   <meta name="description" content="Bilingual weather updates, tropical meteorology, climate storytelling, and geospatial science from meteorologist Marcelo Rivera González. Serving the Rio Grande Valley, South Texas, Puerto Rico, and tropical weather audiences." />
   <meta name="keywords" content="MarceloWXTV, Marcelo Rivera, bilingual meteorologist, Rio Grande Valley weather, South Texas weather, Puerto Rico weather, tropical meteorology, hurricane science, climate change, geospatial science, ArcGIS portfolio" />
   <meta name="author" content="Marcelo Rivera González" />
   <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#050505" />
+  <link rel="canonical" href="https://marcelowx.com/" />
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Link previews (Facebook, Instagram, iMessage, WhatsApp, LinkedIn, X) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MarceloWXTV" />
+  <meta property="og:url" content="https://marcelowx.com/" />
+  <meta property="og:title" content="MarceloWXTV | Marcelo Rivera González, Bilingual Meteorologist" />
+  <meta property="og:description" content="Bilingual weather, tropical meteorology, and geospatial science for the Rio Grande Valley, South Texas, and Puerto Rico." />
+  <meta property="og:image" content="https://marcelowx.com/img/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="MarceloWXTV — Bilingual Meteorologist Marcelo Rivera González" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="es_PR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MarceloWXTV | Marcelo Rivera González, Bilingual Meteorologist" />
+  <meta name="twitter:description" content="Bilingual weather, tropical meteorology, and geospatial science for the Rio Grande Valley, South Texas, and Puerto Rico." />
+  <meta name="twitter:image" content="https://marcelowx.com/img/og-image.jpg" />
+
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+  <link rel="preload" as="image" type="image/webp" href="img/hurricane-radar-bg.webp" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Marcelo Rivera González",
+    "alternateName": "MarceloWXTV",
+    "jobTitle": "Bilingual Meteorologist",
+    "description": "Bilingual meteorologist and science communicator serving the Rio Grande Valley, South Texas, and Puerto Rico.",
+    "url": "https://marcelowx.com/",
+    "image": "https://marcelowx.com/img/marcelo-portrait-640.jpg",
+    "knowsLanguage": ["en", "es"],
+    "knowsAbout": ["Meteorology", "Tropical meteorology", "Hurricanes", "Climate science", "Geospatial science", "GIS"],
+    "sameAs": [
+      "https://www.instagram.com/marcelowxtv/",
+      "https://www.youtube.com/@marcelowxtv",
+      "https://www.facebook.com/profile.php?id=61553970173817",
+      "https://www.tiktok.com/@marcelowxtv"
+    ]
+  }
+  </script>
 
   <style>
     :root {
@@ -59,7 +104,10 @@ header::before {
   inset: 0;
   background:
     linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.78)),
-    url("hurricane-radar-bg.png");
+    url("img/hurricane-radar-bg.jpg");
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.78)),
+    image-set(url("img/hurricane-radar-bg.webp") type("image/webp"), url("img/hurricane-radar-bg.jpg") type("image/jpeg"));
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -92,11 +140,25 @@ header > * {
       text-transform: uppercase;
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      header::before { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+
     header p {
       max-width: 850px;
       margin: 1rem auto 0;
       color: #f1f1f1;
       font-size: 1.1rem;
+    }
+
+    header p.hero-credential {
+      margin-top: 0.6rem;
+      color: #ff6b6b;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
     .hero-buttons {
@@ -156,6 +218,7 @@ header > * {
       max-width: 1100px;
       margin: 0 auto;
       padding: 3rem 1.2rem;
+      scroll-margin-top: 3.2rem;
     }
 
     h2 {
@@ -176,15 +239,65 @@ header > * {
       max-width: 850px;
     }
 
-    .profile-img {
+    /* About: full-length portrait beside the bios */
+    .about-layout {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) 1fr;
+      gap: 1.6rem;
+      align-items: start;
+      margin-top: 1.5rem;
+    }
+
+    .portrait {
+      position: sticky;
+      top: 4.5rem;
+      margin: 0;
+      text-align: center;
+    }
+
+    .portrait img {
       display: block;
-      width: 190px;
-      height: 190px;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1076 / 1913;
       object-fit: cover;
-      border-radius: 50%;
-      margin: 0 auto 1.2rem;
-      border: 4px solid var(--red);
-      box-shadow: 0 0 30px rgba(179, 0, 0, 0.55);
+      margin: 0;
+      border-radius: 18px;
+      border: 3px solid var(--red);
+      box-shadow: 0 0 34px rgba(179, 0, 0, 0.5), 0 18px 40px rgba(0, 0, 0, 0.5);
+      background: #111;
+    }
+
+    .portrait figcaption {
+      margin-top: 0.8rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .portrait figcaption span {
+      display: block;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .about-bios {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+
+    .about-bios .card h3 {
+      margin-top: 0;
+    }
+
+    @media (max-width: 1000px) {
+      .about-bios { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 700px) {
+      .about-layout { grid-template-columns: 1fr; }
+      .portrait { position: static; max-width: 300px; margin: 0 auto; }
     }
 
     .grid {
@@ -192,6 +305,63 @@ header > * {
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 1.2rem;
       margin-top: 1.5rem;
+    }
+
+    /* Four-card rows: 4 across, then 2x2, then stacked (no orphan card) */
+    .grid.grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    @media (max-width: 1000px) {
+      .grid.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .grid.grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .card .button {
+      margin-top: 0.4rem;
+    }
+
+    /* Keep buttons lined up along the bottom of each card */
+    .grid-4 .card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .grid-4 .card .button {
+      margin-top: auto;
+      align-self: flex-start;
+    }
+
+    .season-note {
+      display: none;
+      margin: 1.2rem 0 0;
+      padding: 0.9rem 1.1rem;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-left: 4px solid var(--red-bright);
+      border-radius: 12px;
+      background: rgba(255, 51, 51, 0.08);
+      color: #eee;
+    }
+
+    .season-note.is-visible {
+      display: block;
+    }
+
+    .img-fallback {
+      display: grid;
+      place-items: center;
+      min-height: 220px;
+      margin-top: 1rem;
+      padding: 1.5rem;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      background: #0b0b0b;
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.95rem;
     }
 
     .card {
@@ -224,10 +394,16 @@ header > * {
     }
 
     .social-icons a {
+      display: inline-flex;
       margin: 0 0.6rem;
       color: #fff;
-      font-size: 1.9rem;
       text-decoration: none;
+    }
+
+    .social-icons svg {
+      width: 30px;
+      height: 30px;
+      fill: currentColor;
     }
 
     .social-icons a:hover {
@@ -276,11 +452,18 @@ header > * {
       grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
       gap: 1.4rem;
       margin-top: 1.5rem;
-      align-items: start;
+      align-items: stretch;
     }
 
     .map-card {
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .map-card .map-actions {
+      margin-top: auto;
+      padding-top: 0.4rem;
     }
 
     .map-image {
@@ -323,6 +506,25 @@ header > * {
       resize: vertical;
     }
 
+    form label {
+      display: grid;
+      gap: 0.35rem;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    form input:focus,
+    form textarea:focus,
+    form select:focus {
+      outline: 2px solid var(--red-bright);
+      outline-offset: 1px;
+    }
+
+    .form-hidden {
+      position: absolute;
+      left: -9999px;
+    }
+
     form button {
       padding: 0.9rem 1rem;
       background: var(--red);
@@ -351,15 +553,35 @@ header > * {
         padding: 3rem 1rem 2.5rem;
       }
 
+      header p.hero-credential {
+        font-size: 0.74rem;
+        letter-spacing: 0.04em;
+      }
+
+      /* One swipeable row that stays at the top, instead of a 9-link block */
       nav {
-        position: static;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        mask-image: linear-gradient(90deg, #000 85%, transparent);
+        -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+      }
+
+      nav::-webkit-scrollbar {
+        display: none;
       }
 
       nav a {
-        width: 50%;
-        text-align: center;
-        padding: 0.75rem 0.4rem;
-        font-size: 0.85rem;
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: 0.75rem 0.8rem;
+        font-size: 0.88rem;
+      }
+
+      .portrait {
+        top: auto;
       }
 
       section {
@@ -376,6 +598,7 @@ header > * {
 
   <header>
     <h1>MarceloWXTV</h1>
+    <p class="hero-credential">Meteorologist · NBC23 &amp; CBS4 · <span style="white-space: nowrap">Rio Grande Valley</span></p>
     <p>Bilingual weather, tropical meteorology, climate storytelling, and geospatial science for the Rio Grande Valley, South Texas, Puerto Rico, and beyond.</p>
     <div class="hero-buttons">
       <a class="button" href="#current-weather">Check Current Weather</a>
@@ -399,9 +622,16 @@ header > * {
   <main>
     <section id="about">
       <h2>About Me / Sobre Mí</h2>
-      <img src="BA6173E3-9C06-42F6-893D-423C6AA02779 (2).jpeg?v=3" alt="Meteorologist Marcelo Rivera González" class="profile-img" />
+      <div class="about-layout">
+        <figure class="portrait">
+          <picture>
+            <source type="image/webp" srcset="img/marcelo-portrait-400.webp 400w, img/marcelo-portrait-640.webp 640w, img/marcelo-portrait-960.webp 960w" sizes="(max-width: 700px) 300px, 300px" />
+            <img src="img/marcelo-portrait-640.jpg" srcset="img/marcelo-portrait-400.jpg 400w, img/marcelo-portrait-640.jpg 640w, img/marcelo-portrait-960.jpg 960w" sizes="(max-width: 700px) 300px, 300px" width="640" height="1138" alt="Meteorologist Marcelo Rivera González in the TV weather studio" decoding="async" />
+          </picture>
+          <figcaption>Marcelo Rivera González<span>Bilingual Meteorologist</span><span lang="es">Meteorólogo bilingüe</span></figcaption>
+        </figure>
 
-      <div class="grid">
+      <div class="about-bios">
         <div class="card">
           <h3>English</h3>
 <p>I am Marcelo Rivera González, a bilingual meteorologist and science communicator. My work focuses on clear, useful, and responsible weather information for communities across the Rio Grande Valley, South Texas, Puerto Rico, and audiences interested in tropical meteorology.</p>
@@ -413,7 +643,7 @@ header > * {
 <p>I later worked as a meteorologist and climate change reporter for NBCUniversal in California. Today, I serve as a meteorologist for NBC23 and CBS4 in the Rio Grande Valley, Texas, where I continue my mission of helping people understand the weather and make informed decisions before, during, and after impactful weather events.</p>
         </div>
 
-        <div class="card">
+        <div class="card" lang="es">
           <h3>Español</h3>
 <p>Soy Marcelo Rivera González, meteorólogo bilingüe y comunicador científico. Mi trabajo se enfoca en ofrecer información del tiempo clara, útil y responsable para comunidades del Valle del Río Grande, el sur de Texas, Puerto Rico y audiencias interesadas en la meteorología tropical.</p>
 
@@ -421,8 +651,9 @@ header > * {
 
 <p>Antes de convertirme en meteorólogo, trabajé por casi una década en la administración universitaria, sirviendo como Registrador Universitario en instituciones de educación superior en Puerto Rico y Texas. Esa experiencia moldeó la forma en que comunico hoy: con servicio, claridad, educación e impacto comunitario como prioridad.</p>
 
-<p>Más adelante, trabajé como meteorólogo y reportero de cambio climático para NBCUniversal en California. Actualmente, trabajo como meteorólogo para NBC23 y CBS4 en el Valle del Río Grande, Texas, donde continúo mi misión de ayudar a las personas a entender el tiempo y tomar decisiones informadas antes, durante y después de eventos meteorológicos de impacto.</p>        
+<p>Más adelante, trabajé como meteorólogo y reportero de cambio climático para NBCUniversal en California. Actualmente, trabajo como meteorólogo para NBC23 y CBS4 en el Valle del Río Grande, Texas, donde continúo mi misión de ayudar a las personas a entender el tiempo y tomar decisiones informadas antes, durante y después de eventos meteorológicos de impacto.</p>
         </div>
+      </div>
       </div>
 
       <div class="callout">
@@ -431,10 +662,10 @@ header > * {
       </div>
 
       <div class="social-icons" aria-label="Social media links">
-        <a href="https://www.instagram.com/marcelowxtv/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
-        <a href="https://www.youtube.com/@marcelowxtv" target="_blank" rel="noopener" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
-        <a href="https://www.facebook.com/profile.php?id=61553970173817" target="_blank" rel="noopener" aria-label="Facebook"><i class="fab fa-facebook"></i></a>
-        <a href="https://www.tiktok.com/@marcelowxtv" target="_blank" rel="noopener" aria-label="TikTok"><i class="fab fa-tiktok"></i></a>
+        <a href="https://www.instagram.com/marcelowxtv/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg></a>
+        <a href="https://www.youtube.com/@marcelowxtv" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+        <a href="https://www.facebook.com/profile.php?id=61553970173817" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></a>
+        <a href="https://www.tiktok.com/@marcelowxtv" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a>
       </div>
     </section>
 
@@ -442,7 +673,7 @@ header > * {
       <h2>RGV Weather Focus / Enfoque del Tiempo en el Valle</h2>
       <p class="section-intro">Weather in the Rio Grande Valley can change fast, from extreme heat and humidity to sea breeze storms, tropical moisture, coastal flooding, and hurricane season impacts. This section highlights the local weather themes I track closely.</p>
 
-      <div class="grid">
+      <div class="grid grid-4">
         <div class="card">
           <h3>🌡️ Heat & Humidity</h3>
           <p>Updates focused on heat index, hydration, outdoor safety, and the local impacts of humidity across McAllen, Harlingen, Brownsville, Weslaco, Starr County, and the coast.</p>
@@ -466,11 +697,8 @@ header > * {
       <h2>🌡️ Current Temperatures / Temperaturas Actuales</h2>
       <p class="section-intro">Live temperature snapshots for the Rio Grande Valley, South Texas coast, and Puerto Rico.</p>
 
-     <!-- MarceloWXTV RGV live temperature map
-     Paste the <section> into your page, copy the <style> block into your CSS,
-     and copy the <script> block before </body>. This complete file is also a preview. -->
-
-<section id="rgv-live-temperatures" class="rgv-map-card">
+<!-- MarceloWXTV RGV live temperature map -->
+<div id="rgv-live-temperatures" class="rgv-map-card">
   <div class="rgv-map-topbar">
     <a class="rgv-map-brand" href="#top" aria-label="MarceloWXTV home">
       <span class="brand-slashes">///</span> MarceloWXTV
@@ -482,7 +710,7 @@ header > * {
 
   <div class="rgv-map-heading">
     <div>
-      <h2>Current Temperatures</h2>
+      <h3>Current Temperatures</h3>
       <p>Temperaturas actuales</p>
     </div>
     <button class="rgv-refresh" id="rgv-map-refresh" type="button">
@@ -490,9 +718,7 @@ header > * {
     </button>
   </div>
 
-  <p class="rgv-map-hint">Swipe horizontally on smaller screens to view the full map.</p>
-
-  <div class="rgv-map-scroll" tabindex="0" aria-label="Scrollable Rio Grande Valley temperature map">
+  <div class="rgv-map-scroll">
     <div class="rgv-map-canvas">
       <svg class="rgv-map-svg" viewBox="0 0 1200 620" role="img" aria-labelledby="rgv-map-title rgv-map-description">
         <title id="rgv-map-title">Rio Grande Valley current temperatures</title>
@@ -510,7 +736,7 @@ header > * {
 
         <rect width="1200" height="620" fill="#090c0e" />
 
-        <!-- Four-county outline based on the supplied RGV reference. -->
+        <!-- Starr, Hidalgo, Willacy, and Cameron counties -->
         <g transform="translate(-168 -210) scale(1.2)" class="county-shapes">
           <path class="county" d="M198 355 L230 332 L265 302 L286 255 L550 254 L441 483 L409 484 L384 464 L363 447 L345 429 L324 421 L301 421 L280 418 L266 413 L245 413 L228 410 L227 380 L214 377 L199 366 Z" />
           <path class="county" d="M550 254 L699 255 L699 326 L707 329 L706 358 L694 358 L693 391 L750 399 L750 566 L716 559 L682 564 L656 558 L630 562 L609 556 L578 548 L564 538 L553 531 L542 539 L533 525 L516 523 L506 507 L491 503 L472 510 L456 501 L441 497 L425 485 L409 484 L441 483 Z" />
@@ -538,8 +764,18 @@ header > * {
     </div>
   </div>
 
-  <p class="rgv-map-source">Live observations from the National Weather Service. Map outline follows the provided four-county reference.</p>
-</section>
+  <!-- Phone view: the same readings as easy-to-read tiles under the map -->
+  <ul class="rgv-tiles" aria-label="Rio Grande Valley current temperatures by city">
+    <li><span data-rgv-name>Rio Grande City</span><strong data-rgv-temp="rgc">--°</strong><small data-rgv-cond="rgc"></small></li>
+    <li><span data-rgv-name>McAllen</span><strong data-rgv-temp="mcallen">--°</strong><small data-rgv-cond="mcallen"></small></li>
+    <li><span data-rgv-name>Weslaco</span><strong data-rgv-temp="weslaco">--°</strong><small data-rgv-cond="weslaco"></small></li>
+    <li><span data-rgv-name>Harlingen</span><strong data-rgv-temp="harlingen">--°</strong><small data-rgv-cond="harlingen"></small></li>
+    <li><span data-rgv-name>Brownsville</span><strong data-rgv-temp="brownsville">--°</strong><small data-rgv-cond="brownsville"></small></li>
+    <li><span data-rgv-name>South Padre Island</span><strong data-rgv-temp="spi">--°</strong><small data-rgv-cond="spi"></small></li>
+  </ul>
+
+  <p class="rgv-map-source">Live observations from the National Weather Service · Observaciones en vivo del Servicio Nacional de Meteorología</p>
+</div>
 
 <style>
   .rgv-map-card { overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 16px; background: #090b0d; box-shadow: 0 16px 38px rgba(0,0,0,.38); margin: 1.6rem auto; max-width: 1100px; }
@@ -549,7 +785,7 @@ header > * {
   .rgv-alert-link { display:inline-flex; align-items:center; gap:.5rem; color:#fff; font-weight:800; text-decoration:none; padding:.45rem .8rem; border:1px solid rgba(255,255,255,.2); border-radius:999px; }
   .rgv-alert-link span { color:#ff3333; }
   .rgv-map-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 1.2rem; background:linear-gradient(100deg,rgba(179,0,0,.42),rgba(12,12,12,.94) 60%); }
-  .rgv-map-heading h2 { margin:0; color:#fff; border:0; font-size:clamp(1.15rem,3vw,1.9rem); text-transform:uppercase; font-style:italic; letter-spacing:.015em; }
+  .rgv-map-heading h3 { margin:0; color:#fff; border:0; font-size:clamp(1.15rem,3vw,1.9rem); line-height:1.2; text-transform:uppercase; font-style:italic; letter-spacing:.015em; }
   .rgv-map-heading p { margin:-.2rem 0 0; color:#eee; font-size:1rem; font-style:italic; }
   .rgv-refresh { display:inline-flex; align-items:center; gap:.55rem; flex:0 0 auto; padding:.55rem .8rem; background:#a90000; border:1px solid #ff3333; border-radius:9px; color:#fff; font:inherit; font-size:.86rem; font-weight:800; cursor:pointer; }
   .rgv-refresh:disabled { opacity:.75; cursor:wait; }
@@ -568,43 +804,87 @@ header > * {
   .map-marker small { margin-top:.08rem; color:#f5dddd; font-size:.64rem; white-space:nowrap; }
   .marker-rgc { left:20.5%; top:48.5%; } .marker-mcallen { left:43%; top:64%; } .marker-weslaco { left:57%; top:78%; } .marker-harlingen { left:69%; top:62%; } .marker-brownsville { left:77%; top:91%; } .marker-spi { left:89%; top:57%; }
   .rgv-map-source { margin:0; padding:.65rem 1rem .85rem; color:#aaa; font-size:.78rem; }
-  @media (max-width:700px) { .rgv-map-heading { padding:.75rem .85rem; } .rgv-map-heading p { font-size:.85rem; } .rgv-refresh { max-width:145px; padding:.48rem .58rem; font-size:.72rem; } .rgv-map-hint { display:block; } .rgv-map-canvas { min-width:680px; } }
+  .rgv-tiles { display:none; list-style:none; margin:0; padding:.8rem .8rem 0; gap:.55rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rgv-tiles li { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 .5rem; padding:.55rem .7rem; border:1px solid rgba(255,72,81,.55); border-left:4px solid #ff3333; border-radius:10px; background:#121517; }
+  .rgv-tiles span { font-size:.82rem; font-weight:800; line-height:1.2; }
+  .rgv-tiles strong { grid-row:span 2; font-size:1.45rem; font-weight:900; }
+  .rgv-tiles small { color:#bbb; font-size:.7rem; line-height:1.2; }
+  @media (max-width:700px) {
+    .rgv-map-heading { padding:.75rem .85rem; } .rgv-map-heading p { font-size:.85rem; }
+    .rgv-refresh { max-width:145px; padding:.48rem .58rem; font-size:.72rem; }
+    /* Map fits the screen; markers show just the temperature, names are in the tiles below */
+    .rgv-map-canvas { min-width:0; }
+    .map-marker { min-width:0; padding:.14rem .36rem; border-radius:7px; }
+    .map-marker strong { font-size:.9rem; }
+    .map-marker span, .map-marker small { display:none; }
+    .map-marker::after { height:8px; }
+    .county-label { font-size:30px; }
+    .rgv-tiles { display:grid; }
+  }
 </style>
 
 <script>
 (() => {
+  // Preferred stations for each city, nearest first. Rio Grande City has no NWS
+  // airport station, so it uses La Puerta (FART2, ~9 km away) before falling back.
   const locations = [
-    { slug: "rgc", lat: 26.3798, lon: -98.8203 },
-    { slug: "mcallen", lat: 26.2034, lon: -98.2300 },
-    { slug: "weslaco", lat: 26.1595, lon: -97.9908 },
-    { slug: "harlingen", lat: 26.1906, lon: -97.6961 },
-    { slug: "brownsville", lat: 25.9017, lon: -97.4975 },
-    { slug: "spi", lat: 26.1118, lon: -97.1681 }
+    { slug: "rgc", lat: 26.3798, lon: -98.8203, stations: ["FART2", "KEBG", "KMFE"] },
+    { slug: "mcallen", lat: 26.2034, lon: -98.2300, stations: ["KMFE", "KEBG", "KTXW"] },
+    { slug: "weslaco", lat: 26.1595, lon: -97.9908, stations: ["KTXW", "KMFE", "KHRL"] },
+    { slug: "harlingen", lat: 26.1906, lon: -97.6961, stations: ["KHRL", "KTXW", "KBRO"] },
+    { slug: "brownsville", lat: 25.9017, lon: -97.4975, stations: ["KBRO", "KPIL", "KHRL"] },
+    { slug: "spi", lat: 26.1118, lon: -97.1681, stations: ["KPIL", "KBRO"] }
   ];
 
   const apiHeaders = { Accept: "application/geo+json" };
+  const MAX_AGE_MS = 2 * 60 * 60 * 1000; // ignore readings older than 2 hours
 
-  async function latestObservation(location) {
+  async function readStation(stationId) {
+    const response = await fetch(`https://api.weather.gov/stations/${stationId}/observations/latest`, { headers: apiHeaders, cache: "no-store" });
+    if (!response.ok) return null;
+    const observation = await response.json();
+    const props = observation?.properties || {};
+    const metricValue = props.temperature?.value;
+    if (typeof metricValue !== "number") return null;
+    if (props.timestamp && Date.now() - Date.parse(props.timestamp) > MAX_AGE_MS) return null;
+    return { temperature: Math.round((metricValue * 9 / 5) + 32), condition: props.textDescription || "" };
+  }
+
+  async function nearbyStations(location) {
     const point = await fetch(`https://api.weather.gov/points/${location.lat},${location.lon}`, { headers: apiHeaders, cache: "no-store" });
-    if (!point.ok) throw new Error("Point lookup failed");
+    if (!point.ok) return [];
     const pointData = await point.json();
     const stations = await fetch(pointData.properties.observationStations, { headers: apiHeaders, cache: "no-store" });
-    if (!stations.ok) throw new Error("Station lookup failed");
+    if (!stations.ok) return [];
     const stationData = await stations.json();
+    return (stationData.features || []).map((f) => f?.properties?.stationIdentifier).filter(Boolean).slice(0, 4);
+  }
 
-    for (const feature of (stationData.features || []).slice(0, 4)) {
-      const stationId = feature?.properties?.stationIdentifier;
-      if (!stationId) continue;
+  async function latestObservation(location) {
+    for (const stationId of location.stations) {
       try {
-        const response = await fetch(`https://api.weather.gov/stations/${stationId}/observations/latest`, { headers: apiHeaders, cache: "no-store" });
-        if (!response.ok) continue;
-        const observation = await response.json();
-        const metricValue = observation?.properties?.temperature?.value;
-        if (typeof metricValue !== "number") continue;
-        return { temperature: Math.round((metricValue * 9 / 5) + 32), condition: observation.properties.textDescription || "" };
-      } catch (_) { /* Try the next nearby station. */ }
+        const reading = await readStation(stationId);
+        if (reading) return reading;
+      } catch (_) { /* Try the next station. */ }
+    }
+    // Last resort: ask the NWS which stations are nearby.
+    for (const stationId of await nearbyStations(location).catch(() => [])) {
+      if (location.stations.includes(stationId)) continue;
+      try {
+        const reading = await readStation(stationId);
+        if (reading) return reading;
+      } catch (_) { /* Try the next station. */ }
     }
     throw new Error("No observation available");
+  }
+
+  function setReading(slug, tempText, conditionText) {
+    const temp = document.getElementById(`rgv-temp-${slug}`);
+    const condition = document.getElementById(`rgv-condition-${slug}`);
+    if (temp) temp.textContent = tempText;
+    if (condition) condition.textContent = conditionText;
+    document.querySelectorAll(`[data-rgv-temp="${slug}"]`).forEach((el) => { el.textContent = tempText; });
+    document.querySelectorAll(`[data-rgv-cond="${slug}"]`).forEach((el) => { el.textContent = conditionText; });
   }
 
   async function refreshMap() {
@@ -614,15 +894,13 @@ header > * {
     if (updated) updated.textContent = "Updating…";
 
     await Promise.all(locations.map(async (location) => {
-      const temp = document.getElementById(`rgv-temp-${location.slug}`);
-      const condition = document.getElementById(`rgv-condition-${location.slug}`);
       try {
         const current = await latestObservation(location);
-        temp.textContent = `${current.temperature}°`;
-        condition.textContent = current.condition;
+        setReading(location.slug, `${current.temperature}°`, current.condition);
       } catch (_) {
-        if (temp.textContent === "--°") temp.textContent = "—°";
-        condition.textContent = "";
+        // Keep the last good reading if there is one; otherwise say it's unavailable.
+        const temp = document.getElementById(`rgv-temp-${location.slug}`);
+        if (temp && temp.textContent === "--°") setReading(location.slug, "N/A", "No data");
       }
     }));
 
@@ -636,7 +914,7 @@ header > * {
   window.setInterval(refreshMap, 10 * 60 * 1000);
 })();
 </script>
-<!-- PUERTO RICO — extracted from the APPROVED image; no external map image -->
+<!-- PUERTO RICO live temperature map -->
 <div id="marcelo-pr" style="max-width:1100px;margin:22px auto;background:#06111f;border-radius:12px;overflow:hidden">
 <style>
 #marcelo-pr svg{width:100%;height:auto;display:block}
@@ -678,16 +956,18 @@ const data=await r.json(),arr=Array.isArray(data)?data:[data];
 if(arr.length!==8)throw Error('Missing readings');
 arr.forEach((d,i)=>{let v=d.current?.temperature_2m;root.querySelector('#pr-'+ids[i]).textContent=Number.isFinite(v)?Math.round(v)+'°':'--°'});
 root.querySelector('#pr-clock').textContent='UPDATED '+new Date().toLocaleTimeString('en-US',{timeZone:'America/Puerto_Rico',hour:'numeric',minute:'2-digit'})+' AST';
-root.querySelector('#pr-state').textContent='Open-Meteo estimated current temperatures (°F) • Refreshes every 15 minutes';
+root.querySelector('#pr-state').textContent='Estimated temperatures (°F) from Open-Meteo · Temperaturas estimadas (°F) de Open-Meteo';
 }catch(e){root.querySelector('#pr-clock').textContent='DATA UNAVAILABLE';root.querySelector('#pr-state').textContent='Live temperature data temporarily unavailable';console.warn(e)}
 }
 refresh();setInterval(refresh,900000);
 })();
 </script>
 <!-- END PUERTO RICO -->
+    </section>
+
     <section id="radar">
       <h2>🛰️ Radar & Weather Maps / Mapas y Radares</h2>
-      <p class="section-intro">.</p>
+      <p class="section-intro">Live radar loops, satellite imagery, and national forecast maps from NOAA and the National Weather Service.<br /><span lang="es">Radares, imágenes de satélite y mapas de pronóstico en vivo de NOAA y el Servicio Nacional de Meteorología.</span></p>
 
 <div class="card map-card">
   <h3>🌩️ National Rain & Thunder Map</h3>
@@ -721,7 +1001,7 @@ refresh();setInterval(refresh,900000);
       <div class="map-grid">
         <div class="card map-card">
           <h3>📡 Brownsville / RGV Radar Loop</h3>
-          <img class="map-image" src="https://radar.weather.gov/ridge/standard/KBRO_loop.gif" alt="Brownsville and Rio Grande Valley radar loop" />
+          <img class="map-image" src="https://radar.weather.gov/ridge/standard/KBRO_loop.gif" alt="Brownsville and Rio Grande Valley radar loop" width="600" height="550" loading="lazy" decoding="async" data-fallback-link="https://radar.weather.gov/station/KBRO/standard" />
           <p>Best quick radar view for the Rio Grande Valley and Deep South Texas.</p>
           <div class="map-actions">
             <a class="button" href="https://radar.weather.gov/station/KBRO/standard" target="_blank" rel="noopener">Open Interactive KBRO Radar</a>
@@ -730,7 +1010,7 @@ refresh();setInterval(refresh,900000);
 
         <div class="card map-card">
           <h3>🇵🇷 Puerto Rico Radar Loop</h3>
-          <img class="map-image" src="https://radar.weather.gov/ridge/standard/TJUA_loop.gif" alt="Puerto Rico radar loop" />
+          <img class="map-image" src="https://radar.weather.gov/ridge/standard/TJUA_loop.gif" alt="Puerto Rico radar loop" width="600" height="550" loading="lazy" decoding="async" data-fallback-link="https://radar.weather.gov/station/TJUA/standard" />
           <p>Radar loop for Puerto Rico and nearby Caribbean waters.</p>
           <div class="map-actions">
             <a class="button" href="https://radar.weather.gov/station/TJUA/standard" target="_blank" rel="noopener">Open Interactive TJUA Radar</a>
@@ -739,7 +1019,7 @@ refresh();setInterval(refresh,900000);
 
         <div class="card map-card">
           <h3>🌎 National Forecast Map</h3>
-          <img class="map-image" src="https://www.wpc.ncep.noaa.gov/noaa/noaad1.gif" alt="NOAA national forecast map" />
+          <img class="map-image" src="https://www.wpc.ncep.noaa.gov/noaa/noaad1.gif" alt="NOAA national forecast map" width="887" height="640" loading="lazy" decoding="async" data-fallback-link="https://www.wpc.ncep.noaa.gov/" />
           <p>Official national forecast map from NOAA's Weather Prediction Center.</p>
           <div class="map-actions">
             <a class="button" href="https://www.wpc.ncep.noaa.gov/" target="_blank" rel="noopener">Open WPC Forecasts</a>
@@ -748,10 +1028,10 @@ refresh();setInterval(refresh,900000);
 
         <div class="card map-card">
           <h3>🛰️ Atlantic Satellite View</h3>
-          <img class="map-image" src="https://cdn.star.nesdis.noaa.gov/GOES16/ABI/SECTOR/taw/Sandwich/GOES16-TAW-Sandwich-900x540.gif" alt="GOES Atlantic satellite loop" />
+          <img class="map-image" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/Sandwich/GOES19-TAW-Sandwich-900x540.gif" alt="GOES-East Atlantic satellite loop" width="900" height="540" loading="lazy" decoding="async" data-fallback-link="https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G19&amp;sector=taw" />
           <p>Satellite view for monitoring tropical waves, moisture, and systems across the tropical Atlantic.</p>
           <div class="map-actions">
-            <a class="button" href="https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G16&sector=taw" target="_blank" rel="noopener">Open NOAA Satellite</a>
+            <a class="button" href="https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G19&amp;sector=taw" target="_blank" rel="noopener">Open NOAA Satellite</a>
           </div>
         </div>
       </div>
@@ -760,18 +1040,22 @@ refresh();setInterval(refresh,900000);
     <section id="tropical">
       <h2>🌀 Tropical Weather Center / Centro de Meteorología Tropical</h2>
       <p class="section-intro">A bilingual hub for hurricane science, tropical outlooks, and preparedness education. The goal is simple: useful tropical information without fear-based hype.</p>
+      <p class="season-note" id="season-note">
+        <strong>Off-season / Fuera de temporada:</strong> The Atlantic hurricane season runs June 1 – November 30. Tropical development is rare until then, but it's a great time to make your hurricane plan.<br />
+        <span lang="es">La temporada de huracanes del Atlántico va del 1 de junio al 30 de noviembre. Ahora es un buen momento para preparar tu plan.</span>
+      </p>
 
       <div class="grid">
         <div class="card">
           <h3>🗺️ Atlantic Tropical Weather Outlook</h3>
-          <img src="https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png" alt="National Hurricane Center Atlantic Tropical Weather Outlook" />
-          <p><a href="https://www.nhc.noaa.gov/gtwo.php?basin=atlc&fdays=7" target="_blank" rel="noopener">Open the latest NHC Atlantic outlook</a></p>
+          <img src="https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png" alt="National Hurricane Center Atlantic Tropical Weather Outlook" width="900" height="665" loading="lazy" decoding="async" data-fallback-link="https://www.nhc.noaa.gov/gtwo.php?basin=atlc&amp;fdays=7" />
+          <p>The National Hurricane Center's 7-day outlook for areas to watch in the Atlantic. <a href="https://www.nhc.noaa.gov/gtwo.php?basin=atlc&amp;fdays=7" target="_blank" rel="noopener">Open the latest NHC Atlantic outlook</a></p>
         </div>
 
         <div class="card">
           <h3>💨 Tropical Wind Shear</h3>
-          <img src="https://tropic.ssec.wisc.edu/real-time/atlantic/winds/wg8shr.GIF" alt="Tropical Atlantic wind shear map" />
-          <p>Wind shear is one of the key atmospheric factors that can limit or support tropical development.</p>
+          <img src="https://tropic.ssec.wisc.edu/real-time/atlantic/winds/wg8shr.GIF" alt="Tropical Atlantic wind shear map" width="900" height="680" loading="lazy" decoding="async" data-fallback-link="https://tropic.ssec.wisc.edu/" />
+          <p>Wind shear is one of the key atmospheric factors that can limit or support tropical development. <a href="https://tropic.ssec.wisc.edu/" target="_blank" rel="noopener">Open CIMSS Tropical Cyclones</a></p>
         </div>
       </div>
 
@@ -831,7 +1115,7 @@ refresh();setInterval(refresh,900000);
   }
 </style>
 
-<section id="atlantic-climatology-fixed">
+<div id="atlantic-climatology-fixed">
   <div class="card">
     <h3>📊 Atlantic Hurricane Season Climatology / Climatología de la Temporada de Huracanes del Atlántico</h3>
 
@@ -840,36 +1124,37 @@ refresh();setInterval(refresh,900000);
     <div class="climo-month-grid">
       <div class="climo-month">
         <h3>June / Junio</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_jun.jpg" alt="June Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_jun.jpg" alt="June Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
 
       <div class="climo-month">
         <h3>July / Julio</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_jul.jpg" alt="July Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_jul.jpg" alt="July Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
 
       <div class="climo-month">
         <h3>August / Agosto</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_aug.jpg" alt="August Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_aug.jpg" alt="August Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
 
       <div class="climo-month">
         <h3>September / Septiembre</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_sep.jpg" alt="September Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_sep.jpg" alt="September Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
 
       <div class="climo-month">
         <h3>October / Octubre</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_oct.jpg" alt="October Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_oct.jpg" alt="October Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
 
       <div class="climo-month">
         <h3>November / Noviembre</h3>
-        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_nov.jpg" alt="November Atlantic named storm climatology" />
+        <img src="https://www.nhc.noaa.gov/climo/images/2021climo/atl_climo_ns_nov.jpg" alt="November Atlantic named storm climatology" width="3300" height="2550" loading="lazy" decoding="async" />
       </div>
     </div>
   </div>
-</section>
+</div>
+    </section>
 
     <section id="portfolio">
       <h2>🗺️ ArcGIS & Geospatial Portfolio</h2>
@@ -879,7 +1164,7 @@ refresh();setInterval(refresh,900000);
         <div class="card">
           <h3>Hurricane Flood Risk Mapping</h3>
           <p>Geospatial analysis focused on hurricane flood risk in the Rio Grande Valley, including Cameron, Hidalgo, Willacy, and Starr counties.</p>
-          <a href="https://storymaps.arcgis.com/stories/b76d486e1d8b40f580b51e5eb0188f08">View ArcGIS StoryMap</a>
+          <a class="button" href="https://storymaps.arcgis.com/stories/b76d486e1d8b40f580b51e5eb0188f08" target="_blank" rel="noopener">View ArcGIS StoryMap</a>
         </div>
         <div class="card">
           <h3>Climate & Community Risk</h3>
@@ -896,7 +1181,7 @@ refresh();setInterval(refresh,900000);
       <h2>🎥 Weather Videos & Social Media</h2>
       <p class="section-intro">Follow MarceloWXTV for bilingual, simple, and practical weather explainers, tropical updates, hurricane science, and local RGV forecasts.</p>
 
-      <div class="grid">
+      <div class="grid grid-4">
         <div class="card">
           <h3>TikTok</h3>
           <p>Short weather explainers, tropical updates, and RGV-focused weather content.</p>
@@ -924,7 +1209,7 @@ refresh();setInterval(refresh,900000);
       <h2>🤝 Services & Collaborations / Servicios y Colaboraciones</h2>
       <p class="section-intro">Available for bilingual weather communication, educational presentations, community events, climate storytelling, and geospatial science projects.</p>
 
-      <div class="grid">
+      <div class="grid grid-4">
         <div class="card">
           <h3>School & Community Visits</h3>
           <p>Weather, hurricanes, climate, and STEM presentations for schools, community groups, and public events.</p>
@@ -948,18 +1233,29 @@ refresh();setInterval(refresh,900000);
       <h2>Contact / Contacto</h2>
       <p class="section-intro">For collaborations, school visits, weather services, media projects, GIS work, or general messages, use the form below.</p>
 
-      <form name="contact" method="POST" data-netlify="true">
+      <form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
         <input type="hidden" name="form-name" value="contact" />
-        <input type="text" name="name" placeholder="Your Name / Nombre" required />
-        <input type="email" name="email" placeholder="Your Email / Correo electrónico" required />
-        <select name="topic" aria-label="Message topic">
+        <p class="form-hidden" aria-hidden="true">
+          <label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label>
+        </p>
+        <label>Name / Nombre
+          <input type="text" name="name" autocomplete="name" placeholder="Your name / Tu nombre" required />
+        </label>
+        <label>Email / Correo electrónico
+          <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required />
+        </label>
+        <label>Topic / Tema
+        <select name="topic">
           <option value="General message">General message / Mensaje general</option>
           <option value="School or community visit">School or community visit / Visita escolar o comunitaria</option>
           <option value="Weather services">Weather services / Servicios del tiempo</option>
           <option value="GIS or climate project">GIS or climate project / Proyecto GIS o climático</option>
           <option value="Media collaboration">Media collaboration / Colaboración de medios</option>
         </select>
-        <textarea name="message" placeholder="Your Message / Tu mensaje" required></textarea>
+        </label>
+        <label>Message / Mensaje
+          <textarea name="message" placeholder="How can I help? / ¿Cómo te puedo ayudar?" required></textarea>
+        </label>
         <button type="submit">Send Message / Enviar Mensaje</button>
       </form>
     </section>
@@ -971,46 +1267,45 @@ refresh();setInterval(refresh,900000);
   </footer>
 
   <script>
-    const weatherLocations = [
-      { name: "McAllen", id: "weather-mcallen", lat: 26.2034, lon: -98.2300 },
-      { name: "Harlingen", id: "weather-harlingen", lat: 26.1906, lon: -97.6961 },
-      { name: "Brownsville", id: "weather-brownsville", lat: 25.9017, lon: -97.4975 },
-      { name: "Weslaco", id: "weather-weslaco", lat: 26.1595, lon: -97.9908 },
-      { name: "Rio Grande City", id: "weather-rio-grande-city", lat: 26.3798, lon: -98.8203 },
-      { name: "South Padre Island", id: "weather-south-padre", lat: 26.1118, lon: -97.1681 },
-      { name: "San Juan, PR", id: "weather-san-juan", lat: 18.4655, lon: -66.1057 },
-      { name: "Corpus Christi", id: "weather-corpus", lat: 27.8006, lon: -97.3964 }
-    ];
-
-    async function fetchWeather(location) {
-      const widget = document.getElementById(location.id);
-      if (!widget) return;
-
-      try {
-        const pointResponse = await fetch(`https://api.weather.gov/points/${location.lat},${location.lon}`);
-        if (!pointResponse.ok) throw new Error("NWS point request failed");
-
-        const pointData = await pointResponse.json();
-        const hourlyUrl = pointData?.properties?.forecastHourly;
-        if (!hourlyUrl) throw new Error("Hourly forecast URL unavailable");
-
-        const forecastResponse = await fetch(hourlyUrl);
-        if (!forecastResponse.ok) throw new Error("NWS forecast request failed");
-
-        const forecastData = await forecastResponse.json();
-        const currentPeriod = forecastData?.properties?.periods?.[0];
-        if (!currentPeriod) throw new Error("Forecast period unavailable");
-
-        widget.querySelector(".temp").textContent = `${currentPeriod.temperature}°${currentPeriod.temperatureUnit}`;
-        widget.querySelector(".desc").textContent = currentPeriod.shortForecast;
-      } catch (error) {
-        widget.querySelector(".temp").textContent = "Tap below";
-        widget.querySelector(".desc").textContent = "Live data did not load here, but the official NWS page is available.";
-      }
-    }
-
-    weatherLocations.forEach(fetchWeather);
     document.getElementById("year").textContent = new Date().getFullYear();
+
+    // Off-season note for the Tropical section (Dec 1 – May 31)
+    (() => {
+      const month = new Date().getMonth(); // 0 = January
+      if (month === 11 || month <= 4) {
+        document.getElementById("season-note")?.classList.add("is-visible");
+      }
+    })();
+
+    // If an outside weather image fails (NOAA/NWS servers hiccup), retry once,
+    // then show a tidy message with a link instead of a broken-image icon.
+    (() => {
+      function showFallback(img) {
+        const box = document.createElement("div");
+        box.className = "img-fallback";
+        const link = img.dataset.fallbackLink;
+        box.innerHTML = "Image temporarily unavailable · Imagen no disponible por el momento" +
+          (link ? '<br /><a href="' + link + '" target="_blank" rel="noopener">View it at the source / Ver en la fuente</a>' : "");
+        img.replaceWith(box);
+      }
+
+      function handleError(img) {
+        if (!img.dataset.retried) {
+          img.dataset.retried = "1";
+          const original = img.currentSrc || img.src;
+          setTimeout(() => {
+            img.src = original + (original.includes("?") ? "&" : "?") + "retry=" + Date.now();
+          }, 2500);
+        } else {
+          showFallback(img);
+        }
+      }
+
+      document.querySelectorAll("img[data-fallback-link], #atlantic-climatology-fixed img").forEach((img) => {
+        img.addEventListener("error", () => handleError(img));
+        if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) handleError(img);
+      });
+    })();
   </script>
 </body>
 </html>
