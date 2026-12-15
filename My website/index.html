@@ -335,17 +335,26 @@ header > * {
       align-self: flex-start;
     }
 
-    /* Videos: featured YouTube + TikTok shorts, heights matched on desktop */
-    .video-layout {
+    /* Videos: three vertical players (newest YouTube Short + TikToks) */
+    .video-strip {
       display: grid;
-      grid-template-columns: minmax(0, 1.53fr) minmax(0, 1fr);
-      gap: 1.4rem;
-      align-items: start;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.8rem 1rem;
+      max-width: 920px;
       margin-top: 1.5rem;
+      align-items: start;
     }
 
+    .vs-yt-label { grid-column: 1; grid-row: 1; }
+    .vs-yt { grid-column: 1; grid-row: 2; }
+    .vs-yt-more { grid-column: 1; grid-row: 3; }
+    .vs-tt-label { grid-column: 2 / 4; grid-row: 1; }
+    .vs-tt1 { grid-column: 2; grid-row: 2; }
+    .vs-tt2 { grid-column: 3; grid-row: 2; }
+    .vs-tt-more { grid-column: 2 / 4; grid-row: 3; }
+
     .video-label {
-      margin: 0 0 0.6rem;
+      margin: 0;
       font-weight: 800;
       color: #fff;
     }
@@ -362,6 +371,7 @@ header > * {
       border: 1px solid var(--line);
       border-left: 4px solid var(--red);
       background: #0b0b0b;
+      aspect-ratio: 9 / 16;
     }
 
     .video-frame iframe {
@@ -374,18 +384,11 @@ header > * {
       border-radius: 0;
     }
 
-    .video-frame-wide { aspect-ratio: 16 / 9; }
-    .video-frame-tall { aspect-ratio: 9 / 16; }
-
-    .shorts-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.8rem;
-    }
+    .video-label { align-self: end; }
 
     .video-more {
       display: inline-block;
-      margin-top: 0.7rem;
+      margin-top: 0.1rem;
       font-weight: 700;
       text-decoration: none;
     }
@@ -428,9 +431,12 @@ header > * {
       fill: currentColor;
     }
 
-    @media (max-width: 900px) {
-      .video-layout { grid-template-columns: 1fr; }
-      .video-shorts { max-width: 560px; }
+    @media (max-width: 700px) {
+      .video-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .vs-yt-label, .vs-yt-more, .vs-tt-label, .vs-tt-more { grid-column: 1 / -1; grid-row: auto; }
+      .vs-yt { grid-column: 1 / -1; grid-row: auto; justify-self: center; width: min(100%, 280px); }
+      .vs-tt1, .vs-tt2 { grid-column: auto; grid-row: auto; }
+      .vs-tt-label { margin-top: 0.8rem; }
     }
 
     .season-note {
@@ -1279,29 +1285,24 @@ refresh();setInterval(refresh,900000);
       <h2>🎥 Weather Videos / Videos del Tiempo</h2>
       <p class="section-intro">Bilingual, simple, and practical weather explainers, tropical updates, hurricane science, and local RGV forecasts.<br /><span lang="es">Explicaciones del tiempo bilingües, sencillas y prácticas, actualizaciones del trópico y pronósticos para el Valle.</span></p>
 
-      <div class="video-layout">
-        <div class="video-featured">
-          <p class="video-label">Latest video <span lang="es">· Último video</span></p>
-          <!-- Always shows the newest long-form upload on youtube.com/@marcelowxtv (no updates needed) -->
-          <div class="video-frame video-frame-wide">
-            <iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=UULF-2IFehFse-CisJiPlqO9QA&amp;rel=0" title="Latest MarceloWXTV video on YouTube" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-          </div>
-          <a class="video-more" href="https://www.youtube.com/@marcelowxtv/videos" target="_blank" rel="noopener">More on YouTube / Más en YouTube →</a>
+      <!-- Row of three vertical players. DOM order = phone order; desktop places them side by side. -->
+      <div class="video-strip">
+        <p class="video-label vs-yt-label">Newest on YouTube <span lang="es">· Lo más nuevo</span></p>
+        <!-- Always shows the newest YouTube Short from @marcelowxtv (no updates needed) -->
+        <div class="video-frame vs-yt">
+          <iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=UUSH-2IFehFse-CisJiPlqO9QA&amp;rel=0" title="Newest MarceloWXTV video on YouTube" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
+        <a class="video-more vs-yt-more" href="https://www.youtube.com/@marcelowxtv" target="_blank" rel="noopener">More on YouTube / Más en YouTube →</a>
 
-        <div class="video-shorts">
-          <p class="video-label">On TikTok <span lang="es">· En TikTok</span></p>
-          <!-- To swap a TikTok, replace the long number after /player/v1/ with the new video's number -->
-          <div class="shorts-row">
-            <div class="video-frame video-frame-tall">
-              <iframe src="https://www.tiktok.com/player/v1/7716237058389626143?music_info=0&amp;description=0&amp;rel=0" title="MarceloWXTV TikTok: El Niño and sea surface temperatures" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
-            </div>
-            <div class="video-frame video-frame-tall">
-              <iframe src="https://www.tiktok.com/player/v1/7716254621567651102?music_info=0&amp;description=0&amp;rel=0" title="MarceloWXTV TikTok: El Niño, primer episodio" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
-            </div>
-          </div>
-          <a class="video-more" href="https://www.tiktok.com/@marcelowxtv" target="_blank" rel="noopener">More on TikTok / Más en TikTok →</a>
+        <p class="video-label vs-tt-label">On TikTok <span lang="es">· En TikTok</span></p>
+        <!-- To swap a TikTok, replace the long number after /player/v1/ with the new video's number -->
+        <div class="video-frame vs-tt1">
+          <iframe src="https://www.tiktok.com/player/v1/7716237058389626143?music_info=0&amp;description=0&amp;rel=0" title="MarceloWXTV TikTok: El Niño and sea surface temperatures" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
         </div>
+        <div class="video-frame vs-tt2">
+          <iframe src="https://www.tiktok.com/player/v1/7716254621567651102?music_info=0&amp;description=0&amp;rel=0" title="MarceloWXTV TikTok: El Niño, primer episodio" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        </div>
+        <a class="video-more vs-tt-more" href="https://www.tiktok.com/@marcelowxtv" target="_blank" rel="noopener">More on TikTok / Más en TikTok →</a>
       </div>
 
       <div class="follow-row" aria-label="Follow MarceloWXTV">
