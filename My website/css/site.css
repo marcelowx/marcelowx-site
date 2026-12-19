@@ -834,7 +834,7 @@ nav a[aria-current="page"] {
 }
 
 .page-header .hero-credential {
-  margin: 0.35rem 0 0;
+  margin: 0.35rem auto 0;
 }
 
 .blog-index h1,

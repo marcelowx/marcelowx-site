@@ -83,8 +83,17 @@ def post_paths(post):
     return {"en": f"/blog/{post['slug_en']}/", "es": f"/es/blog/{post['slug_es']}/"}
 
 
-def thumb(post):
-    return f"https://i.ytimg.com/vi/{post['youtube_id']}/hqdefault.jpg"
+def video(post, lang):
+    """The video for this language: a post may give each language its own
+    youtube_id / video_title / video_date, or share one at the top level."""
+    p = post[lang]
+    return (p.get("youtube_id", post.get("youtube_id")),
+            p.get("video_title", post.get("video_title")),
+            p.get("video_date", post.get("video_date")))
+
+
+def thumb(post, lang="en"):
+    return f"https://i.ytimg.com/vi/{video(post, lang)[0]}/hqdefault.jpg"
 
 
 def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, schema, active_blog=True):
@@ -170,7 +179,7 @@ def build_post(post, lang):
     t = T[lang]
     p = post[lang]
     paths = post_paths(post)
-    yt = post["youtube_id"]
+    yt, video_title, video_date = video(post, lang)
     social = " · ".join(f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in SOCIAL)
     body = f"""    <article class="post">
       <a class="post-back" href="{t['blog']}">{t['back']}</a>
@@ -180,7 +189,7 @@ def build_post(post, lang):
       <div class="post-layout">
         <figure class="post-video">
           <div class="video-frame">
-            <iframe src="https://www.youtube-nocookie.com/embed/{yt}?rel=0" title="{esc(post['video_title'])}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+            <iframe src="https://www.youtube-nocookie.com/embed/{yt}?rel=0" title="{esc(video_title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
           </div>
           <figcaption><a href="https://www.youtube.com/shorts/{yt}" target="_blank" rel="noopener">{t['watch']} →</a></figcaption>
         </figure>
@@ -200,21 +209,21 @@ def build_post(post, lang):
         "datePublished": post["date"],
         "dateModified": post.get("updated", post["date"]),
         "mainEntityOfPage": f"{BASE}{paths[lang]}",
-        "image": thumb(post),
+        "image": thumb(post, lang),
         "author": person(),
         "publisher": {"@type": "Person", "name": "Marcelo Rivera González", "url": f"{BASE}/"},
         "video": {
             "@type": "VideoObject",
-            "name": post["video_title"],
+            "name": video_title,
             "description": p["description"],
-            "thumbnailUrl": thumb(post),
-            "uploadDate": post["video_date"],
+            "thumbnailUrl": thumb(post, lang),
+            "uploadDate": video_date,
             "embedUrl": f"https://www.youtube.com/embed/{yt}",
             "url": f"https://www.youtube.com/shorts/{yt}",
         },
     }
     out = page(lang, title=f"{p['title']} | MarceloWXTV", description=p["description"], path=paths[lang],
-               alt_paths=paths, og_image=thumb(post), og_type="article", body=body, schema=schema)
+               alt_paths=paths, og_image=thumb(post, lang), og_type="article", body=body, schema=schema)
     dest = os.path.join(SITE, paths[lang].strip("/"), "index.html")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(out)
@@ -225,7 +234,7 @@ def card(post, lang, heading="h2"):
     p = post[lang]
     href = post_paths(post)[lang]
     return f"""        <a class="post-card" href="{href}">
-          <img src="{thumb(post)}" alt="" width="480" height="360" loading="lazy" decoding="async" />
+          <img src="{thumb(post, lang)}" alt="" width="480" height="360" loading="lazy" decoding="async" />
           <div>
             <{heading}>{esc(p['title'])}</{heading}>
             <p class="post-meta"><time datetime="{post['date']}">{fmt_date(post['date'], lang)}</time></p>
@@ -308,7 +317,8 @@ def build_sitemap(posts):
 
 def main():
     posts = json.load(open(os.path.join(ROOT, "tools", "posts.json"), encoding="utf-8"))
-    posts.sort(key=lambda p: p["date"], reverse=True)
+    # Newest first; posts with the same date keep the order they were added (latest added first)
+    posts = [p for _, p in sorted(enumerate(posts), key=lambda ip: (ip[1]["date"], ip[0]), reverse=True)]
     for post in posts:
         for lang in ("en", "es"):
             build_post(post, lang)
