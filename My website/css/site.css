@@ -969,3 +969,56 @@ nav a[aria-current="page"] {
   .post-card { grid-template-columns: 110px minmax(0, 1fr); gap: 0.8rem; }
   .post-card p:not(.post-meta) { display: none; }
 }
+
+/* ---------- Newsletter signup ---------- */
+.newsletter-box {
+  padding: 1.6rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--red);
+  border-radius: 16px;
+  background: #0e0e0e;
+}
+
+.newsletter-box h2 {
+  margin-top: 0;
+}
+
+.newsletter-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: end;
+}
+
+.newsletter-form input,
+.newsletter-form button {
+  height: 3.1rem;
+}
+
+.newsletter-form button {
+  padding: 0 1.6rem;
+}
+
+.newsletter-compact {
+  margin-top: 2rem;
+}
+
+.newsletter-compact h2 {
+  font-size: 1.2rem;
+}
+
+.thanks {
+  text-align: center;
+  padding: 4rem 1.2rem;
+}
+
+.thanks h1 {
+  color: var(--red-bright);
+}
+
+.thanks .button {
+  margin: 0.4rem;
+}
+
+@media (max-width: 760px) {
+  .newsletter-form { grid-template-columns: 1fr; }
+  .newsletter-box { padding: 1.2rem; }
+}

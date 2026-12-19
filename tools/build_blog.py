@@ -5,8 +5,9 @@ Usage (from the repo root):  python3 tools/build_blog.py
 For each post it writes:
   My website/blog/<slug_en>/index.html      (English)
   My website/es/blog/<slug_es>/index.html   (Spanish)
-and it refreshes the blog index pages, the "latest posts" block on both home
-pages (between the BLOG:LATEST markers) and sitemap.xml.
+and it refreshes the blog index pages, the "latest posts" block and the
+newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
+markers), the /thanks/ and /es/gracias/ pages, and sitemap.xml.
 Post bodies are HTML written in posts.json; everything else is generated.
 """
 import html
@@ -41,6 +42,14 @@ T = {
         "footer2": "For life-threatening weather, always follow official warnings from the National Weather Service, National Hurricane Center, and local emergency management.",
         "follow": "Follow MarceloWXTV for more:",
         "og_locale": "en_US", "og_alt_locale": "es_US", "og_image": "/img/og-image.jpg",
+        "nl_h2": "📬 Weekly Weather &amp; Science Newsletter",
+        "nl_short": "📬 Get the weekly weather &amp; science newsletter",
+        "nl_intro": "Every week: the top stories in meteorology, climate and science, my newest videos and explainers, and a look ahead for the Rio Grande Valley and Puerto Rico. In English and Spanish. Free, and you can unsubscribe anytime.",
+        "nl_name": "Name", "nl_name_ph": "Your name", "nl_email": "Email", "nl_email_ph": "you@example.com",
+        "nl_button": "Subscribe", "nl_bot": "Leave this empty",
+        "thanks_path": "/thanks/", "thanks_title": "Thanks for subscribing!",
+        "thanks_body": "You're on the list. The next MarceloWXTV newsletter will land in your inbox, with the week's top weather, climate and science stories in English and Spanish.",
+        "thanks_home": "Back to the homepage", "thanks_blog": "Read the latest explainers",
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
@@ -61,6 +70,14 @@ T = {
         "footer2": "Ante condiciones del tiempo que pongan vidas en peligro, sigue siempre los avisos oficiales del Servicio Nacional de Meteorología, el Centro Nacional de Huracanes y las agencias locales de manejo de emergencias.",
         "follow": "Sigue a MarceloWXTV para más:",
         "og_locale": "es_US", "og_alt_locale": "en_US", "og_image": "/img/og-image-es.jpg",
+        "nl_h2": "📬 Boletín semanal del tiempo y la ciencia",
+        "nl_short": "📬 Recibe el boletín semanal del tiempo y la ciencia",
+        "nl_intro": "Cada semana: las noticias más importantes de meteorología, clima y ciencia, mis videos y explicaciones más recientes, y un vistazo a lo que viene para el Valle del Río Grande y Puerto Rico. En español e inglés. Gratis, y puedes darte de baja cuando quieras.",
+        "nl_name": "Nombre", "nl_name_ph": "Tu nombre", "nl_email": "Correo electrónico", "nl_email_ph": "tu@ejemplo.com",
+        "nl_button": "Suscribirme", "nl_bot": "Deja esto vacío",
+        "thanks_path": "/es/gracias/", "thanks_title": "¡Gracias por suscribirte!",
+        "thanks_body": "Ya estás en la lista. El próximo boletín de MarceloWXTV llegará a tu correo con las noticias más importantes de la semana sobre el tiempo, el clima y la ciencia, en español e inglés.",
+        "thanks_home": "Volver a la página principal", "thanks_blog": "Leer las explicaciones más recientes",
     },
 }
 
@@ -197,6 +214,10 @@ def build_post(post, lang):
         <div class="post-body">
 {p['body']}
           <p class="post-follow">{t['follow']} {social}</p>
+          <div class="newsletter-box newsletter-compact">
+            <h2>{t['nl_short']}</h2>
+            {newsletter_form(lang)}
+          </div>
         </div>
       </div>
     </article>"""
@@ -285,6 +306,63 @@ def update_home(posts, lang):
     open(path, "w", encoding="utf-8").write(s[:a] + block + s[b:])
 
 
+
+def newsletter_form(lang):
+    """Signup form. It posts to the existing Netlify form named "newsletter"
+    (fields: name, email) and adds a hidden language field."""
+    t = T[lang]
+    return f"""<form class="newsletter-form" name="newsletter" method="POST" action="{t['thanks_path']}" data-netlify="true" netlify-honeypot="bot-field">
+          <input type="hidden" name="form-name" value="newsletter" />
+          <input type="hidden" name="language" value="{lang}" />
+          <p class="form-hidden" aria-hidden="true"><label>{t['nl_bot']} <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+          <label>{t['nl_name']}
+            <input type="text" name="name" autocomplete="given-name" placeholder="{t['nl_name_ph']}" required />
+          </label>
+          <label>{t['nl_email']}
+            <input type="email" name="email" autocomplete="email" placeholder="{t['nl_email_ph']}" required />
+          </label>
+          <button type="submit">{t['nl_button']}</button>
+        </form>"""
+
+
+def update_home_newsletter(lang):
+    t = T[lang]
+    path = os.path.join(SITE, "index.html" if lang == "en" else "es/index.html")
+    s = open(path, encoding="utf-8").read()
+    start, end = "<!-- NEWSLETTER START -->", "<!-- NEWSLETTER END -->"
+    assert s.count(start) == 1 and s.count(end) == 1, f"newsletter markers missing in {path}"
+    block = f"""{start}
+    <section id="newsletter">
+      <div class="newsletter-box">
+        <h2>{t['nl_h2']}</h2>
+        <p>{t['nl_intro']}</p>
+        {newsletter_form(lang)}
+      </div>
+    </section>
+    {end}"""
+    a = s.index(start)
+    b = s.index(end) + len(end)
+    open(path, "w", encoding="utf-8").write(s[:a] + block + s[b:])
+
+
+def build_thanks(lang):
+    t = T[lang]
+    body = f"""    <section class="thanks">
+      <h1>{t['thanks_title']}</h1>
+      <p class="section-intro">{t['thanks_body']}</p>
+      <p><a class="button" href="{t['home']}">{t['thanks_home']}</a> <a class="button secondary" href="{t['blog']}">{t['thanks_blog']}</a></p>
+    </section>"""
+    alt = {"en": "/thanks/", "es": "/es/gracias/"}
+    schema = {"@context": "https://schema.org", "@type": "WebPage", "name": t["thanks_title"], "inLanguage": lang}
+    out = page(lang, title=f"{t['thanks_title']} | MarceloWXTV", description=t["thanks_body"], path=alt[lang],
+               alt_paths=alt, og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema,
+               active_blog=False)
+    out = out.replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />')
+    dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    open(dest, "w", encoding="utf-8").write(out)
+
+
 def build_sitemap(posts):
     today = date.today().isoformat()
 
@@ -325,6 +403,8 @@ def main():
     for lang in ("en", "es"):
         build_index(posts, lang)
         update_home(posts, lang)
+        update_home_newsletter(lang)
+        build_thanks(lang)
     build_sitemap(posts)
     print(f"built {len(posts)} post(s) in English and Spanish")
 

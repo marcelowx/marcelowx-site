@@ -477,6 +477,27 @@
     </section>
     <!-- BLOG:LATEST END -->
 
+    <!-- NEWSLETTER START -->
+    <section id="newsletter">
+      <div class="newsletter-box">
+        <h2>📬 Boletín semanal del tiempo y la ciencia</h2>
+        <p>Cada semana: las noticias más importantes de meteorología, clima y ciencia, mis videos y explicaciones más recientes, y un vistazo a lo que viene para el Valle del Río Grande y Puerto Rico. En español e inglés. Gratis, y puedes darte de baja cuando quieras.</p>
+        <form class="newsletter-form" name="newsletter" method="POST" action="/es/gracias/" data-netlify="true" netlify-honeypot="bot-field">
+          <input type="hidden" name="form-name" value="newsletter" />
+          <input type="hidden" name="language" value="es" />
+          <p class="form-hidden" aria-hidden="true"><label>Deja esto vacío <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+          <label>Nombre
+            <input type="text" name="name" autocomplete="given-name" placeholder="Tu nombre" required />
+          </label>
+          <label>Correo electrónico
+            <input type="email" name="email" autocomplete="email" placeholder="tu@ejemplo.com" required />
+          </label>
+          <button type="submit">Suscribirme</button>
+        </form>
+      </div>
+    </section>
+    <!-- NEWSLETTER END -->
+
     <section id="services">
       <h2>🤝 Servicios y colaboraciones</h2>
       <p class="section-intro">Disponible para comunicación del tiempo bilingüe, presentaciones educativas, eventos comunitarios, narrativas sobre el clima y proyectos de ciencia geoespacial.</p>
