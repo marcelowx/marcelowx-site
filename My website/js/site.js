@@ -245,7 +245,11 @@
     const bar = document.createElement("div");
     bar.className = "lang-banner";
     bar.setAttribute("lang", "es");
-    bar.innerHTML = '<span>¿Prefieres español?</span> <a href="/es/" hreflang="es">Ver el sitio en español →</a>' +
+    // Send them to this page's Spanish version when there is one
+    const esLink = document.querySelector('link[rel="alternate"][hreflang="es"]');
+    let esHref = "/es/";
+    try { if (esLink) esHref = new URL(esLink.href).pathname; } catch (_) { /* keep default */ }
+    bar.innerHTML = '<span>¿Prefieres español?</span> <a href="' + esHref + '" hreflang="es">Ver en español →</a>' +
       '<button type="button" aria-label="Cerrar">×</button>';
     bar.querySelector("button").addEventListener("click", () => {
       bar.remove();
