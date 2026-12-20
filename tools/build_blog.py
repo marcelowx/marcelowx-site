@@ -13,7 +13,8 @@ Post bodies are HTML written in posts.json; everything else is generated.
 import html
 import json
 import os
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "My website")
@@ -107,6 +108,16 @@ def video(post, lang):
     return (p.get("youtube_id", post.get("youtube_id")),
             p.get("video_title", post.get("video_title")),
             p.get("video_date", post.get("video_date")))
+
+
+def with_timezone(value):
+    """Google wants dates in structured data as a full time with a timezone
+    ("2026-12-19T12:00:00-06:00"). A plain "2026-12-19" becomes noon, Central time,
+    that day; a value that already has a time is left as it is."""
+    if value and len(value) == 10:
+        noon = datetime.fromisoformat(value).replace(hour=12, tzinfo=ZoneInfo("America/Chicago"))
+        return noon.isoformat()
+    return value
 
 
 def thumb(post, lang="en"):
@@ -227,8 +238,8 @@ def build_post(post, lang):
         "headline": p["title"],
         "description": p["description"],
         "inLanguage": lang,
-        "datePublished": post["date"],
-        "dateModified": post.get("updated", post["date"]),
+        "datePublished": with_timezone(post["date"]),
+        "dateModified": with_timezone(post.get("updated", post["date"])),
         "mainEntityOfPage": f"{BASE}{paths[lang]}",
         "image": thumb(post, lang),
         "author": person(),
@@ -238,7 +249,7 @@ def build_post(post, lang):
             "name": video_title,
             "description": p["description"],
             "thumbnailUrl": thumb(post, lang),
-            "uploadDate": video_date,
+            "uploadDate": with_timezone(video_date),
             "embedUrl": f"https://www.youtube.com/embed/{yt}",
             "url": f"https://www.youtube.com/shorts/{yt}",
         },
