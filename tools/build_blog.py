@@ -48,7 +48,7 @@ T = {
         "nl_name": "Name", "nl_name_ph": "Your name", "nl_email": "Email", "nl_email_ph": "you@example.com",
         "nl_button": "Subscribe", "nl_bot": "Leave this empty",
         "thanks_path": "/thanks/", "thanks_title": "Thanks for subscribing!",
-        "thanks_body": "You're on the list. The next MarceloWXTV newsletter will land in your inbox, with the week's top weather, climate and science stories in English and Spanish.",
+        "thanks_body": "Welcome, you're on the list! A welcome email from news@marcelowx.com is on its way to your inbox (if you don't see it, check your spam or promotions folder). Every week you'll get the top weather, climate and science stories in English and Spanish.",
         "thanks_home": "Back to the homepage", "thanks_blog": "Read the latest explainers",
     },
     "es": {
@@ -76,7 +76,7 @@ T = {
         "nl_name": "Nombre", "nl_name_ph": "Tu nombre", "nl_email": "Correo electrónico", "nl_email_ph": "tu@ejemplo.com",
         "nl_button": "Suscribirme", "nl_bot": "Deja esto vacío",
         "thanks_path": "/es/gracias/", "thanks_title": "¡Gracias por suscribirte!",
-        "thanks_body": "Ya estás en la lista. El próximo boletín de MarceloWXTV llegará a tu correo con las noticias más importantes de la semana sobre el tiempo, el clima y la ciencia, en español e inglés.",
+        "thanks_body": "¡Bienvenido/a, ya estás en la lista! Un correo de bienvenida de news@marcelowx.com va camino a tu buzón (si no lo ves, revisa la carpeta de spam o promociones). Cada semana recibirás las noticias más importantes sobre el tiempo, el clima y la ciencia, en español e inglés.",
         "thanks_home": "Volver a la página principal", "thanks_blog": "Leer las explicaciones más recientes",
     },
 }
@@ -307,11 +307,15 @@ def update_home(posts, lang):
 
 
 
+KIT_FORM_ID = "10358373"  # Kit form "Website signup (English)", bilingual welcome email
+
+
 def newsletter_form(lang):
-    """Signup form. It posts to the existing Netlify form named "newsletter"
-    (fields: name, email) and adds a hidden language field."""
+    """Signup form. js/site.js sends it to the Kit form KIT_FORM_ID (Kit adds the
+    subscriber and sends the welcome email) and keeps a backup copy in the Netlify
+    form named "newsletter". Without JavaScript it still posts to Netlify."""
     t = T[lang]
-    return f"""<form class="newsletter-form" name="newsletter" method="POST" action="{t['thanks_path']}" data-netlify="true" netlify-honeypot="bot-field">
+    return f"""<form class="newsletter-form" name="newsletter" method="POST" action="{t['thanks_path']}" data-netlify="true" netlify-honeypot="bot-field" data-kit-form="{KIT_FORM_ID}">
           <input type="hidden" name="form-name" value="newsletter" />
           <input type="hidden" name="language" value="{lang}" />
           <p class="form-hidden" aria-hidden="true"><label>{t['nl_bot']} <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>

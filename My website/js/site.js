@@ -257,4 +257,44 @@
     });
     document.body.prepend(bar);
   })();
+
+  /* ---------- Newsletter signup: add the subscriber to Kit (sends the welcome email),
+     keep a backup copy in Netlify Forms, then go to the thank-you page ---------- */
+  (() => {
+    document.querySelectorAll("form[data-kit-form]").forEach((form) => {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const thanks = form.getAttribute("action") || "/thanks/";
+        const value = (name) => ((form.elements[name] && form.elements[name].value) || "").trim();
+        // Bots fill the hidden field; skip them quietly
+        if (value("bot-field")) { window.location.href = thanks; return; }
+
+        const button = form.querySelector('button[type="submit"]');
+        if (button) {
+          button.disabled = true;
+          button.dataset.label = button.textContent;
+          button.textContent = LANG === "es" ? "Enviando…" : "Sending…";
+        }
+
+        const kit = new FormData();
+        kit.append("email_address", value("email"));
+        kit.append("fields[first_name]", value("name"));
+        kit.append("fields[language]", value("language") || LANG);
+
+        const sendToKit = fetch("https://app.kit.com/forms/" + form.dataset.kitForm + "/subscriptions", {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: kit,
+        });
+        const sendToNetlify = fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(new FormData(form)).toString(),
+        });
+
+        await Promise.allSettled([sendToKit, sendToNetlify]);
+        window.location.href = thanks;
+      });
+    });
+  })();
 })();
