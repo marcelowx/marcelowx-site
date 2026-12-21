@@ -297,4 +297,26 @@
       });
     });
   })();
+
+  /* ---------- Newest YouTube Short: read the channel's Shorts feed (proxied by
+     Netlify at /youtube-shorts.xml, see _redirects) and show the newest one.
+     If the feed can't be read, the player keeps the ID written in the page. ---------- */
+  (function () {
+    var frame = document.querySelector("iframe[data-yt-latest]");
+    if (!frame || !window.fetch || !window.DOMParser) return;
+    fetch("/youtube-shorts.xml", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+      .then(function (xml) {
+        var doc = new DOMParser().parseFromString(xml, "application/xml");
+        var entry = doc.getElementsByTagName("entry")[0];
+        if (!entry) return;
+        var idEl = entry.getElementsByTagNameNS("http://www.youtube.com/xml/schemas/2015", "videoId")[0];
+        var id = idEl && idEl.textContent.trim();
+        if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+        if (frame.src.indexOf("/embed/" + id) === -1) {
+          frame.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0";
+        }
+      })
+      .catch(function () { /* keep the ID already in the page */ });
+  })();
 })();
