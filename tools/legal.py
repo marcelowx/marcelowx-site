@@ -2,7 +2,7 @@
 Edit here, change UPDATED, then run: python3 tools/build_blog.py
 Keep every statement true: if the site adds analytics, ads, payments, accounts or
 a new outside service, update the security page in the same change."""
-UPDATED = "2026-12-21"
+UPDATED = "2026-12-22"
 
 PATHS = {"terms": {"en": "/terms/", "es": "/es/terminos/"},
          "security": {"en": "/security/", "es": "/es/seguridad/"}}
@@ -28,7 +28,7 @@ LEGAL = {
 </ul>
 <p>For anything else, including republishing, editing or commercial use, <a href="/#contact">ask me first</a>. These limits don't take away rights the law gives you, such as fair use.</p>
 <h2>Content from others</h2>
-<p>Some maps and data come from the National Weather Service, the National Hurricane Center, NOAA, the University of Wisconsin (CIMSS), Windy and Open-Meteo. Videos play through YouTube and TikTok. That material belongs to its owners or is in the public domain, and their own terms apply. I don't control outside sites or services and am not responsible for them.</p>
+<p>Some maps and data come from the National Weather Service, the National Hurricane Center, NOAA, the U.S. Geological Survey, the University of Wisconsin (CIMSS), Windy and Open-Meteo. Videos play through YouTube and TikTok. That material belongs to its owners or is in the public domain, and their own terms apply. I don't control outside sites or services and am not responsible for them.</p>
 <h2>Newsletter</h2>
 <p>The newsletter is free. Please sign up only with your own email address. You can stop at any time with the unsubscribe link in every issue. I may change its schedule or end it.</p>
 <h2>Services and collaborations</h2>
@@ -62,7 +62,7 @@ LEGAL = {
 </ul>
 <p>Para cualquier otro uso, como volver a publicar, editar o uso comercial, <a href="/es/#contact">pídeme permiso primero</a>. Estos límites no te quitan derechos que te da la ley, como el uso justo.</p>
 <h2>Contenido de otros</h2>
-<p>Algunos mapas y datos vienen del Servicio Nacional de Meteorología, el Centro Nacional de Huracanes, la NOAA, la Universidad de Wisconsin (CIMSS), Windy y Open-Meteo. Los videos se ven a través de YouTube y TikTok. Ese material pertenece a sus dueños o es de dominio público, y aplican sus propios términos. No controlo los sitios o servicios externos ni soy responsable de ellos.</p>
+<p>Algunos mapas y datos vienen del Servicio Nacional de Meteorología, el Centro Nacional de Huracanes, la NOAA, el Servicio Geológico de Estados Unidos (USGS), la Universidad de Wisconsin (CIMSS), Windy y Open-Meteo. Los videos se ven a través de YouTube y TikTok. Ese material pertenece a sus dueños o es de dominio público, y aplican sus propios términos. No controlo los sitios o servicios externos ni soy responsable de ellos.</p>
 <h2>Boletín</h2>
 <p>El boletín es gratis. Por favor, suscríbete solo con tu propio correo electrónico. Puedes darte de baja cuando quieras con el enlace que trae cada edición. Puedo cambiar su frecuencia o terminarlo.</p>
 <h2>Servicios y colaboraciones</h2>
@@ -114,7 +114,7 @@ LEGAL = {
 </ul>
 <p>I may also share information if the law requires it. These companies may process it in the United States or other countries.</p>
 <h2>Maps and videos from other companies</h2>
-<p>Weather maps, data and videos load from outside services, including YouTube, TikTok, Windy, Open-Meteo, the University of Wisconsin and U.S. government weather sites. When they load, those services receive your IP address and browser details, and some may use cookies under their own policies. YouTube videos use its privacy-enhanced player.</p>
+<p>Weather maps, data and videos load from outside services, including YouTube, TikTok, Windy, Open-Meteo, the University of Wisconsin and U.S. government weather and earthquake sites. When they load, those services receive your IP address and browser details, and some may use cookies under their own policies. YouTube videos use its privacy-enhanced player.</p>
 <h2>How long I keep it</h2>
 <p>I keep newsletter information while you are subscribed, and may keep a record of your unsubscribe so you aren't emailed again. I keep contact messages as long as needed to respond and follow up. You can ask me to delete either sooner.</p>
 <h2>Your choices</h2>
@@ -168,7 +168,7 @@ LEGAL = {
 </ul>
 <p>También puedo compartir información si la ley lo exige. Estas empresas pueden procesarla en Estados Unidos u otros países.</p>
 <h2>Mapas y videos de otras empresas</h2>
-<p>Los mapas, datos y videos cargan desde servicios externos, como YouTube, TikTok, Windy, Open-Meteo, la Universidad de Wisconsin y sitios del tiempo del gobierno de Estados Unidos. Al cargar, esos servicios reciben tu dirección IP y datos de tu navegador, y algunos pueden usar cookies según sus propias políticas. Los videos de YouTube usan su reproductor con privacidad mejorada.</p>
+<p>Los mapas, datos y videos cargan desde servicios externos, como YouTube, TikTok, Windy, Open-Meteo, la Universidad de Wisconsin y sitios del tiempo y de terremotos del gobierno de Estados Unidos. Al cargar, esos servicios reciben tu dirección IP y datos de tu navegador, y algunos pueden usar cookies según sus propias políticas. Los videos de YouTube usan su reproductor con privacidad mejorada.</p>
 <h2>Cuánto tiempo la guardo</h2>
 <p>Guardo la información del boletín mientras estés suscrito, y puedo conservar un registro de tu baja para no volver a escribirte. Guardo los mensajes de contacto el tiempo necesario para responder y dar seguimiento. Puedes pedirme que borre cualquiera de los dos antes.</p>
 <h2>Tus opciones</h2>

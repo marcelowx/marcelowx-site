@@ -684,6 +684,169 @@
     });
   })();
 
+  /* ---------- Earthquakes around Puerto Rico (USGS catalog, fed by the Puerto Rico Seismic Network) ----------
+     Magnitude 2+ in the last 7 days. If a check fails the page says so; it never claims "no earthquakes" then. */
+  (() => {
+    const root = document.getElementById("quakes");
+    if (!root || !window.fetch) return;
+    const ES = LANG === "es";
+    const svg = root.querySelector(".eq-map svg"), geo = svg.dataset;
+    const dots = root.querySelector(".eq-dots"), cards = root.querySelector(".eq-cards");
+    const list = root.querySelector(".eq-list"), stamp = root.querySelector(".eq-stamp");
+    const DAY = 864e5, KEEP_MS = 20 * 60 * 1000, TZ = "America/Puerto_Rico";
+    const page = ES ? "https://marcelowx.com/es/temblores/" : "https://marcelowx.com/earthquakes/";
+    const L = ES ? {
+      loading: "Buscando los temblores más recientes…", last: "El más reciente", top: "El más fuerte en 7 días", both: "El más reciente y el más fuerte en 7 días",
+      count: (d, w) => `${d === 0 ? "Ninguno" : d} en las últimas 24 horas · ${w} en 7 días`, depth: (k) => `${k} km de profundidad`,
+      near: (c) => `Cerca de ${c}`, from: (n, dir, c) => `${n} km al ${dir} de ${c}`, dirs: ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"],
+      all: (n) => `Ver los ${n} temblores (magnitud 2 o más)`, big: "Ver solo magnitud 3 o más", none3: "Ninguno de magnitud 3 o más en los últimos 7 días.", none: "Ninguno de magnitud 2 o más en los últimos 7 días.",
+      down: "No se pudieron cargar los temblores en este momento. Puede haber temblores recientes. Consulta la", prsn: "Red Sísmica de Puerto Rico",
+      src: (t) => `Fuente: Servicio Geológico de Estados Unidos (USGS) y Red Sísmica de Puerto Rico. Verificado ${t}. Un temblor puede tardar varios minutos en aparecer, y su magnitud puede cambiar.`,
+      ago: (n, u) => `hace ${n} ${u}`, now: "hace un momento", min: ["minuto", "minutos"], hr: ["hora", "horas"], mag: "Magnitud", share: "Temblor en Puerto Rico", more: "Mapa y temblores al momento, con MarceloWXTV", checked: "Verificado", detail: "Detalles del USGS",
+    } : {
+      loading: "Looking for the latest earthquakes…", last: "Most recent", top: "Strongest in 7 days", both: "Most recent and strongest in 7 days",
+      count: (d, w) => `${d === 0 ? "None" : d} in the last 24 hours · ${w} in 7 days`, depth: (k) => `${k} km deep`,
+      near: (c) => `Near ${c}`, from: (n, dir, c) => `${n} km ${dir} of ${c}`, dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"],
+      all: (n) => `Show all ${n} earthquakes (magnitude 2 or higher)`, big: "Show only magnitude 3 or higher", none3: "None of magnitude 3 or higher in the last 7 days.", none: "None of magnitude 2 or higher in the last 7 days.",
+      down: "Earthquakes could not be loaded right now. There may be recent earthquakes. Check the", prsn: "Puerto Rico Seismic Network",
+      src: (t) => `Source: U.S. Geological Survey (USGS) and Puerto Rico Seismic Network. Checked ${t}. An earthquake can take several minutes to appear, and its magnitude can change.`,
+      ago: (n, u) => `${n} ${u} ago`, now: "just now", min: ["minute", "minutes"], hr: ["hour", "hours"], mag: "Magnitude", share: "Earthquake in Puerto Rico", more: "Live map and earthquakes from MarceloWXTV", checked: "Checked", detail: "USGS details",
+    };
+
+    // Well-known places, so "27 km west of Ponce" instead of a small sector's name
+    const PLACES = [["San Juan", 18.4655, -66.1057], ["Ponce", 18.0111, -66.6141], ["Mayagüez", 18.2011, -67.1396], ["Arecibo", 18.4724, -66.7157], ["Aguadilla", 18.4274, -67.1541],
+      ["Guánica", 17.9716, -66.908], ["Guayanilla", 18.0191, -66.7918], ["Guayama", 17.9841, -66.1138], ["Caguas", 18.2341, -66.0485], ["Humacao", 18.1497, -65.8274], ["Fajardo", 18.3258, -65.6524], ["Vieques", 18.1263, -65.4401], ["Culebra", 18.303, -65.301],
+      ["Utuado", 18.2655, -66.7005], ["Santa Isabel", 17.9661, -66.4049], ["St. Thomas", 18.3419, -64.9307], ["Punta Cana", 18.582, -68.4055]];
+    function placeOf(q) {
+      const rad = Math.PI / 180;
+      let best = null;
+      PLACES.forEach(([name, lat, lon]) => {
+        const dy = (q.lat - lat) * 110.7, dx = (q.lon - lon) * 111.3 * Math.cos(18.3 * rad), km = Math.hypot(dx, dy);
+        if (!best || km < best.km) best = { name, km, dx, dy };
+      });
+      if (best.km < 4) return L.near(best.name);
+      const dir = L.dirs[Math.round(((Math.atan2(best.dx, best.dy) / rad + 360) % 360) / 45) % 8];
+      return L.from(Math.round(best.km), dir, best.name);
+    }
+
+    const num = (m) => m.toFixed(1);
+    function clock(t, long) {
+      const day = new Intl.DateTimeFormat(T.locale, { timeZone: TZ, weekday: long ? "long" : "short", month: long ? "long" : "short", day: "numeric" }).format(t);
+      const time = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(t).replace(/\s/g, " ");
+      const text = `${day}, ${ES ? time.replace("AM", "a.m.").replace("PM", "p.m.") : time}`;
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+    const inline = (text) => (ES ? text.charAt(0).toLowerCase() + text.slice(1) : text); // Spanish weekdays are lowercase mid-sentence
+    function ago(t) {
+      const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+      if (min < 2) return L.now;
+      if (min < 60) return L.ago(min, L.min[1]);
+      const h = Math.round(min / 60);
+      return h < 48 ? L.ago(h, L.hr[h === 1 ? 0 : 1]) : "";
+    }
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    let quakes = null, at = 0, showAll = false;
+
+    function card(title, q) {
+      const d = el("div", "eq-card");
+      const text = el("div");
+      text.append(el("p", "eq-label", title), el("p", "eq-place", placeOf(q)), el("p", "eq-when", [ago(q.time), (ago(q.time) ? inline : String)(clock(q.time)) + " AST", L.depth(q.depth)].filter(Boolean).join(" · ")));
+      const mag = el("span", "eq-mag" + (q.mag >= 4.5 ? " is-strong" : ""), num(q.mag));
+      mag.setAttribute("aria-label", `${L.mag} ${num(q.mag)}`); mag.setAttribute("role", "text");
+      d.append(mag, text);
+      d.append(whatsappButton(`${L.share}, ${num(q.mag)}`, () => [
+        `🌎 *${L.share}: ${L.mag.toLowerCase()} ${num(q.mag)}*`,
+        `${placeOf(q)}\n${clock(q.time, true)} AST\n${L.depth(q.depth)}`,
+        `${L.checked}: ${inline(clock(at))} AST (USGS)`, `${L.more}: ${page}`].join("\n\n")));
+      return d;
+    }
+
+    function draw() {
+      const now = Date.now();
+      const week = quakes.filter((q) => now - q.time < 7 * DAY), day = week.filter((q) => now - q.time < DAY);
+      cards.replaceChildren(el("p", "eq-count", L.count(day.length, week.length)));
+      if (week.length) {
+        const last = week[0], top = week.reduce((a, b) => (b.mag > a.mag ? b : a));
+        cards.append(...(last === top ? [card(L.both, last)] : [card(L.last, last), card(L.top, top)]));
+      }
+      dots.replaceChildren(...week.slice().reverse().map((q) => {
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", ((q.lon - geo.west) * geo.kx).toFixed(1));
+        c.setAttribute("cy", ((geo.north - q.lat) * geo.ky).toFixed(1));
+        c.setAttribute("r", (5 + Math.pow(Math.max(0, q.mag - 1.5), 1.6) * 6).toFixed(1));
+        if (now - q.time < DAY) c.setAttribute("class", "eq-new");
+        const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        t.textContent = `${num(q.mag)}: ${placeOf(q)}, ${clock(q.time)}`;
+        c.append(t);
+        return c;
+      }));
+      const big = week.filter((q) => num(q.mag) >= 3);
+      const rows = (showAll ? week : big).map((q) => {
+        const li = el("li", "eq-row" + (now - q.time < DAY ? " is-new" : ""));
+        const a = el("a", "", placeOf(q));
+        a.href = q.url; a.target = "_blank"; a.rel = "noopener"; a.title = L.detail;
+        const text = el("div");
+        text.append(a, el("span", "em-note", `${clock(q.time)} · ${L.depth(q.depth)}`));
+        const mag = el("span", "eq-mag" + (q.mag >= 4.5 ? " is-strong" : ""), num(q.mag));
+        mag.setAttribute("aria-label", `${L.mag} ${num(q.mag)}`); mag.setAttribute("role", "text");
+        li.append(mag, text);
+        return li;
+      });
+      if (!rows.length) rows.push(el("li", "eq-note", week.length ? L.none3 : L.none));
+      if (week.length > big.length) {
+        const li = el("li", "eq-toggle"), b = el("button", "", showAll ? L.big : L.all(week.length));
+        b.type = "button";
+        b.addEventListener("click", () => { showAll = !showAll; draw(); list.querySelector("button").focus({ preventScroll: true }); });
+        li.append(b); rows.push(li);
+      }
+      list.replaceChildren(...rows);
+      stamp.textContent = L.src(inline(clock(at)) + " AST");
+    }
+
+    function fail() {
+      const p = el("p", "eq-down", L.down + " "), a = el("a", "", L.prsn);
+      a.href = "https://redsismica.uprm.edu/"; a.target = "_blank"; a.rel = "noopener";
+      p.append(a, ".");
+      cards.replaceChildren(p); dots.replaceChildren(); list.replaceChildren(); stamp.textContent = "";
+    }
+
+    async function load() {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+      try {
+        const u = "https://earthquake.usgs.gov/fdsnws/event/1/query?" + new URLSearchParams({ format: "geojson", minlongitude: geo.west, maxlongitude: geo.east, minlatitude: geo.south, maxlatitude: geo.north,
+          starttime: new Date(Date.now() - 7 * DAY).toISOString().slice(0, 19), minmagnitude: "1.95", orderby: "time", limit: "500" });
+        const r = await fetch(u, { cache: "no-store", signal: stop.signal });
+        if (!r.ok) throw Error("USGS " + r.status);
+        const data = await r.json();
+        if (!Array.isArray(data.features)) throw Error("Unexpected USGS answer");
+        quakes = data.features.filter((f) => f.properties && f.geometry && f.properties.type === "earthquake" && Number.isFinite(f.properties.mag) && Number.isFinite(f.properties.time))
+          .map((f) => ({ mag: f.properties.mag, time: f.properties.time, url: /^https:\/\/earthquake\.usgs\.gov\//.test(f.properties.url) ? f.properties.url : "https://earthquake.usgs.gov/",
+            lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], depth: Math.max(0, Math.round(f.geometry.coordinates[2] || 0)) }))
+          .sort((a, b) => b.time - a.time);
+        at = Date.now();
+      } finally { clearTimeout(timer); }
+    }
+    let busy = false, tried = 0;
+    async function refresh() {
+      if (busy) return;
+      busy = true; tried = Date.now();
+      try { await load().catch(() => new Promise((ok) => setTimeout(ok, 3000)).then(load)); } catch (e) { console.warn("Earthquakes:", e); }
+      busy = false;
+      if (quakes && Date.now() - at < KEEP_MS) draw(); else fail();
+    }
+    cards.replaceChildren(el("p", "eq-count", L.loading));
+    list.replaceChildren();
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 3 * 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - tried > 60 * 1000) refresh(); });
+  })();
+
   /* ---------- Puerto Rico live temperatures (Open-Meteo estimates) ---------- */
   (() => {
     const root = document.getElementById("marcelo-pr");
