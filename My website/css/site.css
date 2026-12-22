@@ -1090,3 +1090,10 @@ nav a[aria-current="page"] {
   .fc-signup { grid-template-columns: minmax(0, 1fr) auto; gap: 0.7rem; }
   .fc-signup-text, .fc-signup input[type="text"] { grid-column: 1 / -1; }
 }
+
+/* Share on WhatsApp (alerts and forecast cards) */
+.wa-share, .wx-alert a.wa-share { display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 1.1rem; background: #25d366; color: #06210f; border-radius: 999px; font-size: 0.95rem; font-weight: 700; text-decoration: none; }
+.wa-share:hover, .wx-alert a.wa-share:hover { background: #4be384; color: #06210f; }
+.wa-share[hidden] { display: none; }
+.fc-card .wa-share { margin-top: 0.8rem; }
+.wx-alert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.6rem; }
