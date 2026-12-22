@@ -642,7 +642,7 @@
       const point = await getJson(`https://api.weather.gov/points/${at}`);
       const data = await getJson(point.properties.forecast);
       const temps = {};
-      data.properties.periods.slice(0, 7).forEach((p) => {
+      data.properties.periods.slice(0, 9).forEach((p) => {
         if (Date.parse(p.endTime) <= Date.now() || !Number.isFinite(p.temperature)) return;
         temps[p.isDaytime ? p.startTime.slice(0, 10) + "|1" : p.endTime.slice(0, 10) + "|0"] = p.temperature;
       });
@@ -680,7 +680,7 @@
       return keys.filter((k) => sets.filter((t) => k in t).length >= sets.length * 0.75);
     }
 
-    function view(root, { cities, fill, cityName, note = () => "" }) {
+    function view(root, { cities, fill, cityName, byDay = false, note = () => "" }) {
       const q = (sel) => root.querySelector(sel);
       const card = q(".us-card"), when = q(".us-when"), steps = q(".us-steps"), play = q(".us-play"), list = q(".us-list"), stamp = q(".us-stamp");
       const shapes = [...root.querySelectorAll(".us-map path")];
@@ -725,12 +725,19 @@
         draw(keys, foot, nowLabel = "") {
           const old = frames[now];
           frames = keys; nowText = nowLabel;
+          const days = [...new Set(frames.map((k) => k.slice(0, 10)))];
+          if (byDay) steps.style.gridTemplateColumns = `repeat(${days.length}, 1fr)`;
           steps.replaceChildren(...frames.map((key, i) => {
             const b = document.createElement("button"), small = document.createElement("small");
             b.type = "button";
             small.textContent = under(key);
             b.append(top(key), small);
             b.addEventListener("click", () => { playing = false; show(i); schedule(); });
+            if (byDay) { // "now" first, then one column per day: low on top, high below
+              const day = key.slice(0, 10), pair = frames.filter((k) => k.slice(0, 10) === day).length > 1;
+              b.style.gridColumn = key === "now" ? 1 : days.indexOf(day) + 1;
+              b.style.gridRow = !pair ? "1 / span 2" : isHigh(key) ? 2 : 1;
+            }
             return b;
           }));
           play.hidden = frames.length < 2;
@@ -837,7 +844,7 @@
     TempMaps.near(root, () => { load(); setInterval(() => { if (!document.hidden) load(); }, KEEP_MS); });
   })();
 
-  /* ---------- Rio Grande Valley and Puerto Rico maps: temperatures now, then the next highs and lows ----------
+  /* ---------- Rio Grande Valley and Puerto Rico maps: temperatures now, then the highs and lows of three days ----------
      Now: NWS stations for the Valley, Open-Meteo estimates for Puerto Rico. Highs and lows: NWS, same as the 7-day forecast.
      Each county or town takes a color between those of the places around it. */
   (() => {
@@ -919,7 +926,7 @@
     };
 
     document.querySelectorAll(".us-local").forEach((root) => {
-      const id = root.dataset.map, area = AREAS[id], button = root.querySelector(".us-refresh"), STORE = "mwx-local-1-" + id;
+      const id = root.dataset.map, area = AREAS[id], button = root.querySelector(".us-refresh"), STORE = "mwx-local-2-" + id;
       const cities = TempMaps.readCities(root);
       const places = cities.concat(root.dataset.extra.split(" ").map((at) => ({ at, name: at, temps: null }))); // extras only add color
       const between = (p, key) => {
@@ -932,12 +939,13 @@
         });
         return all ? sum / all : undefined;
       };
-      const view = TempMaps.view(root, { cities, fill: between, note: (c) => c.note });
+      const view = TempMaps.view(root, { cities, fill: between, byDay: true, note: (c) => c.note });
       let nowAt = 0, highsAt = 0, busy = false, again = 3;
 
       function draw() {
         const next = TempMaps.commonKeys(places.filter((p) => p.temps && Object.keys(p.temps).some((k) => k !== "now")).map((p) => p.temps));
-        const keys = [...(cities.some((c) => c.temps && "now" in c.temps) ? ["now"] : []), ...next.slice(0, 3)];
+        const threeDays = [...new Set(next.map((k) => k.slice(0, 10)))].slice(0, 3);
+        const keys = [...(cities.some((c) => c.temps && "now" in c.temps) ? ["now"] : []), ...next.filter((k) => threeDays.includes(k.slice(0, 10)))];
         if (!keys.length) return view.fail(area.link);
         const foot = [keys[0] === "now" ? area.now : (ES ? "La temperatura de ahora no está disponible por el momento." : "Current temperatures are unavailable at the moment."), ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
         view.draw(keys, foot.filter(Boolean).join(" "), nowAt ? TempMaps.clock(nowAt, area.tz) : "");
