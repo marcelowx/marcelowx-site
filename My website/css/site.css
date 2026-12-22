@@ -1030,3 +1030,22 @@ nav a[aria-current="page"] {
 .legal .post-body a:hover,
 .footer-links a:hover { color: var(--red-bright); }
 .footer-links a { display: inline-block; padding: 6px 4px; }
+
+/* ---------- Live NWS alerts banner (built by js/site.js) ---------- */
+.wx-alerts { background: var(--panel); color: var(--text); border-bottom: 1px solid var(--line); }
+.wx-alerts p { margin: 0; }
+.wx-alerts [hidden] { display: none; }
+.wx-alert { padding: 0.8rem 1rem; background: var(--panel-soft); border-left: 6px solid #f2b632; border-bottom: 1px solid var(--line); }
+.wx-alert-warning { background: var(--red); border-left-color: #fff; }
+.wx-alert-region { font-size: 0.85rem; }
+.wx-alert-title { font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
+.wx-alert-row { margin-top: 0.35rem !important; font-size: 0.95rem; line-height: 1.45; }
+.wx-alert a { display: inline-block; padding: 0.5rem 0 0.2rem; color: #fff; font-size: 0.9rem; text-underline-offset: 3px; }
+.wx-alerts-quiet, .wx-alerts-stamp { padding: 0.35rem 1rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
+.wx-alerts > .wx-alerts-stamp { padding-top: 0.2rem; }
+.wx-alerts.is-clear { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.6rem; padding: 0.35rem 0.6rem; }
+.wx-alerts.is-clear p { padding: 0; font-size: 0.8rem; }
+.wx-alerts-more { display: block; width: 100%; min-height: 44px; margin: 0; padding: 0.5rem 1rem; background: transparent; color: #fff; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+@media (min-width: 900px) {
+  .wx-alert { padding-left: max(1rem, calc((100vw - 1100px) / 2)); padding-right: 1rem; }
+}
