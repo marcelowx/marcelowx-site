@@ -446,8 +446,8 @@
     if (!cards.length || !window.fetch) return;
     const ES = LANG === "es";
     const L = ES
-      ? { loading: "Cargando el pronóstico…", low: "Mín.", high: "Máx.", rain: "Lluvia", down: "El pronóstico no está disponible por el momento.", link: "Verlo en weather.gov", src: (t) => `Pronóstico del Servicio Nacional de Meteorología. Actualizado ${t}`.replace(/\.?$/, ".") }
-      : { loading: "Loading the forecast…", low: "Low", high: "High", rain: "Rain", down: "The forecast is unavailable right now.", link: "See it at weather.gov", src: (t) => `National Weather Service forecast. Updated ${t}.` };
+      ? { loading: "Cargando el pronóstico…", low: "Mín.", high: "Máx.", rain: "Lluvia", down: "El pronóstico no está disponible por el momento.", link: "Verlo en weather.gov", src: (t) => `Pronóstico de los próximos 7 días. Actualizado ${t}`.replace(/\.?$/, ".") }
+      : { loading: "Loading the forecast…", low: "Low", high: "High", rain: "Rain", down: "The forecast is unavailable right now.", link: "See it at weather.gov", src: (t) => `Forecast for the next 7 days. Updated ${t}.` };
 
     // NWS icon codes -> [emoji, English, Spanish]
     const SKY = {
