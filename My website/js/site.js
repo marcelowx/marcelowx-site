@@ -771,7 +771,7 @@
       new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: "900px" }).observe(root);
     }
     const readCities = (root) => [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, at: box.dataset.at, temps: null }));
-    return { ES, KEEP_MS, forecast, pool, clock, commonKeys, view, near, readCities };
+    return { ES, KEEP_MS, getJson, forecast, pool, clock, commonKeys, view, near, readCities };
   })();
 
   /* ---------- National map: highs and lows for state capitals over the next two days (NWS) ---------- */
@@ -907,9 +907,7 @@
       async pr(places) {
         const u = new URL("https://api.open-meteo.com/v1/forecast");
         u.search = new URLSearchParams({ latitude: places.map((p) => p.at.split(",")[0]).join(","), longitude: places.map((p) => p.at.split(",")[1]).join(","), current: "temperature_2m", temperature_unit: "fahrenheit", timezone: "America/Puerto_Rico" });
-        const r = await fetch(u);
-        if (!r.ok) throw Error("Open-Meteo " + r.status);
-        const data = await r.json(), found = {};
+        const data = await TempMaps.getJson(u), found = {};
         if (!Array.isArray(data) || data.length !== places.length) throw Error("Missing readings");
         data.forEach((d, i) => { const v = d.current?.temperature_2m; if (Number.isFinite(v)) found[places[i].at] = { t: Math.round(v), note: "" }; });
         return found;
@@ -935,13 +933,13 @@
         return all ? sum / all : undefined;
       };
       const view = TempMaps.view(root, { cities, fill: between, note: (c) => c.note });
-      let nowAt = 0, highsAt = 0, busy = false;
+      let nowAt = 0, highsAt = 0, busy = false, again = 3;
 
       function draw() {
         const next = TempMaps.commonKeys(places.filter((p) => p.temps && Object.keys(p.temps).some((k) => k !== "now")).map((p) => p.temps));
         const keys = [...(cities.some((c) => c.temps && "now" in c.temps) ? ["now"] : []), ...next.slice(0, 3)];
         if (!keys.length) return view.fail(area.link);
-        const foot = [keys[0] === "now" ? area.now : "", ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
+        const foot = [keys[0] === "now" ? area.now : (ES ? "La temperatura de ahora no está disponible por el momento." : "Current temperatures are unavailable at the moment."), ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
         view.draw(keys, foot.filter(Boolean).join(" "), nowAt ? TempMaps.clock(nowAt, area.tz) : "");
       }
       async function loadNow() {
@@ -953,7 +951,10 @@
             const f = found[p.at];
             if (f) { p.temps = { ...p.temps, now: f.t }; p.note = f.note; p.nowAt = nowAt; }
           });
-        } catch (e) { console.warn("Temperatures now:", id, e); }
+        } catch (e) {
+          console.warn("Temperatures now:", id, e);
+          if (again-- > 0) setTimeout(load, 65 * 1000); // Open-Meteo has a per-minute limit: try again soon
+        }
         places.forEach((p) => { if (p.temps && Date.now() - (p.nowAt || 0) > 36e5) { delete p.temps.now; p.note = ""; } }); // nothing older than an hour
       }
       async function loadHighs() {
