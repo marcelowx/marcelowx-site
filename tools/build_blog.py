@@ -33,9 +33,12 @@ MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("/#about", "About"), ("/#rgv-weather", "RGV Weather"), ("/#alerts", "Alerts"), ("/emergency/", "Emergency"), ("/earthquakes/", "Quakes"), ("/#current-weather", "Temperatures"), ("/#forecast", "Forecast"),
-                ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#portfolio", "Portfolio"),
-                ("/#videos", "Videos"), ("/blog/", "Blog"), ("/#services", "Services"), ("/#contact", "Contact")],
+        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#current-weather", "Temperatures"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
+                ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
+                ("Science", [("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
+                ("Videos", "/#videos"),
+                ("About", [("/#about", "About Marcelo"), ("/#services", "Services"), ("/#newsletter", "Newsletter"), ("/#contact", "Contact")])],
+        "menu": "Menu",
         "nav_label": "Main navigation",
         "tagline": "Bilingual Meteorologist · <span style=\"white-space: nowrap\">Rio Grande Valley &amp; Puerto Rico</span>",
         "blog_title": "Weather Explainers",
@@ -61,9 +64,12 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("/es/#about", "Sobre mí"), ("/es/#rgv-weather", "El Valle"), ("/es/#alerts", "Alertas"), ("/es/emergencia/", "Emergencia"), ("/es/temblores/", "Temblores"), ("/es/#current-weather", "Temperaturas"), ("/es/#forecast", "Pronóstico"),
-                ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#portfolio", "Portafolio"),
-                ("/es/#videos", "Videos"), ("/es/blog/", "Blog"), ("/es/#services", "Servicios"), ("/es/#contact", "Contacto")],
+        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#current-weather", "Temperaturas"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
+                ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
+                ("Ciencia", [("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
+                ("Videos", "/es/#videos"),
+                ("Sobre mí", [("/es/#about", "Quién soy"), ("/es/#services", "Servicios"), ("/es/#newsletter", "Boletín"), ("/es/#contact", "Contacto")])],
+        "menu": "Menú",
         "nav_label": "Navegación principal",
         "tagline": "Meteorólogo bilingüe · <span style=\"white-space: nowrap\">Valle del Río Grande y Puerto Rico</span>",
         "blog_title": "Explicaciones del tiempo",
@@ -131,13 +137,50 @@ def thumb(post, lang="en"):
     return f"https://i.ytimg.com/vi/{video(post, lang)[0]}/hqdefault.jpg"
 
 
-def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, schema, active_blog=True):
+def nav_html(lang, path, switch_path):
+    """The site menu, the same on every page. T[lang]["nav"] holds (label, link) or (group, [(link, label), ...]).
+    Computers: groups open as drop-downs. Phones: a Menu button opens the whole list; the two
+    urgent links stay in the bar. js/site.js does the opening and closing."""
+    t, home = T[lang], T[lang]["home"]
+    here = lambda href: href == path or (href == t["blog"] and path.startswith(href))
+
+    def link(href, label):
+        shown = href[len(home):] if path == home and href.startswith(home + "#") else href
+        return f'<a href="{shown}"{" aria-current=\"page\"" if here(href) else ""}>{esc(label)}</a>'
+
+    items = []
+    for label, target in t["nav"]:
+        if isinstance(target, str):
+            items.append(f"      <li>{link(target, label)}</li>")
+        else:
+            current = ' class="is-here"' if any(here(h) for h, _ in target) else ""
+            rows = "".join(f"<li>{link(h, l)}</li>" for h, l in target)
+            items.append(f"      <li><details{current}><summary>{esc(label)}</summary><ul>{rows}</ul></details></li>")
+    quick = "".join(link(h, l) for l, h in t["nav"] if isinstance(h, str) and not h.endswith("#videos"))
+    other = t["other_lang"]
+    return "\n".join([
+        f'  <nav class="site-nav" aria-label="{t["nav_label"]}">',
+        f'    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> {t["menu"]}</button>',
+        f'    <div class="nav-quick">{quick}</div>',
+        '    <ul id="site-menu" class="nav-menu">', *items, "    </ul>",
+        f'    <a class="lang-switch" href="{switch_path}" hreflang="{other}" lang="{other}">{t["switch_label"]}</a>',
+        "    <noscript><style>.nav-toggle{display:none!important}.nav-menu{display:flex!important;position:static!important}</style></noscript>",
+        "  </nav>"])
+
+
+def update_home_nav(lang):
+    path = os.path.join(SITE, "index.html" if lang == "en" else "es/index.html")
+    s = open(path, encoding="utf-8").read()
+    menu = nav_html(lang, T[lang]["home"], T[T[lang]["other_lang"]]["home"])
+    s, n = re.subn(r"  <nav [^>]*aria-label=.*?</nav>", lambda _: menu, s, count=1, flags=re.S)
+    assert n == 1, path
+    open(path, "w", encoding="utf-8").write(s)
+
+
+def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, schema):
     t = T[lang]
     other = t["other_lang"]
-    current = ' aria-current="page"'
-    nav = "\n".join(
-        f'    <a href="{href}"{current if (active_blog and label == "Blog") else ""}>{label}</a>'
-        for href, label in t["nav"])
+    nav = nav_html(lang, path, alt_paths[other])
     alts = "\n".join(f'  <link rel="alternate" hreflang="{l}" href="{BASE}{p}" />' for l, p in alt_paths.items())
     alts += f'\n  <link rel="alternate" hreflang="x-default" href="{BASE}{alt_paths["en"]}" />'
     return f"""<!DOCTYPE html>
@@ -185,10 +228,7 @@ def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, 
     <p class="hero-credential">{t['tagline']}</p>
   </header>
 
-  <nav aria-label="{t['nav_label']}">
 {nav}
-    <a class="lang-switch" href="{alt_paths[other]}" hreflang="{other}" lang="{other}">{t['switch_label']}</a>
-  </nav>
 
   <main>
 {body}
@@ -232,7 +272,7 @@ def build_legal(key, lang):
     schema = {"@context": "https://schema.org", "@type": "WebPage", "name": p["title"], "inLanguage": lang,
               "url": BASE + alt[lang], "dateModified": with_timezone(LEGAL_UPDATED)}
     out = page(lang, title=f"{p['title']} | MarceloWXTV", description=p["desc"], path=alt[lang], alt_paths=alt,
-               og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema, active_blog=False)
+               og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema)
     dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(out)
@@ -246,8 +286,7 @@ def build_static(mod, lang, updated, body):
               "url": BASE + alt[lang], "dateModified": with_timezone(updated)}
     out = page(lang, title=f"{title} | MarceloWXTV", description=desc, path=alt[lang], alt_paths=alt,
                og_image=f"{BASE}{t['og_image']}", og_type="website",
-               body=body, schema=schema, active_blog=False)
-    out = out.replace(f'    <a href="{alt[lang]}">', f'    <a href="{alt[lang]}" aria-current="page">', 1)
+               body=body, schema=schema)
     dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(out)
@@ -425,8 +464,7 @@ def build_thanks(lang):
     alt = {"en": "/thanks/", "es": "/es/gracias/"}
     schema = {"@context": "https://schema.org", "@type": "WebPage", "name": t["thanks_title"], "inLanguage": lang}
     out = page(lang, title=f"{t['thanks_title']} | MarceloWXTV", description=t["thanks_body"], path=alt[lang],
-               alt_paths=alt, og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema,
-               active_blog=False)
+               alt_paths=alt, og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema)
     out = out.replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />')
     dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -482,6 +520,7 @@ def main():
         update_home_newsletter(lang)
         build_thanks(lang)
         update_home_footer(lang)
+        update_home_nav(lang)
         build_static(emergency, lang, emergency.CHECKED, emergency.body(lang, fmt_date(emergency.CHECKED, lang)))
         build_static(earthquakes, lang, earthquakes.UPDATED, earthquakes.body(lang))
         for key in LEGAL:

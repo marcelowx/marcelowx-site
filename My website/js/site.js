@@ -84,6 +84,37 @@
     return es ? es + suffix : text;
   }
 
+  /* ---------- Site menu: drop-downs on computers, one Menu button on phones ---------- */
+  (() => {
+    const nav = document.querySelector(".site-nav");
+    if (!nav) return;
+    const toggle = nav.querySelector(".nav-toggle");
+    const groups = [...nav.querySelectorAll("details")];
+    const phone = window.matchMedia("(max-width: 760px)");
+    function setMenu(open) {
+      nav.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    function fit() { // phones show every group open; computers start closed
+      setMenu(false);
+      groups.forEach((g) => { g.open = phone.matches; g.querySelector("summary").tabIndex = phone.matches ? -1 : 0; });
+    }
+    const closeGroups = (except) => { if (!phone.matches) groups.forEach((g) => { if (g !== except) g.open = false; }); };
+    fit();
+    phone.addEventListener("change", fit);
+    toggle.addEventListener("click", () => setMenu(!nav.classList.contains("is-open")));
+    groups.forEach((g) => g.addEventListener("toggle", () => { if (g.open) closeGroups(g); }));
+    nav.addEventListener("click", (e) => { if (e.target.closest("a")) { setMenu(false); closeGroups(); } });
+    document.addEventListener("click", (e) => { if (!nav.contains(e.target)) { setMenu(false); closeGroups(); } });
+    nav.addEventListener("focusout", (e) => { if (e.relatedTarget && !nav.contains(e.relatedTarget)) { setMenu(false); closeGroups(); } });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const open = !phone.matches && groups.find((g) => g.open);
+      if (open) { closeGroups(); open.querySelector("summary").focus(); }
+      else if (nav.classList.contains("is-open")) { setMenu(false); toggle.focus(); }
+    });
+  })();
+
   /* ---------- Live NWS alerts: thin line on every page, full list in #alerts on the home pages ----------
      Reads active alerts for the Valley and Puerto Rico from api.weather.gov.
      Rules: red is only for warnings and evacuation-type messages; "No active alerts" is shown
