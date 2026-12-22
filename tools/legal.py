@@ -84,7 +84,7 @@ LEGAL = {
 <p>This page explains how marcelowx.com is protected, what information it collects and what choices you have.</p>
 <h2>The short version</h2>
 <ul>
-<li>I collect only what you type into the newsletter or contact form.</li>
+<li>The only personal details I ask for are the ones you type into the newsletter or contact form.</li>
 <li>I don't sell or rent your information.</li>
 <li>The site has no ads, analytics trackers, accounts or payments.</li>
 <li>You can unsubscribe or ask me to delete your information at any time.</li>
@@ -138,7 +138,7 @@ LEGAL = {
 <p>Esta página explica cómo se protege marcelowx.com, qué información recopila y qué opciones tienes.</p>
 <h2>En resumen</h2>
 <ul>
-<li>Solo recopilo lo que escribes en el formulario del boletín o de contacto.</li>
+<li>Los únicos datos personales que te pido son los que escribes en el formulario del boletín o de contacto.</li>
 <li>No vendo ni alquilo tu información.</li>
 <li>El sitio no tiene anuncios, rastreadores de analítica, cuentas ni pagos.</li>
 <li>Puedes darte de baja o pedirme que borre tu información cuando quieras.</li>
