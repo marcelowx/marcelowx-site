@@ -81,22 +81,19 @@
     <p class="hero-credential">Bilingual Meteorologist · <span style="white-space: nowrap">Rio Grande Valley &amp; Puerto Rico</span></p>
   </header>
 
-  <nav aria-label="Main navigation">
-    <a href="/#about">About</a>
-    <a href="/#rgv-weather">RGV Weather</a>
-    <a href="/#alerts">Alerts</a>
-    <a href="/emergency/">Emergency</a>
-    <a href="/earthquakes/">Quakes</a>
-    <a href="/#current-weather">Temperatures</a>
-    <a href="/#forecast">Forecast</a>
-    <a href="/#radar">Radar & Maps</a>
-    <a href="/#tropical">Tropical</a>
-    <a href="/#portfolio">Portfolio</a>
-    <a href="/#videos">Videos</a>
-    <a href="/blog/" aria-current="page">Blog</a>
-    <a href="/#services">Services</a>
-    <a href="/#contact">Contact</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> Menu</button>
+    <div class="nav-quick"><a href="/#alerts">Alerts</a><a href="/emergency/">Emergency</a></div>
+    <ul id="site-menu" class="nav-menu">
+      <li><details><summary>Weather</summary><ul><li><a href="/#forecast">7-Day Forecast</a></li><li><a href="/#current-weather">Temperatures</a></li><li><a href="/#radar">Radar &amp; Maps</a></li><li><a href="/#tropical">Tropical</a></li><li><a href="/#rgv-weather">Rio Grande Valley</a></li></ul></details></li>
+      <li><a href="/#alerts">Alerts</a></li>
+      <li><a href="/emergency/">Emergency</a></li>
+      <li><details class="is-here"><summary>Science</summary><ul><li><a href="/earthquakes/">Earthquakes</a></li><li><a href="/blog/" aria-current="page">Weather Explainers</a></li><li><a href="/#portfolio">Map Portfolio</a></li></ul></details></li>
+      <li><a href="/#videos">Videos</a></li>
+      <li><details><summary>About</summary><ul><li><a href="/#about">About Marcelo</a></li><li><a href="/#services">Services</a></li><li><a href="/#newsletter">Newsletter</a></li><li><a href="/#contact">Contact</a></li></ul></details></li>
+    </ul>
     <a class="lang-switch" href="/es/blog/solsticio-de-invierno-2026-dia-mas-corto/" hreflang="es" lang="es">Español</a>
+    <noscript><style>.nav-toggle{display:none!important}.nav-menu{display:flex!important;position:static!important}</style></noscript>
   </nav>
 
   <main>
