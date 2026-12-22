@@ -7,14 +7,18 @@ For each post it writes:
   My website/es/blog/<slug_es>/index.html   (Spanish)
 and it refreshes the blog index pages, the "latest posts" block and the
 newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
-markers), the /thanks/ and /es/gracias/ pages, and sitemap.xml.
+markers), the footer links on the home pages, the /thanks/ and /es/gracias/ pages,
+the terms and security pages (text in tools/legal.py), and sitemap.xml.
 Post bodies are HTML written in posts.json; everything else is generated.
 """
 import html
 import json
 import os
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+
+from legal import LEGAL, PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "My website")
@@ -190,12 +194,44 @@ def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, 
   <footer>
     <p>© <span id="year"></span> {t['footer1']}</p>
     <p>{t['footer2']}</p>
+    {footer_links(lang)}
   </footer>
 
   <script src="/js/site.js" defer></script>
 </body>
 </html>
 """
+
+
+def footer_links(lang):
+    links = " · ".join(f'<a href="{LEGAL_PATHS[k][lang]}">{LEGAL[k][lang]["link"]}</a>' for k in ("terms", "security"))
+    return f'<p class="footer-links">{links}</p>'
+
+
+def update_home_footer(lang):
+    path = os.path.join(SITE, "index.html" if lang == "en" else "es/index.html")
+    s = open(path, encoding="utf-8").read()
+    s = re.sub(r'\n    <p class="footer-links">.*?</p>', "", s)
+    assert s.count("\n  </footer>") == 1, path
+    s = s.replace("\n  </footer>", f"\n    {footer_links(lang)}\n  </footer>")
+    open(path, "w", encoding="utf-8").write(s)
+
+
+def build_legal(key, lang):
+    t, p, alt = T[lang], LEGAL[key][lang], LEGAL_PATHS[key]
+    label = "Last updated" if lang == "en" else "Última actualización"
+    body = f"""    <article class="post legal">
+      <h1>{esc(p['title'])}</h1>
+      <p class="post-meta">{label}: <time datetime="{LEGAL_UPDATED}">{fmt_date(LEGAL_UPDATED, lang)}</time></p>
+      <div class="post-body">{p['body']}      </div>
+    </article>"""
+    schema = {"@context": "https://schema.org", "@type": "WebPage", "name": p["title"], "inLanguage": lang,
+              "url": BASE + alt[lang], "dateModified": with_timezone(LEGAL_UPDATED)}
+    out = page(lang, title=f"{p['title']} | MarceloWXTV", description=p["desc"], path=alt[lang], alt_paths=alt,
+               og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema, active_blog=False)
+    dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    open(dest, "w", encoding="utf-8").write(out)
 
 
 def person():
@@ -402,6 +438,9 @@ def build_sitemap(posts):
         paths = post_paths(post)
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, post.get("updated", post["date"]), "0.7"))
+    for paths in LEGAL_PATHS.values():
+        for l in ("en", "es"):
+            items.append(entry(paths[l], paths, LEGAL_UPDATED, "0.3"))
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
            '        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(items) + "\n</urlset>\n")
@@ -420,6 +459,9 @@ def main():
         update_home(posts, lang)
         update_home_newsletter(lang)
         build_thanks(lang)
+        update_home_footer(lang)
+        for key in LEGAL:
+            build_legal(key, lang)
     build_sitemap(posts)
     print(f"built {len(posts)} post(s) in English and Spanish")
 

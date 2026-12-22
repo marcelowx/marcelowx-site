@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://marcelowx.com/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -11,7 +11,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -64,5 +64,37 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/radiational-cooling-rio-grande-valley/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/enfriamiento-radiativo-valle-del-rio-grande/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/blog/radiational-cooling-rio-grande-valley/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/terms/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/terminos/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/terms/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/terminos/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/terminos/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/terms/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/security/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/security/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/seguridad/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/security/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/seguridad/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/security/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/seguridad/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/security/" />
   </url>
 </urlset>
