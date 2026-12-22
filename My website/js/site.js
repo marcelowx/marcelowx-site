@@ -33,6 +33,16 @@
   };
   const T = STRINGS[LANG];
 
+  // Links like /#radar: alerts and forecasts load after the jump and push the page down,
+  // so land on the section again, unless the visitor has already started moving around.
+  let moved = false;
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((e) => window.addEventListener(e, () => { moved = true; }, { passive: true, once: true }));
+  function settleHash() {
+    if (moved || performance.now() > 15000 || location.hash.length < 2) return;
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target) target.scrollIntoView({ behavior: "instant" });
+  }
+
   // NWS sends sky conditions in English; translate the common ones on the Spanish page.
   const CONDITIONS_ES = {
     "clear": "Despejado", "fair": "Despejado", "mostly clear": "Mayormente despejado",
@@ -324,6 +334,7 @@
         .catch((e) => console.warn("Alerts:", region.id, e))));
       busy = false;
       draw();
+      settleHash();
     }
     refresh();
     setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
@@ -425,6 +436,144 @@
     document.getElementById("rgv-map-refresh")?.addEventListener("click", refreshMap);
     refreshMap();
     window.setInterval(refreshMap, 10 * 60 * 1000);
+  })();
+
+  /* ---------- 7-day forecast (National Weather Service), one card per region ----------
+     Each day shows that morning's low and that afternoon's high, so "Thursday" means
+     Thursday's sunrise low, not Thursday night's. */
+  (() => {
+    const cards = document.querySelectorAll("[data-forecast]");
+    if (!cards.length || !window.fetch) return;
+    const ES = LANG === "es";
+    const L = ES
+      ? { loading: "Cargando el pronóstico…", low: "Mín.", high: "Máx.", rain: "Lluvia", down: "El pronóstico no está disponible por el momento.", link: "Verlo en weather.gov", src: (t) => `Pronóstico de los próximos 7 días. Actualizado ${t}`.replace(/\.?$/, ".") }
+      : { loading: "Loading the forecast…", low: "Low", high: "High", rain: "Rain", down: "The forecast is unavailable right now.", link: "See it at weather.gov", src: (t) => `Forecast for the next 7 days. Updated ${t}.` };
+
+    // NWS icon codes -> [emoji, English, Spanish]
+    const SKY = {
+      skc: ["☀️", "Sunny", "Soleado"], few: ["☀️", "Sunny", "Soleado"],
+      sct: ["🌤️", "Mostly sunny", "Mayormente soleado"], bkn: ["🌥️", "Mostly cloudy", "Mayormente nublado"],
+      ovc: ["☁️", "Cloudy", "Nublado"], fog: ["🌫️", "Some fog", "Algo de niebla"],
+      hot: ["🥵", "Hot", "Caluroso"], cold: ["🥶", "Cold", "Frío"], haze: ["🌫️", "Hazy", "Brumoso"],
+      dust: ["🌫️", "Dusty", "Polvo en el aire"], smoke: ["🌫️", "Smoky", "Humo"],
+      rain: ["🌧️", "Rain", "Lluvia"], rain_showers: ["🌦️", "Showers", "Aguaceros"], rain_showers_hi: ["🌦️", "Showers", "Aguaceros"],
+      tsra: ["⛈️", "Showers, storms", "Aguaceros y tronadas"], tsra_sct: ["⛈️", "Showers, storms", "Aguaceros y tronadas"], tsra_hi: ["⛈️", "Showers, storms", "Aguaceros y tronadas"],
+      tropical_storm: ["🌀", "Tropical storm", "Tormenta tropical"], hurricane: ["🌀", "Hurricane", "Huracán"],
+      snow: ["🌨️", "Snow", "Nieve"], sleet: ["🌨️", "Sleet", "Aguanieve"], fzra: ["🌧️", "Freezing rain", "Lluvia helada"], rain_snow: ["🌨️", "Rain and snow", "Lluvia y nieve"],
+    };
+    const WET = /^(rain|tsra|tropical|hurricane|snow|sleet|fzra)/;
+
+    function sky(period) {
+      const path = (period.icon || "").split("?")[0].split("/").slice(6); // after /icons/land/day/
+      const codes = path.map((c) => c.split(",")[0]);
+      const code = codes.find((c) => /^(hurricane|tropical)/.test(c)) || codes.find((c) => /^tsra/.test(c)) || codes.find((c) => WET.test(c)) || codes.find((c) => c !== "fog") || codes[0] || "";
+      const windy = code.startsWith("wind_");
+      const s = SKY[windy ? code.slice(5) : code];
+      if (!s) return ["🌡️", period.shortForecast || ""];
+      const pop = (period.probabilityOfPrecipitation && period.probabilityOfPrecipitation.value) || 0;
+      if (/^rain_showers/.test(code) && pop <= 20) return ["🌦️", ES ? "Aguaceros aislados" : "Isolated showers"];
+      return windy ? ["💨", ES ? "Ventoso" : "Windy"] : [s[0], s[ES ? 2 : 1]];
+    }
+
+    const dayKey = (iso) => iso.slice(0, 10); // local date in the forecast's own time zone
+
+    function sevenDays(periods) {
+      const lows = {};
+      periods.forEach((p) => { if (!p.isDaytime) lows[dayKey(p.endTime)] = p.temperature; });
+      return periods.filter((p) => p.isDaytime).slice(0, 7).map((p) => ({
+        key: dayKey(p.startTime), high: p.temperature, low: lows[dayKey(p.startTime)],
+        rain: Math.round((p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0), sky: sky(p),
+      }));
+    }
+
+    async function getJson(url) {
+      for (let tries = 0; ; tries++) {
+        try {
+          const r = await fetch(url, { headers: { Accept: "application/geo+json" } });
+          if (!r.ok) throw Error("NWS " + r.status);
+          return await r.json();
+        } catch (e) {
+          if (tries) throw e;
+          await new Promise((ok) => setTimeout(ok, 2500));
+        }
+      }
+    }
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    cards.forEach((card) => {
+      const select = card.querySelector("select");
+      const body = card.querySelector(".fc-days");
+      const stamp = card.querySelector(".fc-stamp");
+      const tz = card.dataset.tz;
+      const good = {}; // city -> last good drawing time
+      let turn = 0;
+
+      function draw(data) {
+        const days = sevenDays(data.properties.periods);
+        if (!days.length) throw Error("No forecast days");
+        const rows = days.map((d) => {
+          const li = el("li", "fc-day");
+          const date = new Date(d.key + "T12:00:00Z");
+          const name = new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", weekday: "short" }).format(date).replace(".", "");
+          const when = el("span", "fc-date", name.charAt(0).toUpperCase() + name.slice(1));
+          when.append(" ", el("small", "", new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", month: "numeric", day: "numeric" }).format(date)));
+          const icon = el("span", "fc-icon", d.sky[0]);
+          icon.setAttribute("aria-hidden", "true");
+          const text = el("span", "fc-sky", d.sky[1]);
+          if (d.rain >= 10) text.append(el("small", "", `${L.rain} ${d.rain}%`));
+          const temps = el("span", "fc-temps");
+          const low = el("span", "fc-low", d.low === undefined ? "–" : `${d.low}°`);
+          const high = el("strong", "fc-high", `${d.high}°`);
+          low.setAttribute("aria-label", `${L.low} ${low.textContent}`);
+          high.setAttribute("aria-label", `${L.high} ${high.textContent}`);
+          low.setAttribute("role", "text"); high.setAttribute("role", "text");
+          temps.append(low, high);
+          li.append(when, icon, text, temps);
+          return li;
+        });
+        body.replaceChildren(...rows);
+        const updated = new Intl.DateTimeFormat(T.locale, { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(data.properties.updateTime || data.properties.generatedAt));
+        stamp.textContent = L.src(updated);
+      }
+
+      async function load() {
+        const mine = ++turn, spot = select.value;
+        if (!good[spot]) body.replaceChildren(el("li", "fc-note", L.loading));
+        try {
+          const point = await getJson(`https://api.weather.gov/points/${spot}`);
+          const data = await getJson(point.properties.forecast);
+          if (mine !== turn) return;
+          draw(data);
+          good[spot] = Date.now();
+        } catch (e) {
+          console.warn("Forecast:", spot, e);
+          if (mine !== turn || (good[spot] && Date.now() - good[spot] < 6 * 36e5)) return; // keep a recent one
+          const li = el("li", "fc-note", L.down + " ");
+          const a = el("a", "", L.link);
+          a.href = `https://forecast.weather.gov/MapClick.php?lat=${spot.split(",")[0]}&lon=${spot.split(",")[1]}`;
+          a.target = "_blank"; a.rel = "noopener";
+          li.append(a);
+          body.replaceChildren(li);
+          stamp.textContent = "";
+        }
+        settleHash();
+      }
+      select.addEventListener("change", () => { Object.keys(good).forEach((k) => delete good[k]); load(); });
+      load();
+      setInterval(() => { if (!document.hidden) load(); }, 30 * 60 * 1000);
+    });
+
+    // Marcelo's take disappears by itself after its last day (data-until), so an old one never looks current
+    document.querySelectorAll("[data-until]").forEach((note) => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+      if (today > note.dataset.until) note.hidden = true;
+    });
   })();
 
   /* ---------- Puerto Rico live temperatures (Open-Meteo estimates) ---------- */

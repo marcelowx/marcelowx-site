@@ -30,7 +30,7 @@ MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("/#about", "About"), ("/#rgv-weather", "RGV Weather"), ("/#alerts", "Alerts"), ("/#current-weather", "Temperatures"),
+        "nav": [("/#about", "About"), ("/#rgv-weather", "RGV Weather"), ("/#alerts", "Alerts"), ("/#current-weather", "Temperatures"), ("/#forecast", "Forecast"),
                 ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#portfolio", "Portfolio"),
                 ("/#videos", "Videos"), ("/blog/", "Blog"), ("/#services", "Services"), ("/#contact", "Contact")],
         "nav_label": "Main navigation",
@@ -58,7 +58,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("/es/#about", "Sobre mí"), ("/es/#rgv-weather", "El Valle"), ("/es/#alerts", "Alertas"), ("/es/#current-weather", "Temperaturas"),
+        "nav": [("/es/#about", "Sobre mí"), ("/es/#rgv-weather", "El Valle"), ("/es/#alerts", "Alertas"), ("/es/#current-weather", "Temperaturas"), ("/es/#forecast", "Pronóstico"),
                 ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#portfolio", "Portafolio"),
                 ("/es/#videos", "Videos"), ("/es/blog/", "Blog"), ("/es/#services", "Servicios"), ("/es/#contact", "Contacto")],
         "nav_label": "Navegación principal",
