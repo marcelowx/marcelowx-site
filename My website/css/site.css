@@ -1080,3 +1080,13 @@ nav a[aria-current="page"] {
 @media (min-width: 761px) and (max-width: 1440px) {
   nav a { padding-left: 0.6rem; padding-right: 0.6rem; }
 }
+
+/* One-line newsletter signup under the forecast */
+.fc-signup { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; margin-top: 1.4rem; padding: 0.9rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.fc-signup-text { margin: 0; font-weight: 700; line-height: 1.4; }
+.fc-signup input[type="email"], .fc-signup button { height: 3rem; margin: 0; }
+.fc-signup button { padding: 0 1.3rem; }
+@media (max-width: 760px) {
+  .fc-signup { grid-template-columns: minmax(0, 1fr) auto; gap: 0.7rem; }
+  .fc-signup-text { grid-column: 1 / -1; }
+}
