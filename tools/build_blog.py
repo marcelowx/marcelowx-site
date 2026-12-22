@@ -35,7 +35,7 @@ MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#national", "National Map"), ("/#current-weather", "Temperatures"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
+        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
                 ("Science", [("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
@@ -66,7 +66,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#national", "Mapa nacional"), ("/es/#current-weather", "Temperaturas"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
+        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
                 ("Ciencia", [("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
