@@ -724,8 +724,8 @@
     const card = root.querySelector(".us-card"), when = root.querySelector(".us-when"), steps = root.querySelector(".us-steps");
     const play = root.querySelector(".us-play"), list = root.querySelector(".us-list"), stamp = root.querySelector(".us-stamp");
     const cities = [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, code: box.querySelector(".us-code").textContent, at: box.dataset.at, temps: null }));
-    const L = ES ? { high: "Máximas", low: "Mínimas", hi: "Máx.", lo: "Mín.", dawn: "amanecer", pause: "Pausar", play: "Reproducir", city: "Capital", down: "El mapa no está disponible por el momento.", link: "Ver weather.gov", src: (t) => `Pronóstico del Servicio Nacional de Meteorología (NWS). Verificado ${t}. Las mínimas son las de esa mañana.` }
-      : { high: "Highs", low: "Lows", hi: "High", lo: "Low", dawn: "morning", pause: "Pause", play: "Play", city: "Capital", down: "The map is unavailable right now.", link: "See weather.gov", src: (t) => `National Weather Service (NWS) forecast. Checked ${t}. Lows are for that morning.` };
+    const L = ES ? { high: "Máximas", low: "Mínimas", hi: "Máx.", lo: "Mín.", dawn: "amanecer", pause: "Pausar", play: "Reproducir", city: "Capital", down: "El mapa no está disponible por el momento.", link: "Ver weather.gov", src: (t) => `Pronóstico de los próximos dos días. Verificado ${t}. Las mínimas son las de esa mañana.` }
+      : { high: "Highs", low: "Lows", hi: "High", lo: "Low", dawn: "morning", pause: "Pause", play: "Play", city: "Capital", down: "The map is unavailable right now.", link: "See weather.gov", src: (t) => `Forecast for the next two days. Checked ${t}. Lows are for that morning.` };
     const KEEP_MS = 30 * 60 * 1000, STEP_MS = 3800, STORE = "mwx-national-2";
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frames = [], at = 0, now = 0, playing = !calm.matches, seen = false, timer = 0;
