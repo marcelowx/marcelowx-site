@@ -1111,6 +1111,8 @@ header > * {
 .us-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: #fff; border: 2px solid #07090b; border-radius: 50%; box-sizing: border-box; }
 .us-city.is-local.up { transform: translate(-50%, calc(-100% - 5px)); }
 .us-city.is-local.down { transform: translate(-50%, 7px); }
+.us-city.is-local.down.left { transform: translate(-68%, 7px); }
+.us-city.is-local.down.right { transform: translate(-34%, 7px); }
 .us-city.is-local.up.left { transform: translate(-86%, calc(-100% - 5px)); }
 .us-city.is-local.up.right { transform: translate(-28%, calc(-100% - 5px)); }
 .us-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-top: 0.9rem; }
