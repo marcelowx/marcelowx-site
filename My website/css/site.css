@@ -1166,8 +1166,8 @@ header > * {
   .us-city[data-state="GA"] { margin: -8px 0 0 -6px; }
   .us-city[data-state="FL"] { margin: 7px 0 0 5px; }
   .us-city[data-state="NC"] { margin: -8px 0 0 7px; }
-  .us-city[data-state="MN"] { margin-top: -4px; }
-  .us-city[data-state="IL"] { margin-top: 3px; }
+  .us-city[data-state="MN"] { margin-top: -12px; }
+  .us-city[data-state="IL"] { margin-top: -5px; }
   .us-code { display: block; }
   .us-controls { gap: 0.4rem; padding: 0 0.6rem 0.7rem; }
   .us-steps { gap: 0.35rem; }
