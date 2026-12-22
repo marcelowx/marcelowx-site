@@ -1022,3 +1022,11 @@ nav a[aria-current="page"] {
   .newsletter-form { grid-template-columns: 1fr; }
   .newsletter-box { padding: 1.2rem; }
 }
+
+/* ---------- Terms and Security pages ---------- */
+.legal .post-body { max-width: 760px; }
+.legal .post-body a,
+.footer-links a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.legal .post-body a:hover,
+.footer-links a:hover { color: var(--red-bright); }
+.footer-links a { display: inline-block; padding: 6px 4px; }
