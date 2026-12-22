@@ -10,10 +10,6 @@
       updated: (t) => `Updated ${t}`,
       na: "N/A",
       noData: "No data",
-      prUpdated: (t) => `UPDATED ${t} AST`,
-      prSource: "Estimated temperatures (°F) from Open-Meteo",
-      prDown: "DATA UNAVAILABLE",
-      prDownNote: "Live temperature data temporarily unavailable",
       imgDown: "Image temporarily unavailable",
       imgSource: "View it at the source",
     },
@@ -23,10 +19,6 @@
       updated: (t) => `Actualizado ${t}`,
       na: "N/D",
       noData: "Sin datos",
-      prUpdated: (t) => `ACTUALIZADO ${t.toUpperCase()} AST`,
-      prSource: "Temperaturas estimadas (°F) de Open-Meteo",
-      prDown: "DATOS NO DISPONIBLES",
-      prDownNote: "Datos de temperatura no disponibles por el momento",
       imgDown: "Imagen no disponible por el momento",
       imgSource: "Ver en la fuente",
     },
@@ -403,99 +395,6 @@
     });
   })();
 
-  /* ---------- Rio Grande Valley live temperatures (National Weather Service) ---------- */
-  (() => {
-    if (!document.getElementById("rgv-live-temperatures")) return;
-
-    // Preferred stations for each city, nearest first. Rio Grande City has no NWS
-    // airport station, so it uses La Puerta (FART2, ~9 km away) before falling back.
-    const locations = [
-      { slug: "rgc", lat: 26.3798, lon: -98.8203, stations: ["FART2", "KEBG", "KMFE"] },
-      { slug: "mcallen", lat: 26.2034, lon: -98.2300, stations: ["KMFE", "KEBG", "KTXW"] },
-      { slug: "weslaco", lat: 26.1595, lon: -97.9908, stations: ["KTXW", "KMFE", "KHRL"] },
-      { slug: "harlingen", lat: 26.1906, lon: -97.6961, stations: ["KHRL", "KTXW", "KBRO"] },
-      { slug: "brownsville", lat: 25.9017, lon: -97.4975, stations: ["KBRO", "KPIL", "KHRL"] },
-      { slug: "spi", lat: 26.1118, lon: -97.1681, stations: ["KPIL", "KBRO"] },
-    ];
-
-    const apiHeaders = { Accept: "application/geo+json" };
-    const MAX_AGE_MS = 2 * 60 * 60 * 1000; // ignore readings older than 2 hours
-
-    async function readStation(stationId) {
-      const response = await fetch(`https://api.weather.gov/stations/${stationId}/observations/latest`, { headers: apiHeaders, cache: "no-store" });
-      if (!response.ok) return null;
-      const observation = await response.json();
-      const props = observation?.properties || {};
-      const metricValue = props.temperature?.value;
-      if (typeof metricValue !== "number") return null;
-      if (props.timestamp && Date.now() - Date.parse(props.timestamp) > MAX_AGE_MS) return null;
-      return { temperature: Math.round((metricValue * 9) / 5 + 32), condition: props.textDescription || "" };
-    }
-
-    async function nearbyStations(location) {
-      const point = await fetch(`https://api.weather.gov/points/${location.lat},${location.lon}`, { headers: apiHeaders, cache: "no-store" });
-      if (!point.ok) return [];
-      const pointData = await point.json();
-      const stations = await fetch(pointData.properties.observationStations, { headers: apiHeaders, cache: "no-store" });
-      if (!stations.ok) return [];
-      const stationData = await stations.json();
-      return (stationData.features || []).map((f) => f?.properties?.stationIdentifier).filter(Boolean).slice(0, 4);
-    }
-
-    async function latestObservation(location) {
-      for (const stationId of location.stations) {
-        try {
-          const reading = await readStation(stationId);
-          if (reading) return reading;
-        } catch (_) { /* Try the next station. */ }
-      }
-      // Last resort: ask the NWS which stations are nearby.
-      for (const stationId of await nearbyStations(location).catch(() => [])) {
-        if (location.stations.includes(stationId)) continue;
-        try {
-          const reading = await readStation(stationId);
-          if (reading) return reading;
-        } catch (_) { /* Try the next station. */ }
-      }
-      throw new Error("No observation available");
-    }
-
-    function setReading(slug, tempText, conditionText) {
-      const temp = document.getElementById(`rgv-temp-${slug}`);
-      const condition = document.getElementById(`rgv-condition-${slug}`);
-      if (temp) temp.textContent = tempText;
-      if (condition) condition.textContent = conditionText;
-      document.querySelectorAll(`[data-rgv-temp="${slug}"]`).forEach((el) => { el.textContent = tempText; });
-      document.querySelectorAll(`[data-rgv-cond="${slug}"]`).forEach((el) => { el.textContent = conditionText; });
-    }
-
-    async function refreshMap() {
-      const button = document.getElementById("rgv-map-refresh");
-      const updated = document.getElementById("rgv-map-updated");
-      if (button) button.disabled = true;
-      if (updated) updated.textContent = T.updating;
-
-      await Promise.all(locations.map(async (location) => {
-        try {
-          const current = await latestObservation(location);
-          setReading(location.slug, `${current.temperature}°`, translateCondition(current.condition));
-        } catch (_) {
-          // Keep the last good reading if there is one; otherwise say it's unavailable.
-          const temp = document.getElementById(`rgv-temp-${location.slug}`);
-          if (temp && temp.textContent === "--°") setReading(location.slug, T.na, T.noData);
-        }
-      }));
-
-      const time = new Intl.DateTimeFormat(T.locale, { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date());
-      if (updated) updated.textContent = T.updated(time);
-      if (button) button.disabled = false;
-    }
-
-    document.getElementById("rgv-map-refresh")?.addEventListener("click", refreshMap);
-    refreshMap();
-    window.setInterval(refreshMap, 10 * 60 * 1000);
-  })();
-
   /* ---------- 7-day forecast (National Weather Service), one card per region ----------
      Each day shows that morning's low and that afternoon's high, so "Thursday" means
      Thursday's sunrise low, not Thursday night's. */
@@ -715,20 +614,15 @@
     });
   })();
 
-  /* ---------- National map: highs and lows for state capitals over the next two days (NWS) ----------
-     A "low" belongs to the morning it happens, like in the 7-day forecast. Loads only when the visitor gets near it. */
-  (() => {
-    const root = document.getElementById("national");
-    if (!root || !window.fetch) return;
+  /* ---------- Temperature maps: the shared part of the national, Valley and Puerto Rico maps ----------
+     One step ("now", or a high or low of a day) at a time; the numbers count and the colors fade.
+     A "low" belongs to the morning it happens, like in the 7-day forecast. */
+  const TempMaps = (() => {
     const ES = LANG === "es";
-    const card = root.querySelector(".us-card"), when = root.querySelector(".us-when"), steps = root.querySelector(".us-steps");
-    const play = root.querySelector(".us-play"), list = root.querySelector(".us-list"), stamp = root.querySelector(".us-stamp");
-    const cities = [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, code: box.querySelector(".us-code").textContent, at: box.dataset.at, temps: null }));
-    const L = ES ? { high: "Máximas", low: "Mínimas", hi: "Máx.", lo: "Mín.", dawn: "amanecer", pause: "Pausar", play: "Reproducir", city: "Capital", down: "El mapa no está disponible por el momento.", link: "Ver weather.gov", src: (t) => `Pronóstico de los próximos dos días. Verificado ${t}. Las mínimas son las de esa mañana.` }
-      : { high: "Highs", low: "Lows", hi: "High", lo: "Low", dawn: "morning", pause: "Pause", play: "Play", city: "Capital", down: "The map is unavailable right now.", link: "See weather.gov", src: (t) => `Forecast for the next two days. Checked ${t}. Lows are for that morning.` };
-    const KEEP_MS = 30 * 60 * 1000, STEP_MS = 3800, STORE = "mwx-national-2";
+    const L = ES ? { now: "Ahora", live: "En vivo", high: "Máximas", low: "Mínimas", hi: "Máx.", lo: "Mín.", pause: "Pausar", play: "Reproducir", city: "Ciudad", down: "El mapa no está disponible por el momento.", link: "Ver weather.gov" }
+      : { now: "Now", live: "Live", high: "Highs", low: "Lows", hi: "High", lo: "Low", pause: "Pause", play: "Play", city: "City", down: "The map is unavailable right now.", link: "See weather.gov" };
+    const STEP_MS = 3800, KEEP_MS = 30 * 60 * 1000;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frames = [], at = 0, now = 0, playing = !calm.matches, seen = false, timer = 0;
 
     async function getJson(url) {
       for (let tries = 0; ; tries++) {
@@ -743,9 +637,156 @@
         } finally { clearTimeout(t); }
       }
     }
+    // Highs and lows for one place: { "2026-12-22|1": high, "2026-12-23|0": low, ... }
+    async function forecast(at) {
+      const point = await getJson(`https://api.weather.gov/points/${at}`);
+      const data = await getJson(point.properties.forecast);
+      const temps = {};
+      data.properties.periods.slice(0, 7).forEach((p) => {
+        if (Date.parse(p.endTime) <= Date.now() || !Number.isFinite(p.temperature)) return;
+        temps[p.isDaytime ? p.startTime.slice(0, 10) + "|1" : p.endTime.slice(0, 10) + "|0"] = p.temperature;
+      });
+      return temps;
+    }
+    async function pool(items, size, job) {
+      const queue = items.slice();
+      await Promise.all(Array.from({ length: size }, async () => { for (let x = queue.shift(); x; x = queue.shift()) { try { await job(x); } catch (e) { console.warn("Temperature map:", x.name || x, e); } } }));
+    }
+    const clock = (ms, tz) => {
+      const t = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(ms).replace(/\s/g, " ");
+      return (ES ? t.replace("AM", "a.m.").replace("PM", "p.m.") : t) + " " + new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(ms).find((p) => p.type === "timeZoneName").value;
+    };
+
+    // Fahrenheit -> color: violet and blue for cold, green in the middle, gold and red for hot
+    const SCALE = [[-20, [124, 77, 255]], [5, [58, 84, 235]], [25, [30, 136, 229]], [38, [38, 185, 214]], [50, [52, 168, 120]], [62, [214, 178, 38]], [74, [240, 128, 28]], [86, [222, 32, 32]], [105, [128, 0, 16]]];
+    function colorOf(f) {
+      if (f <= SCALE[0][0]) return `rgb(${SCALE[0][1]})`;
+      for (let i = 1; i < SCALE.length; i++) {
+        const [t0, a] = SCALE[i - 1], [t1, b] = SCALE[i];
+        if (f <= t1) return `rgb(${a.map((v, k) => Math.round(v + ((b[k] - v) * (f - t0)) / (t1 - t0)))})`;
+      }
+      return `rgb(${SCALE[SCALE.length - 1][1]})`;
+    }
+
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const dayName = (key, style) => cap(new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", ...style }).format(new Date(key.slice(0, 10) + "T12:00:00Z")).replace(".", ""));
+    const isHigh = (key) => key.endsWith("1");
+    const top = (key) => (key === "now" ? L.now : `${dayName(key, { weekday: "short" })} ${Number(key.slice(8, 10))}`);
+    const under = (key) => (key === "now" ? L.live : isHigh(key) ? L.hi : L.lo);
+
+    // The moments that most places have, in order
+    function commonKeys(sets) {
+      const keys = [...new Set(sets.flatMap((t) => Object.keys(t)))].filter((k) => k !== "now").sort();
+      return keys.filter((k) => sets.filter((t) => k in t).length >= sets.length * 0.75);
+    }
+
+    function view(root, { cities, fill, cityName, note = () => "" }) {
+      const q = (sel) => root.querySelector(sel);
+      const card = q(".us-card"), when = q(".us-when"), steps = q(".us-steps"), play = q(".us-play"), list = q(".us-list"), stamp = q(".us-stamp");
+      const shapes = [...root.querySelectorAll(".us-map path")];
+      let frames = [], now = 0, nowText = "", playing = !calm.matches, seen = false, timer = 0;
+      q(".us-scale i").style.background = `linear-gradient(90deg, ${Array.from({ length: 21 }, (_, i) => colorOf(i * 5)).join(", ")})`;
+
+      function setNumber(c, value) {
+        cancelAnimationFrame(c.raf);
+        c.box.classList.toggle("is-empty", value === undefined);
+        if (value === undefined) { c.num.textContent = "–"; c.shown = undefined; return; }
+        const from = c.shown, start = performance.now();
+        c.shown = value;
+        if (from === undefined || from === value || calm.matches) { c.num.textContent = value + "°"; return; }
+        const tick = (t) => {
+          const u = Math.min(1, Math.max(0, (t - start) / 700)), e = 1 - Math.pow(1 - u, 3);
+          c.num.textContent = Math.round(from + (value - from) * e) + "°";
+          if (u < 1) c.raf = requestAnimationFrame(tick);
+        };
+        c.raf = requestAnimationFrame(tick);
+      }
+      function show(i) {
+        now = i;
+        const key = frames[i];
+        card.dataset.kind = key === "now" ? "now" : isHigh(key) ? "high" : "low";
+        when.textContent = key === "now" ? `${L.now} · ${nowText}` : `${isHigh(key) ? L.high : L.low} · ${dayName(key, { weekday: "long", day: "numeric", month: "long" })}`;
+        cities.forEach((c) => setNumber(c, c.temps ? c.temps[key] : undefined));
+        shapes.forEach((p) => { const f = fill(p, key); p.style.fill = Number.isFinite(f) ? colorOf(f) : ""; });
+        steps.querySelectorAll("button").forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
+      }
+      function schedule() {
+        clearInterval(timer);
+        steps.classList.toggle("is-playing", playing && seen && frames.length > 1);
+        if (playing && seen && frames.length > 1) timer = setInterval(() => { if (!document.hidden) show((now + 1) % frames.length); }, STEP_MS);
+        play.textContent = playing ? "❚❚" : "▶";
+        play.setAttribute("aria-label", playing ? L.pause : L.play);
+      }
+      play.addEventListener("click", () => { playing = !playing; if (playing && frames.length) show((now + 1) % frames.length); schedule(); });
+      if ("IntersectionObserver" in window) new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; schedule(); }, { threshold: 0.3 }).observe(card);
+      else seen = true;
+
+      return {
+        draw(keys, foot, nowLabel = "") {
+          const old = frames[now];
+          frames = keys; nowText = nowLabel;
+          steps.replaceChildren(...frames.map((key, i) => {
+            const b = document.createElement("button"), small = document.createElement("small");
+            b.type = "button";
+            small.textContent = under(key);
+            b.append(top(key), small);
+            b.addEventListener("click", () => { playing = false; show(i); schedule(); });
+            return b;
+          }));
+          play.hidden = frames.length < 2;
+          show(Math.max(0, frames.indexOf(old)));
+          schedule();
+
+          const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody();
+          [cityName || L.city, ...frames.map((k) => (k === "now" ? L.now : `${top(k)} ${under(k)}`))].forEach((text) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = text; head.append(th); });
+          cities.filter((c) => c.temps).sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => {
+            const row = body.insertRow(), th = document.createElement("th");
+            th.scope = "row"; th.textContent = c.label || c.name; row.append(th);
+            frames.forEach((k) => {
+              const td = row.insertCell();
+              td.textContent = k in c.temps ? c.temps[k] + "°" : "–";
+              if (k !== "now" && !isHigh(k)) td.className = "fc-low";
+              if (k === "now" && note(c)) { const small = document.createElement("small"); small.textContent = note(c); td.append(small); }
+            });
+          });
+          list.querySelector(".us-scroll").replaceChildren(table);
+          list.hidden = false;
+          stamp.textContent = foot;
+        },
+        fail(href = "https://www.weather.gov/") {
+          clearInterval(timer); frames = [];
+          steps.replaceChildren(); play.hidden = true; list.hidden = true;
+          cities.forEach((c) => setNumber(c, undefined));
+          shapes.forEach((p) => { p.style.fill = ""; });
+          when.textContent = L.down;
+          const a = document.createElement("a");
+          a.href = href; a.textContent = L.link; a.target = "_blank"; a.rel = "noopener";
+          stamp.replaceChildren(a);
+        },
+      };
+    }
+    // Run once when the visitor gets near the map
+    function near(root, run) {
+      if (!("IntersectionObserver" in window)) return run();
+      new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: "900px" }).observe(root);
+    }
+    const readCities = (root) => [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, at: box.dataset.at, temps: null }));
+    return { ES, KEEP_MS, forecast, pool, clock, commonKeys, view, near, readCities };
+  })();
+
+  /* ---------- National map: highs and lows for state capitals over the next two days (NWS) ---------- */
+  (() => {
+    const root = document.getElementById("national");
+    if (!root || !window.fetch) return;
+    const { ES, KEEP_MS } = TempMaps, STORE = "mwx-national-3";
+    const card = root.querySelector(".us-card"), order = card.dataset.order.split(" ");
+    const cities = TempMaps.readCities(root);
+    cities.forEach((c) => { c.code = c.box.dataset.state; c.label = `${c.name}, ${c.code}`; });
+    const view = TempMaps.view(root, { cities, cityName: "Capital", fill: (p, key) => (states[p.dataset.s] || {})[key] });
+    let at = 0;
+
     // All 48 connected states in one official answer (NWS digital forecast), in the order of data-order
     const states = {}; // state code -> { "2026-12-22|1": high, "2026-12-23|0": low, ... }
-    const shapes = [...root.querySelectorAll("[data-s]")];
     async function loadStates() {
       const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
       try {
@@ -756,7 +797,6 @@
         const layouts = {};
         [...doc.getElementsByTagName("time-layout")].forEach((n) => { layouts[texts(n, "layout-key")[0]] = texts(n, "end-valid-time"); });
         const found = {};
-        const order = card.dataset.order.split(" ");
         [...doc.getElementsByTagName("parameters")].forEach((node) => {
           const code = order[parseInt((node.getAttribute("applicable-location") || "").replace("point", ""), 10) - 1], temps = {};
           [...node.getElementsByTagName("temperature")].forEach((n) => {
@@ -770,134 +810,183 @@
       } finally { clearTimeout(t); }
     }
 
-    // Fahrenheit -> color: violet and blue for cold, green in the middle, gold and red for hot
-    const SCALE = [[-20, [124, 77, 255]], [5, [58, 84, 235]], [25, [30, 136, 229]], [38, [38, 185, 214]], [50, [52, 168, 120]], [62, [214, 178, 38]], [74, [240, 128, 28]], [86, [222, 32, 32]], [105, [128, 0, 16]]];
-    function colorOf(f) {
-      if (f <= SCALE[0][0]) return `rgb(${SCALE[0][1]})`;
-      for (let i = 1; i < SCALE.length; i++) {
-        const [t0, a] = SCALE[i - 1], [t1, b] = SCALE[i];
-        if (f <= t1) return `rgb(${a.map((v, k) => Math.round(v + ((b[k] - v) * (f - t0)) / (t1 - t0)))})`;
-      }
-      return `rgb(${SCALE[SCALE.length - 1][1]})`;
-    }
-    root.querySelector(".us-scale i").style.background = `linear-gradient(90deg, ${Array.from({ length: 21 }, (_, i) => colorOf(i * 5)).join(", ")})`;
-
-    async function loadCity(c) {
-      const point = await getJson(`https://api.weather.gov/points/${c.at}`);
-      const data = await getJson(point.properties.forecast);
-      const temps = {};
-      data.properties.periods.slice(0, 7).forEach((p) => {
-        if (Date.parse(p.endTime) <= Date.now() || !Number.isFinite(p.temperature)) return;
-        temps[p.isDaytime ? p.startTime.slice(0, 10) + "|1" : p.endTime.slice(0, 10) + "|0"] = p.temperature;
-      });
-      c.temps = temps;
-    }
-
-    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-    const dayName = (key, style) => cap(new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", ...style }).format(new Date(key.slice(0, 10) + "T12:00:00Z")).replace(".", ""));
-    const isHigh = (key) => key.endsWith("1");
-    const shortDay = (key) => `${dayName(key, { weekday: "short" })} ${Number(key.slice(8, 10))}`;
-
-    function setNumber(c, value) {
-      cancelAnimationFrame(c.raf);
-      c.box.classList.toggle("is-empty", value === undefined);
-      if (value === undefined) { c.num.textContent = "–"; c.shown = undefined; return; }
-      const from = c.shown, start = performance.now();
-      c.shown = value;
-      if (from === undefined || from === value || calm.matches) { c.num.textContent = value + "°"; return; }
-      const tick = (t) => {
-        const u = Math.min(1, Math.max(0, (t - start) / 700)), e = 1 - Math.pow(1 - u, 3);
-        c.num.textContent = Math.round(from + (value - from) * e) + "°";
-        if (u < 1) c.raf = requestAnimationFrame(tick);
-      };
-      c.raf = requestAnimationFrame(tick);
-    }
-    function show(i) {
-      now = i;
-      const key = frames[i];
-      card.dataset.kind = isHigh(key) ? "high" : "low";
-      when.textContent = `${isHigh(key) ? L.high : L.low} · ${dayName(key, { weekday: "long", day: "numeric", month: "long" })}`;
-      cities.forEach((c) => setNumber(c, c.temps ? c.temps[key] : undefined));
-      shapes.forEach((p) => { const t = states[p.dataset.s]; p.style.fill = t && key in t ? colorOf(t[key]) : ""; });
-      steps.querySelectorAll("button").forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
-    }
-    function schedule() {
-      clearInterval(timer);
-      steps.classList.toggle("is-playing", playing && seen);
-      if (playing && seen && frames.length > 1) timer = setInterval(() => { if (!document.hidden) show((now + 1) % frames.length); }, STEP_MS);
-      play.textContent = playing ? "❚❚" : "▶";
-      play.setAttribute("aria-label", playing ? L.pause : L.play);
-    }
-
     function draw() {
       const ready = cities.filter((c) => c.temps);
-      const keys = [...new Set(ready.flatMap((c) => Object.keys(c.temps)))].sort();
-      const common = keys.filter((k) => ready.filter((c) => k in c.temps).length >= ready.length * 0.75);
-      if (ready.length < cities.length / 2 || common.length < 2) return fail();
-      const old = frames[now];
-      frames = common.slice(0, 4);
-      steps.replaceChildren(...frames.map((key, i) => {
-        const b = document.createElement("button"), small = document.createElement("small");
-        b.type = "button";
-        small.textContent = isHigh(key) ? L.hi : L.lo;
-        b.append(shortDay(key), small);
-        b.addEventListener("click", () => { playing = false; show(i); schedule(); });
-        return b;
-      }));
-      play.hidden = false;
-      show(Math.max(0, frames.indexOf(old)));
-      schedule();
-
-      const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody();
-      [L.city, ...frames.map((k) => `${shortDay(k)} ${isHigh(k) ? L.hi : L.lo}`)].forEach((text) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = text; head.append(th); });
-      ready.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => {
-        const row = body.insertRow(), th = document.createElement("th");
-        th.scope = "row"; th.textContent = `${c.name}, ${c.code}`; row.append(th);
-        frames.forEach((k) => { const td = row.insertCell(); td.textContent = k in c.temps ? c.temps[k] + "°" : "–"; if (!isHigh(k)) td.className = "fc-low"; });
-      });
-      list.querySelector(".us-scroll").replaceChildren(table);
-      list.hidden = false;
-      const t = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).format(at).replace(/\s/g, " ");
-      stamp.textContent = L.src((ES ? t.replace("AM", "a.m.").replace("PM", "p.m.") : t) + " " + new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName").value);
+      const keys = TempMaps.commonKeys(ready.map((c) => c.temps));
+      if (ready.length < cities.length / 2 || keys.length < 2) return view.fail();
+      const t = TempMaps.clock(at, "America/Chicago");
+      view.draw(keys.slice(0, 4), ES ? `Pronóstico de los próximos dos días. Verificado ${t}. Las mínimas son las de esa mañana.` : `Forecast for the next two days. Checked ${t}. Lows are for that morning.`);
+      return true;
     }
-    function fail() {
-      clearInterval(timer); frames = [];
-      steps.replaceChildren(); play.hidden = true; list.hidden = true;
-      cities.forEach((c) => setNumber(c, undefined));
-      shapes.forEach((p) => { p.style.fill = ""; });
-      when.textContent = L.down;
-      const a = document.createElement("a");
-      a.href = "https://www.weather.gov/"; a.textContent = L.link; a.target = "_blank"; a.rel = "noopener";
-      stamp.replaceChildren(a);
-    }
-
     async function load() {
       const use = (found) => { Object.assign(states, found); cities.forEach((c) => { c.temps = states[c.code] || null; }); };
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORE) || "null");
-        if (!at && saved && Date.now() - saved.at < KEEP_MS) { at = saved.at; use(saved.states); return draw(); }
+        if (!at && saved && Date.now() - saved.at < KEEP_MS) { at = saved.at; use(saved.states); draw(); return; }
       } catch (_) { /* storage blocked */ }
       const fresh = {};
+      const one = async (c) => { fresh[c.code] = await TempMaps.forecast(c.at); };
       const all = loadStates().catch(() => new Promise((ok) => setTimeout(ok, 2500)).then(loadStates)).then((f) => Object.assign(fresh, f)).catch((e) => console.warn("National map:", e));
-      const one = async (queue) => { for (let c = queue.shift(); c; c = queue.shift()) { try { await loadCity(c); fresh[c.code] = c.temps; } catch (e) { console.warn("National map:", c.name, e); } } };
-      const apart = cities.filter((c) => !card.dataset.order.split(" ").includes(c.code)); // Alaska, Hawaii, Puerto Rico
-      await Promise.all([all, one(apart), one(apart)]);
-      const missing = cities.filter((c) => !fresh[c.code]); // the big request failed: ask for the cities shown, one by one
-      await Promise.all([1, 2, 3, 4].map(() => one(missing)));
+      await Promise.all([all, TempMaps.pool(cities.filter((c) => !order.includes(c.code)), 2, one)]); // Alaska, Hawaii, Puerto Rico apart
+      await TempMaps.pool(cities.filter((c) => !fresh[c.code]), 4, one); // the big request failed: ask for the cities shown, one by one
       if (Date.now() - at > 6 * 36e5) Object.keys(states).forEach((k) => delete states[k]);
       if (Object.keys(fresh).length) at = Date.now();
       use(fresh);
-      draw();
-      try { if (frames.length) sessionStorage.setItem(STORE, JSON.stringify({ at, states: fresh })); } catch (_) { /* storage blocked */ }
+      if (draw()) try { sessionStorage.setItem(STORE, JSON.stringify({ at, states: fresh })); } catch (_) { /* storage blocked */ }
+    }
+    TempMaps.near(root, () => { load(); setInterval(() => { if (!document.hidden) load(); }, KEEP_MS); });
+  })();
+
+  /* ---------- Rio Grande Valley and Puerto Rico maps: temperatures now, then the next highs and lows ----------
+     Now: NWS stations for the Valley, Open-Meteo estimates for Puerto Rico. Highs and lows: NWS, same as the 7-day forecast.
+     Each county or town takes a color between those of the places around it. */
+  (() => {
+    if (!window.fetch) return;
+    const { ES, KEEP_MS } = TempMaps;
+    // Preferred stations for each city, nearest first. Rio Grande City has no NWS
+    // airport station, so it uses La Puerta (FART2, ~9 km away) before falling back.
+    const locations = [
+      { slug: "rgc", lat: 26.3798, lon: -98.8203, stations: ["FART2", "KEBG", "KMFE"] },
+      { slug: "mcallen", lat: 26.2034, lon: -98.2300, stations: ["KMFE", "KEBG", "KTXW"] },
+      { slug: "weslaco", lat: 26.1595, lon: -97.9908, stations: ["KTXW", "KMFE", "KHRL"] },
+      { slug: "harlingen", lat: 26.1906, lon: -97.6961, stations: ["KHRL", "KTXW", "KBRO"] },
+      { slug: "brownsville", lat: 25.9017, lon: -97.4975, stations: ["KBRO", "KPIL", "KHRL"] },
+      { slug: "spi", lat: 26.1118, lon: -97.1681, stations: ["KPIL", "KBRO"] },
+    ];
+
+    const apiHeaders = { Accept: "application/geo+json" };
+    const MAX_AGE_MS = 2 * 60 * 60 * 1000; // ignore readings older than 2 hours
+
+    async function readStation(stationId) {
+      const response = await fetch(`https://api.weather.gov/stations/${stationId}/observations/latest`, { headers: apiHeaders, cache: "no-store" });
+      if (!response.ok) return null;
+      const observation = await response.json();
+      const props = observation?.properties || {};
+      const metricValue = props.temperature?.value;
+      if (typeof metricValue !== "number") return null;
+      if (props.timestamp && Date.now() - Date.parse(props.timestamp) > MAX_AGE_MS) return null;
+      return { temperature: Math.round((metricValue * 9) / 5 + 32), condition: props.textDescription || "" };
     }
 
-    play.addEventListener("click", () => { playing = !playing; if (playing && frames.length) show((now + 1) % frames.length); schedule(); });
-    let started = false;
-    const start = () => { if (started) return; started = true; load(); setInterval(() => { if (!document.hidden) load(); }, KEEP_MS); };
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "900px" }).observe(root);
-      new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; schedule(); }, { threshold: 0.3 }).observe(card);
-    } else { seen = true; start(); }
+    async function nearbyStations(location) {
+      const point = await fetch(`https://api.weather.gov/points/${location.lat},${location.lon}`, { headers: apiHeaders, cache: "no-store" });
+      if (!point.ok) return [];
+      const pointData = await point.json();
+      const stations = await fetch(pointData.properties.observationStations, { headers: apiHeaders, cache: "no-store" });
+      if (!stations.ok) return [];
+      const stationData = await stations.json();
+      return (stationData.features || []).map((f) => f?.properties?.stationIdentifier).filter(Boolean).slice(0, 4);
+    }
+
+    async function latestObservation(location) {
+      for (const stationId of location.stations) {
+        try {
+          const reading = await readStation(stationId);
+          if (reading) return reading;
+        } catch (_) { /* Try the next station. */ }
+      }
+      // Last resort: ask the NWS which stations are nearby.
+      for (const stationId of await nearbyStations(location).catch(() => [])) {
+        if (location.stations.includes(stationId)) continue;
+        try {
+          const reading = await readStation(stationId);
+          if (reading) return reading;
+        } catch (_) { /* Try the next station. */ }
+      }
+      throw new Error("No observation available");
+    }
+
+
+    const nowReaders = {
+      // place "lat,lon" -> { temperature, condition }
+      async rgv() {
+        const found = {};
+        await TempMaps.pool(locations, 6, async (l) => { const o = await latestObservation(l); found[`${l.lat},${l.lon}`] = { t: o.temperature, note: translateCondition(o.condition) }; });
+        return found;
+      },
+      async pr(places) {
+        const u = new URL("https://api.open-meteo.com/v1/forecast");
+        u.search = new URLSearchParams({ latitude: places.map((p) => p.at.split(",")[0]).join(","), longitude: places.map((p) => p.at.split(",")[1]).join(","), current: "temperature_2m", temperature_unit: "fahrenheit", timezone: "America/Puerto_Rico" });
+        const r = await fetch(u);
+        if (!r.ok) throw Error("Open-Meteo " + r.status);
+        const data = await r.json(), found = {};
+        if (!Array.isArray(data) || data.length !== places.length) throw Error("Missing readings");
+        data.forEach((d, i) => { const v = d.current?.temperature_2m; if (Number.isFinite(v)) found[places[i].at] = { t: Math.round(v), note: "" }; });
+        return found;
+      },
+    };
+    const AREAS = {
+      rgv: { tz: "America/Chicago", every: 10, link: "https://www.weather.gov/bro/", now: ES ? "Ahora: estaciones del Servicio Nacional de Meteorología." : "Now: National Weather Service stations." },
+      pr: { tz: "America/Puerto_Rico", every: 15, link: "https://www.weather.gov/sju/", now: ES ? "Ahora: temperaturas estimadas de Open-Meteo." : "Now: estimated temperatures from Open-Meteo." },
+    };
+
+    document.querySelectorAll(".us-local").forEach((root) => {
+      const id = root.dataset.map, area = AREAS[id], button = root.querySelector(".us-refresh"), STORE = "mwx-local-1-" + id;
+      const cities = TempMaps.readCities(root);
+      const places = cities.concat(root.dataset.extra.split(" ").map((at) => ({ at, name: at, temps: null }))); // extras only add color
+      const between = (p, key) => {
+        const [la, lo] = p.dataset.c.split(",").map(Number);
+        let sum = 0, all = 0;
+        places.forEach((c) => {
+          if (!c.temps || !(key in c.temps)) return;
+          const [y, x] = c.at.split(",").map(Number), w = 1 / Math.pow(Math.hypot(y - la, (x - lo) * 0.92) + 0.01, 3);
+          sum += w * c.temps[key]; all += w;
+        });
+        return all ? sum / all : undefined;
+      };
+      const view = TempMaps.view(root, { cities, fill: between, note: (c) => c.note });
+      let nowAt = 0, highsAt = 0, busy = false;
+
+      function draw() {
+        const next = TempMaps.commonKeys(places.filter((p) => p.temps && Object.keys(p.temps).some((k) => k !== "now")).map((p) => p.temps));
+        const keys = [...(cities.some((c) => c.temps && "now" in c.temps) ? ["now"] : []), ...next.slice(0, 3)];
+        if (!keys.length) return view.fail(area.link);
+        const foot = [keys[0] === "now" ? area.now : "", ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
+        view.draw(keys, foot.filter(Boolean).join(" "), nowAt ? TempMaps.clock(nowAt, area.tz) : "");
+      }
+      async function loadNow() {
+        try {
+          const found = await nowReaders[id](places);
+          if (!Object.keys(found).length) throw Error("No readings");
+          nowAt = Date.now();
+          places.forEach((p) => {
+            const f = found[p.at];
+            if (f) { p.temps = { ...p.temps, now: f.t }; p.note = f.note; p.nowAt = nowAt; }
+          });
+        } catch (e) { console.warn("Temperatures now:", id, e); }
+        places.forEach((p) => { if (p.temps && Date.now() - (p.nowAt || 0) > 36e5) { delete p.temps.now; p.note = ""; } }); // nothing older than an hour
+      }
+      async function loadHighs() {
+        if (Date.now() - highsAt < KEEP_MS) return;
+        const fresh = {};
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(STORE) || "null");
+          if (saved && Date.now() - saved.at < KEEP_MS) { Object.assign(fresh, saved.temps); highsAt = saved.at; }
+        } catch (_) { /* storage blocked */ }
+        if (!Object.keys(fresh).length) {
+          await TempMaps.pool(places, 5, async (p) => { fresh[p.at] = await TempMaps.forecast(p.at); });
+          if (Object.keys(fresh).length === places.length) {
+            highsAt = Date.now();
+            try { sessionStorage.setItem(STORE, JSON.stringify({ at: highsAt, temps: fresh })); } catch (_) { /* storage blocked */ }
+          }
+        }
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: area.tz }).format(Date.now());
+        places.forEach((p) => {
+          const kept = fresh[p.at] || Object.fromEntries(Object.entries(p.temps || {}).filter(([k]) => k !== "now" && k.slice(0, 10) > today)), live = p.temps && p.temps.now;
+          p.temps = { ...kept, ...(live === undefined || live === null ? {} : { now: live }) };
+        });
+      }
+      async function load() {
+        if (busy) return;
+        busy = true; button.disabled = true;
+        const first = loadNow().then(() => { if (nowAt) draw(); }); // the current temperatures don't wait for the rest
+        await Promise.all([first, loadHighs()]);
+        draw();
+        busy = false; button.disabled = false; button.hidden = false;
+      }
+      button.addEventListener("click", load);
+      TempMaps.near(root, () => { load(); setInterval(() => { if (!document.hidden) load(); }, area.every * 60 * 1000); });
+    });
   })();
 
   /* ---------- Earthquakes around Puerto Rico (USGS catalog, fed by the Puerto Rico Seismic Network) ----------
@@ -1061,40 +1150,6 @@
     refresh();
     setInterval(() => { if (!document.hidden) refresh(); }, 3 * 60 * 1000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - tried > 60 * 1000) refresh(); });
-  })();
-
-  /* ---------- Puerto Rico live temperatures (Open-Meteo estimates) ---------- */
-  (() => {
-    const root = document.getElementById("marcelo-pr");
-    if (!root) return;
-    const ids = ["sj", "car", "cag", "nag", "may", "pon", "vie", "cul"];
-    const lat = [18.4655, 18.3808, 18.2341, 18.2116, 18.2011, 18.0111, 18.1263, 18.303];
-    const lon = [-66.1057, -65.9574, -66.0485, -65.7354, -67.1396, -66.6141, -65.4401, -65.301];
-
-    async function refresh() {
-      try {
-        const u = new URL("https://api.open-meteo.com/v1/forecast");
-        u.search = new URLSearchParams({ latitude: lat.join(","), longitude: lon.join(","), current: "temperature_2m", temperature_unit: "fahrenheit", timezone: "America/Puerto_Rico" });
-        const r = await fetch(u);
-        if (!r.ok) throw Error("Weather service error");
-        const data = await r.json();
-        const arr = Array.isArray(data) ? data : [data];
-        if (arr.length !== 8) throw Error("Missing readings");
-        arr.forEach((d, i) => {
-          const v = d.current?.temperature_2m;
-          root.querySelector("#pr-" + ids[i]).textContent = Number.isFinite(v) ? Math.round(v) + "°" : "--°";
-        });
-        const time = new Date().toLocaleTimeString(T.locale, { timeZone: "America/Puerto_Rico", hour: "numeric", minute: "2-digit" });
-        root.querySelector("#pr-clock").textContent = T.prUpdated(time);
-        root.querySelector("#pr-state").textContent = T.prSource;
-      } catch (e) {
-        root.querySelector("#pr-clock").textContent = T.prDown;
-        root.querySelector("#pr-state").textContent = T.prDownNote;
-        console.warn(e);
-      }
-    }
-    refresh();
-    setInterval(refresh, 900000);
   })();
 
   /* ---------- Footer year ---------- */

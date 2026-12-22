@@ -590,54 +590,6 @@ header > * {
       }
     }
 
-  .rgv-map-card { overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 16px; background: #090b0d; box-shadow: 0 16px 38px rgba(0,0,0,.38); margin: 1.6rem auto; max-width: 1100px; }
-  .rgv-map-topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.8rem 1.2rem; border-bottom:2px solid #b30000; background:#030303; }
-  .rgv-map-brand { color:#fff; font-size:1.2rem; font-weight:900; font-style:italic; text-decoration:none; }
-  .brand-slashes { color:#ff3333; letter-spacing:-.16em; margin-right:.55rem; }
-  .rgv-map-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 1.2rem; background:linear-gradient(100deg,rgba(179,0,0,.42),rgba(12,12,12,.94) 60%); }
-  .rgv-map-heading h3 { margin:0; color:#fff; border:0; font-size:clamp(1.15rem,3vw,1.9rem); line-height:1.2; text-transform:uppercase; font-style:italic; letter-spacing:.015em; }
-  .rgv-map-heading p { margin:-.2rem 0 0; color:#eee; font-size:1rem; font-style:italic; }
-  .rgv-refresh { display:inline-flex; align-items:center; gap:.55rem; flex:0 0 auto; padding:.55rem .8rem; background:#a90000; border:1px solid #ff3333; border-radius:9px; color:#fff; font:inherit; font-size:.86rem; font-weight:800; cursor:pointer; }
-  .rgv-refresh:disabled { opacity:.75; cursor:wait; }
-  .rgv-map-hint { display:none; margin:.6rem 1rem 0; color:#bbb; font-size:.8rem; }
-  .rgv-map-scroll { overflow-x:auto; scrollbar-color:#a00 #171717; }
-  .rgv-map-canvas { position:relative; width:100%; min-width:0; aspect-ratio:1200 / 620; overflow:hidden; background:radial-gradient(ellipse at 55% 50%,#15191c 0,#080a0c 78%); }
-  .rgv-map-svg { position:absolute; inset:0; display:block; width:100%; height:100%; }
-  .county { fill:url(#rgv-land); stroke:#ee303b; stroke-width:2.3; stroke-linejoin:round; }
-  .county-outline { fill:none; stroke:#ff2635; stroke-width:3.5; stroke-linejoin:round; filter:url(#rgv-glow); }
-  .county-divider { fill:none; stroke:#f0444c; stroke-width:2.6; stroke-linejoin:round; }
-  .county-label { fill:rgba(255,255,255,.76); font-family:"Segoe UI",Arial,sans-serif; font-size:19px; font-style:italic; font-weight:700; text-anchor:middle; paint-order:stroke; stroke:rgba(0,0,0,.58); stroke-width:3px; stroke-linejoin:round; }
-  .map-marker { position:absolute; z-index:2; display:flex; min-width:108px; flex-direction:column; align-items:center; transform:translate(-50%,-100%); padding:.28rem .58rem .34rem; border:1px solid #ff4851; border-radius:9px; background:linear-gradient(145deg,rgba(196,0,10,.98),rgba(105,0,0,.98)); box-shadow:0 4px 16px rgba(0,0,0,.55),0 0 12px rgba(220,0,15,.18); color:#fff; text-align:center; line-height:1.15; }
-  .map-marker::after { content:""; position:absolute; left:50%; top:100%; width:2px; height:15px; background:#fff; transform:translateX(-50%); }
-  .map-marker strong { font-size:1.42rem; line-height:1; font-weight:900; }
-  .map-marker span { margin-top:.18rem; font-size:.78rem; font-weight:800; white-space:nowrap; }
-  .map-marker small { margin-top:.08rem; color:#f5dddd; font-size:.64rem; white-space:nowrap; }
-  .marker-rgc { left:20.5%; top:48.5%; } .marker-mcallen { left:43%; top:64%; } .marker-weslaco { left:57%; top:78%; } .marker-harlingen { left:69%; top:62%; } .marker-brownsville { left:77%; top:91%; } .marker-spi { left:89%; top:57%; }
-  .rgv-map-source { margin:0; padding:.65rem 1rem .85rem; color:#aaa; font-size:.78rem; }
-  .rgv-tiles { display:none; list-style:none; margin:0; padding:.8rem .8rem 0; gap:.55rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .rgv-tiles li { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 .5rem; padding:.55rem .7rem; border:1px solid rgba(255,72,81,.55); border-left:4px solid #ff3333; border-radius:10px; background:#121517; }
-  .rgv-tiles span { font-size:.82rem; font-weight:800; line-height:1.2; }
-  .rgv-tiles strong { grid-row:span 2; font-size:1.45rem; font-weight:900; }
-  .rgv-tiles small { color:#bbb; font-size:.7rem; line-height:1.2; }
-  @media (max-width:700px) {
-    .rgv-map-heading { padding:.75rem .85rem; } .rgv-map-heading p { font-size:.85rem; }
-    .rgv-refresh { max-width:145px; padding:.48rem .58rem; font-size:.72rem; }
-    /* Map fits the screen; markers show just the temperature, names are in the tiles below */
-    .rgv-map-canvas { min-width:0; }
-    .map-marker { min-width:0; padding:.14rem .36rem; border-radius:7px; }
-    .map-marker strong { font-size:.9rem; }
-    .map-marker span, .map-marker small { display:none; }
-    .map-marker::after { height:8px; }
-    .county-label { font-size:30px; }
-    .rgv-tiles { display:grid; }
-  }
-
-#marcelo-pr svg{width:100%;height:auto;display:block}
-#marcelo-pr .value{fill:white;font:900 32px Arial,sans-serif}
-#marcelo-pr .name{fill:white;font:700 24px Arial,sans-serif}
-#marcelo-pr .coast{fill:#050607;stroke:#ff3439;stroke-width:4;stroke-linejoin:round;filter:url(#glow)}
-#marcelo-pr .small{fill:white;font:700 24px Arial,sans-serif}
-#marcelo-pr a:hover rect{fill:#f20b0b}
 
   #atlantic-climatology-fixed {
     width: 100%;
@@ -1153,6 +1105,21 @@ header > * {
 .us-list th, .us-list td { padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--line); text-align: right; }
 .us-list th:first-child { text-align: left; }
 .us-list thead th { color: var(--muted); font-size: 0.82rem; font-weight: 400; vertical-align: bottom; }
+.us-title { margin: 1.6rem 0 0.7rem; }
+.us-local + .us-title { margin-top: 2.6rem; }
+.us-local .us-map path { stroke: rgba(7, 9, 11, 0.75); stroke-width: 1.1; }
+.us-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: #fff; border: 2px solid #07090b; border-radius: 50%; box-sizing: border-box; }
+.us-city.is-local.up { transform: translate(-50%, calc(-100% - 5px)); }
+.us-city.is-local.down { transform: translate(-50%, 7px); }
+.us-city.is-local.up.left { transform: translate(-86%, calc(-100% - 5px)); }
+.us-city.is-local.up.right { transform: translate(-28%, calc(-100% - 5px)); }
+.us-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-top: 0.9rem; }
+.us-foot .us-list { flex: 1; min-width: 0; margin: 0; }
+.us-foot .us-list[open] { flex-basis: 100%; }
+.us-refresh { flex: none; width: auto; margin: 0; padding: 0.5rem 0.9rem; background: transparent; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 9px; color: #fff; font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.us-refresh[hidden] { display: none; }
+.us-refresh:disabled { opacity: 0.6; }
+.us-list td small { display: block; color: var(--muted); font-size: 0.78rem; }
 @media (max-width: 760px) {
   .us-bar { flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.7rem 0.9rem; }
   .us-brand { font-size: 0.85rem; }

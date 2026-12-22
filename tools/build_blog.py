@@ -20,6 +20,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import earthquakes
+import local_maps
 import national_map
 import emergency
 from legal import LEGAL, PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
@@ -183,6 +184,9 @@ def update_home_map(lang):
     s = open(path, encoding="utf-8").read()
     block = national_map.section(lang)
     s, n = re.subn(r"<!-- NATIONAL MAP START.*?<!-- NATIONAL MAP END -->", lambda _: block, s, flags=re.S)
+    assert n == 1, path
+    local = local_maps.section(lang)
+    s, n = re.subn(r"<!-- LOCAL MAPS START.*?<!-- LOCAL MAPS END -->", lambda _: local, s, flags=re.S)
     assert n == 1, path
     open(path, "w", encoding="utf-8").write(s)
 
