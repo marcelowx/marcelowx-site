@@ -1140,6 +1140,9 @@ header > * {
   .us-city[data-state="MN"] { margin-top: -12px; }
   .us-city[data-state="IL"] { margin-top: -5px; }
   .us-code { display: block; }
+  .us-local .us-list tbody { font-size: 0.9rem; }
+  .us-local .us-list thead th { font-size: 0.74rem; }
+  .us-local .us-list th, .us-local .us-list td { padding: 0.55rem 0.2rem; }
   .us-controls { gap: 0.4rem; padding: 0 0.6rem 0.7rem; }
   .us-steps { gap: 0.35rem; }
   .us-controls button { font-size: 0.86rem; padding: 0.4rem 0.2rem; }
