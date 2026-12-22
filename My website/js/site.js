@@ -624,23 +624,32 @@
     const STEP_MS = 3800, KEEP_MS = 30 * 60 * 1000;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    async function getJson(url) {
+    async function getJson(url, { tries: more = 1, ms = 12000 } = {}) {
       for (let tries = 0; ; tries++) {
-        const stop = new AbortController(), t = setTimeout(() => stop.abort(), 12000);
+        const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
         try {
           const r = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: stop.signal });
           if (!r.ok) throw Error("NWS " + r.status);
           return await r.json();
         } catch (e) {
-          if (tries) throw e;
+          if (tries >= more) throw e;
           await new Promise((ok) => setTimeout(ok, 2000));
         } finally { clearTimeout(t); }
       }
     }
+    // The NWS grid point of a place, asked for once per visit
+    const points = {};
+    const point = (at) => (points[at] = points[at] || getJson(`https://api.weather.gov/points/${at}`).catch((e) => { delete points[at]; throw e; }));
+    // NWS estimate for the current hour at one place
+    async function thisHour(at) {
+      const data = await getJson((await point(at)).properties.forecastHourly);
+      const now = Date.now(), p = data.properties.periods.find((x) => Date.parse(x.startTime) <= now && now < Date.parse(x.endTime));
+      if (!p || !Number.isFinite(p.temperature)) throw Error("No current hour");
+      return p.temperature;
+    }
     // Highs and lows for one place: { "2026-12-22|1": high, "2026-12-23|0": low, ... }
     async function forecast(at) {
-      const point = await getJson(`https://api.weather.gov/points/${at}`);
-      const data = await getJson(point.properties.forecast);
+      const data = await getJson((await point(at)).properties.forecast);
       const temps = {};
       data.properties.periods.slice(0, 9).forEach((p) => {
         if (Date.parse(p.endTime) <= Date.now() || !Number.isFinite(p.temperature)) return;
@@ -778,7 +787,7 @@
       new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: "900px" }).observe(root);
     }
     const readCities = (root) => [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, at: box.dataset.at, temps: null }));
-    return { ES, KEEP_MS, getJson, forecast, pool, clock, commonKeys, view, near, readCities };
+    return { ES, KEEP_MS, getJson, thisHour, forecast, pool, clock, commonKeys, view, near, readCities };
   })();
 
   /* ---------- National map: highs and lows for state capitals over the next two days (NWS) ---------- */
@@ -845,7 +854,7 @@
   })();
 
   /* ---------- Rio Grande Valley and Puerto Rico maps: temperatures now, then the highs and lows of three days ----------
-     Now: NWS stations for the Valley, Open-Meteo estimates for Puerto Rico. Highs and lows: NWS, same as the 7-day forecast.
+     Now: NWS stations for the Valley, Open-Meteo estimates for Puerto Rico (NWS hourly forecast as the backup). Highs and lows: NWS, same as the 7-day forecast.
      Each county or town takes a color between those of the places around it. */
   (() => {
     if (!window.fetch) return;
@@ -912,17 +921,24 @@
         return found;
       },
       async pr(places) {
-        const u = new URL("https://api.open-meteo.com/v1/forecast");
+        const u = new URL("https://api.open-meteo.com/v1/forecast"), found = {};
         u.search = new URLSearchParams({ latitude: places.map((p) => p.at.split(",")[0]).join(","), longitude: places.map((p) => p.at.split(",")[1]).join(","), current: "temperature_2m", temperature_unit: "fahrenheit", timezone: "America/Puerto_Rico" });
-        const data = await TempMaps.getJson(u), found = {};
-        if (!Array.isArray(data) || data.length !== places.length) throw Error("Missing readings");
-        data.forEach((d, i) => { const v = d.current?.temperature_2m; if (Number.isFinite(v)) found[places[i].at] = { t: Math.round(v), note: "" }; });
-        return found;
+        try {
+          const data = await TempMaps.getJson(u, { tries: 0, ms: 6000 });
+          if (!Array.isArray(data) || data.length !== places.length) throw Error("Missing readings");
+          data.forEach((d, i) => { const v = d.current?.temperature_2m; if (Number.isFinite(v)) found[places[i].at] = { t: Math.round(v), note: "" }; });
+          if (Object.keys(found).length === places.length) return found;
+          throw Error("Missing readings");
+        } catch (e) { console.warn("Open-Meteo is down, using the NWS hourly forecast:", e); }
+        const backup = {}; // one source for the whole map, never a mix
+        await TempMaps.pool(places, 5, async (p) => { backup[p.at] = { t: await TempMaps.thisHour(p.at), note: "" }; });
+        Object.defineProperty(backup, "backup", { value: true });
+        return backup;
       },
     };
     const AREAS = {
       rgv: { tz: "America/Chicago", every: 10, link: "https://www.weather.gov/bro/", now: ES ? "Ahora: estaciones del Servicio Nacional de Meteorología." : "Now: National Weather Service stations." },
-      pr: { tz: "America/Puerto_Rico", every: 15, link: "https://www.weather.gov/sju/", now: ES ? "Ahora: temperaturas estimadas de Open-Meteo." : "Now: estimated temperatures from Open-Meteo." },
+      pr: { tz: "America/Puerto_Rico", every: 15, link: "https://www.weather.gov/sju/", now: ES ? "Ahora: temperaturas estimadas de Open-Meteo." : "Now: estimated temperatures from Open-Meteo.", backup: ES ? "Ahora: estimado del Servicio Nacional de Meteorología para esta hora." : "Now: National Weather Service estimate for this hour." },
     };
 
     document.querySelectorAll(".us-local").forEach((root) => {
@@ -940,28 +956,28 @@
         return all ? sum / all : undefined;
       };
       const view = TempMaps.view(root, { cities, fill: between, byDay: true, note: (c) => c.note });
-      let nowAt = 0, highsAt = 0, busy = false, again = 3;
+      let nowAt = 0, highsAt = 0, busy = false, again = 3, backup = false;
 
       function draw() {
         const next = TempMaps.commonKeys(places.filter((p) => p.temps && Object.keys(p.temps).some((k) => k !== "now")).map((p) => p.temps));
         const threeDays = [...new Set(next.map((k) => k.slice(0, 10)))].slice(0, 3);
         const keys = [...(cities.some((c) => c.temps && "now" in c.temps) ? ["now"] : []), ...next.filter((k) => threeDays.includes(k.slice(0, 10)))];
         if (!keys.length) return view.fail(area.link);
-        const foot = [keys[0] === "now" ? area.now : (ES ? "La temperatura de ahora no está disponible por el momento." : "Current temperatures are unavailable at the moment."), ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
+        const foot = [keys[0] === "now" ? (backup ? area.backup : area.now) : (ES ? "La temperatura de ahora no está disponible por el momento." : "Current temperatures are unavailable at the moment."), ES ? "Los colores entre ciudades son aproximados." : "Colors between cities are approximate.", keys.length > 1 ? (ES ? "Las mínimas son las de esa mañana." : "Lows are for that morning.") : ""];
         view.draw(keys, foot.filter(Boolean).join(" "), nowAt ? TempMaps.clock(nowAt, area.tz) : "");
       }
       async function loadNow() {
         try {
           const found = await nowReaders[id](places);
           if (!Object.keys(found).length) throw Error("No readings");
-          nowAt = Date.now();
+          nowAt = Date.now(); backup = Boolean(found.backup);
           places.forEach((p) => {
             const f = found[p.at];
             if (f) { p.temps = { ...p.temps, now: f.t }; p.note = f.note; p.nowAt = nowAt; }
           });
         } catch (e) {
           console.warn("Temperatures now:", id, e);
-          if (again-- > 0) setTimeout(load, 65 * 1000); // Open-Meteo has a per-minute limit: try again soon
+          if (again-- > 0) setTimeout(load, 65 * 1000);
         }
         places.forEach((p) => { if (p.temps && Date.now() - (p.nowAt || 0) > 36e5) { delete p.temps.now; p.note = ""; } }); // nothing older than an hour
       }
