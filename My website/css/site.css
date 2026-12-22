@@ -1109,7 +1109,7 @@ header > * {
   .nav-menu > li > a { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
   .nav-menu details { padding: 0.7rem 0 0.4rem; }
   .nav-menu summary { padding: 0 1.1rem 0.2rem; color: var(--red-bright); font-size: 0.88rem; pointer-events: none; }
-  .site-nav .nav-menu summary, .site-nav .nav-menu .is-here > summary { background: transparent; }
+  .site-nav .nav-menu details > summary, .site-nav .nav-menu details[open] > summary { background: transparent; color: #ff6b6b; }
   .nav-menu summary::after { display: none; }
   .nav-menu details ul { position: static; display: grid; grid-template-columns: 1fr 1fr; min-width: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
   .nav-menu details li a { min-height: 44px; padding: 0.65rem 0.4rem 0.65rem 1.1rem; white-space: normal; }
