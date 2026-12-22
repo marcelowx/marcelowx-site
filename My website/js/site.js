@@ -61,17 +61,16 @@
     return es ? es + suffix : text;
   }
 
-  /* ---------- Live NWS alerts banner (every page, top of the page) ----------
+  /* ---------- Live NWS alerts: thin line on every page, full list in #alerts on the home pages ----------
      Reads active alerts for the Valley and Puerto Rico from api.weather.gov.
      Rules: red is only for warnings and evacuation-type messages; "No active alerts" is shown
-     only after the NWS answered; if a check fails the banner says so and links to the NWS.
+     only after the NWS answered; if a check fails the page says so and links to the NWS.
      Alert names, places and times are translated from the fixed tables below. */
   (() => {
     if (!window.fetch) return;
     const ES = LANG === "es";
     const REFRESH_MS = 2 * 60 * 1000;
     const KEEP_MS = 10 * 60 * 1000; // after a failed check, trust the last good answer this long
-    const MAX_CARDS = 3;            // extra non-warning alerts fold behind a "show more" button
 
     // NWS forecast zones and counties for the Valley (names per api.weather.gov/zones)
     const PLACES = {
@@ -139,14 +138,16 @@
 
     const W = ES ? {
       label: "Alertas del tiempo", checking: "Verificando las alertas del Servicio Nacional de Meteorología…",
-      none: "No hay alertas activas", allClear: "Sin alertas: Valle y Puerto Rico", checked: (t) => `NWS, ${t}`, more: "Detalles oficiales del NWS (en inglés)",
+      none: "No hay alertas activas", allClear: "Sin alertas: Valle y Puerto Rico", checked: (t) => `Fuente: Servicio Nacional de Meteorología. Verificado ${t}.`, more: "Detalles oficiales del NWS (en inglés)",
       down: "No se pudieron verificar las alertas", downNote: "Puede haber alertas activas. Consulta directamente al NWS.",
-      partsOf: "Partes de: ", further: "Hasta nuevo aviso", from: "Desde", until: "Hasta", showMore: (n) => `Ver ${n} más`, showLess: "Ver menos",
+      partsOf: "Partes de: ", further: "Hasta nuevo aviso", from: "Desde", until: "Hasta",
+      count: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), plus: (n) => `y ${n} más`, notChecked: "sin verificar",
     } : {
       label: "Weather alerts", checking: "Checking National Weather Service alerts…",
-      none: "No active alerts", allClear: "No active alerts: Valley & Puerto Rico", checked: (t) => `NWS, ${t}`, more: "Official NWS details",
+      none: "No active alerts", allClear: "No active alerts: Valley & Puerto Rico", checked: (t) => `Source: National Weather Service. Checked ${t}.`, more: "Official NWS details",
       down: "Alerts could not be checked", downNote: "There may be active alerts. Check the NWS directly.",
-      partsOf: "Parts of: ", further: "Until further notice", from: "From", until: "Until", showMore: (n) => `Show ${n} more`, showLess: "Show fewer",
+      partsOf: "Parts of: ", further: "Until further notice", from: "From", until: "Until",
+      count: (n) => (n === 1 ? "1 alert" : `${n} alerts`), plus: (n) => `+${n} more`, notChecked: "not checked",
     };
 
     const isRed = (event) => /\bWarning$/i.test(event) || /^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i.test(event);
@@ -223,78 +224,83 @@
       return a;
     }
 
-    const box = el("div", "wx-alerts");
-    box.setAttribute("role", "region");
-    box.setAttribute("aria-label", W.label);
-    const live = el("div");
-    live.setAttribute("aria-live", "polite");
-    const stamp = el("p", "wx-alerts-stamp", W.checking);
-    box.append(live, stamp);
-    document.body.prepend(box);
+    // One thin line on top of every page; the full alerts live in the home page's #alerts section
+    const strip = el("a", "wx-strip", W.checking);
+    strip.href = document.getElementById("alerts") ? "#alerts" : ES ? "/es/#alerts" : "/#alerts";
+    const bar = el("div");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", W.label);
+    bar.setAttribute("aria-live", "polite");
+    bar.append(strip);
+    document.body.prepend(bar);
+    const list = document.getElementById("wx-alerts-list");
+    const stamp = document.getElementById("wx-alerts-stamp");
 
     const both = REGIONS.map((r) => r.name).join(ES ? " y " : " and ");
     const state = {}; // region id -> { features, at }
-    let expanded = false;
     let lastDrawn = "";
+    const eventName = (event) => (ES && EVENTS_ES[event]) || event;
+
+    function drawStrip(cards, down) {
+      const red = cards.filter((c) => isRed(c.event));
+      let text;
+      if (red.length) {
+        text = `${eventName(red[0].event)}: ${red[0].region.name}` + (cards.length > 1 ? ` (${W.plus(cards.length - 1)})` : "");
+      } else {
+        const parts = [];
+        if (cards.length) parts.push(`${W.count(cards.length)}: ${[...new Set(cards.map((c) => c.region.name))].join(ES ? " y " : " and ")}`);
+        if (down.length === REGIONS.length) parts.push(W.down);
+        else if (down.length) parts.push(`${down[0].name}: ${W.notChecked}`);
+        text = parts.join(" · ") || W.allClear;
+      }
+      const clear = !cards.length && !down.length;
+      strip.className = "wx-strip" + (red.length ? " is-warning" : clear ? "" : " is-active");
+      if (!clear) text += " →";
+      if (strip.textContent !== text) strip.textContent = text;
+    }
 
     function draw() {
       const cards = [], quiet = [], down = [];
       REGIONS.forEach((region) => {
         const s = state[region.id];
         if (!s || Date.now() - s.at > KEEP_MS) { down.push(region); return; }
-        const list = group(s.features, region);
-        if (!list.length) quiet.push(region);
-        list.forEach((c) => cards.push({ ...c, region }));
+        const found = group(s.features, region);
+        if (!found.length) quiet.push(region);
+        found.forEach((c) => cards.push({ ...c, region }));
       });
       cards.sort((a, b) => rank(a.event) - rank(b.event));
-      const shown = Math.max(MAX_CARDS, cards.filter((c) => isRed(c.event)).length);
+      drawStrip(cards, down);
+      if (!list) return;
 
-      const out = document.createDocumentFragment();
-      const allDown = down.length === REGIONS.length;
-      (allDown ? [{ name: both, link: "https://www.weather.gov/alerts" }] : down).forEach((region) => {
-        const d = el("div", "wx-alert wx-alert-down");
-        d.append(el("p", "wx-alert-region", region.name), el("p", "wx-alert-title", W.down), el("p", "", W.downNote), officialLink(region));
-        out.append(d);
+      const holder = el("div");
+      (down.length === REGIONS.length ? [{ name: both, link: "https://www.weather.gov/alerts" }] : down).forEach((region) => {
+        const d = el("div", "wx-alert");
+        d.append(el("p", "wx-alert-region", region.name), el("h3", "", W.down), el("p", "", W.downNote), officialLink(region));
+        holder.append(d);
       });
-      cards.forEach((c, i) => {
+      cards.forEach((c) => {
         const d = el("div", "wx-alert" + (isRed(c.event) ? " wx-alert-warning" : ""));
-        if (i >= shown && !expanded) d.hidden = true;
-        const title = el("p", "wx-alert-title", (ES && EVENTS_ES[c.event]) || c.event);
+        const title = el("h3", "", eventName(c.event));
         if (ES && !EVENTS_ES[c.event]) title.lang = "en";
         d.append(el("p", "wx-alert-region", c.region.name), title);
-        if (ACTIONS[c.event]) d.append(el("p", "wx-alert-action", ACTIONS[c.event][ES ? 1 : 0]));
+        if (ACTIONS[c.event]) d.append(el("p", "", ACTIONS[c.event][ES ? 1 : 0]));
         [...c.rows.values()].forEach((row) => {
           const line = el("p", "wx-alert-row");
           if (row.places.length) {
-            let places = (row.part ? W.partsOf : "") + row.places.join(", ");
-            places = places.charAt(0).toUpperCase() + places.slice(1);
-            line.append(places, el("br"));
+            const places = (row.part ? W.partsOf : "") + row.places.join(", ");
+            line.append(places.charAt(0).toUpperCase() + places.slice(1), el("br"));
           }
           line.append(el("strong", "", when(row, c.region.tz)));
           d.append(line);
         });
-        // Neighboring cards for the same region share one link
-        const next = cards[i + 1];
-        if (!next || next.region !== c.region || i + 1 === shown) d.append(officialLink(c.region));
-        out.append(d);
+        d.append(officialLink(c.region));
+        holder.append(d);
       });
-      if (cards.length > shown) {
-        const b = el("button", "wx-alerts-more", expanded ? W.showLess : W.showMore(cards.length - shown));
-        b.type = "button";
-        b.setAttribute("aria-expanded", String(expanded));
-        b.addEventListener("click", () => { expanded = !expanded; draw(); live.querySelector(".wx-alerts-more").focus(); });
-        out.append(b);
-      }
-      if (quiet.length) out.append(el("p", "wx-alerts-quiet", quiet.length === REGIONS.length ? W.allClear : `${quiet[0].name}: ${W.none.toLowerCase()}`));
-
-      // Redraw only on a real change, so screen readers aren't interrupted every two minutes
-      const holder = el("div"); holder.append(out);
-      if (holder.innerHTML !== lastDrawn) { lastDrawn = holder.innerHTML; live.replaceChildren(...holder.childNodes); }
+      if (quiet.length) holder.append(el("p", "wx-alerts-quiet", `${quiet.length === REGIONS.length ? both : quiet[0].name}: ${W.none.toLowerCase()}.`));
+      if (holder.innerHTML !== lastDrawn) { lastDrawn = holder.innerHTML; list.replaceChildren(...holder.childNodes); }
 
       const times = REGIONS.filter((r) => !down.includes(r)).map((r) => state[r.id].at);
-      box.classList.toggle("is-clear", quiet.length === REGIONS.length);
-      stamp.hidden = !times.length;
-      if (times.length) stamp.textContent = `${W.checked(clock(new Date(Math.min(...times)), "America/Chicago"))}`;
+      if (stamp) stamp.textContent = times.length ? W.checked(clock(new Date(Math.min(...times)), "America/Chicago")) : "";
     }
 
     async function load(region) {
