@@ -569,6 +569,22 @@
       setInterval(() => { if (!document.hidden) load(); }, 30 * 60 * 1000);
     });
 
+    // Phones: one area at a time (both show side by side on wide screens). Remembers the choice.
+    const grid = document.querySelector(".fc-grid");
+    const areaButtons = document.querySelectorAll(".fc-tabs button");
+    function showArea(area) {
+      if (!grid || !document.querySelector(`.fc-tabs [data-area="${area}"]`)) return;
+      grid.dataset.show = area;
+      areaButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.area === area)));
+    }
+    let savedArea = "";
+    try { savedArea = localStorage.getItem("mwx-forecast-area") || ""; } catch (_) { /* storage blocked */ }
+    if (savedArea === "rgv" || savedArea === "pr") showArea(savedArea);
+    areaButtons.forEach((b) => b.addEventListener("click", () => {
+      showArea(b.dataset.area);
+      try { localStorage.setItem("mwx-forecast-area", b.dataset.area); } catch (_) { /* storage blocked */ }
+    }));
+
     // Marcelo's take disappears by itself after its last day (data-until), so an old one never looks current
     document.querySelectorAll("[data-until]").forEach((note) => {
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());

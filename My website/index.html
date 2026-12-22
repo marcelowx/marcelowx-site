@@ -269,8 +269,12 @@
     <section id="forecast">
       <h2>📅 7-Day Forecast</h2>
       <p class="section-intro">What to expect this week in the Rio Grande Valley and Puerto Rico. Lows are for that morning.</p>
-      <div class="fc-grid">
-        <article class="fc-card" data-forecast data-tz="America/Chicago">
+      <div class="fc-tabs" role="group" aria-label="Choose an area">
+        <button type="button" data-area="rgv" aria-pressed="true">Rio Grande Valley</button>
+        <button type="button" data-area="pr" aria-pressed="false">Puerto Rico</button>
+      </div>
+      <div class="fc-grid" data-show="rgv">
+        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago">
           <div class="fc-head">
             <h3>Rio Grande Valley</h3>
             <select aria-label="City: Rio Grande Valley">
@@ -290,7 +294,7 @@
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
         </article>
-        <article class="fc-card" data-forecast data-tz="America/Puerto_Rico">
+        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico">
           <div class="fc-head">
             <h3>Puerto Rico</h3>
             <select aria-label="City: Puerto Rico">

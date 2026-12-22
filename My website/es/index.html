@@ -269,8 +269,12 @@
     <section id="forecast">
       <h2>📅 Pronóstico de 7 días</h2>
       <p class="section-intro">Lo que se espera esta semana en el Valle del Río Grande y Puerto Rico. Las mínimas son las de esa mañana.</p>
-      <div class="fc-grid">
-        <article class="fc-card" data-forecast data-tz="America/Chicago">
+      <div class="fc-tabs" role="group" aria-label="Elige un área">
+        <button type="button" data-area="rgv" aria-pressed="false">El Valle</button>
+        <button type="button" data-area="pr" aria-pressed="true">Puerto Rico</button>
+      </div>
+      <div class="fc-grid" data-show="pr">
+        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago">
           <div class="fc-head">
             <h3>Valle del Río Grande</h3>
             <select aria-label="Ciudad: Valle del Río Grande">
@@ -290,7 +294,7 @@
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
         </article>
-        <article class="fc-card" data-forecast data-tz="America/Puerto_Rico">
+        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico">
           <div class="fc-head">
             <h3>Puerto Rico</h3>
             <select aria-label="Ciudad: Puerto Rico">
