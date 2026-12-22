@@ -9,7 +9,7 @@ and it refreshes the blog index pages, the "latest posts" block and the
 newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
 markers), the footer links on the home pages, the /thanks/ and /es/gracias/ pages,
 the terms and security pages (text in tools/legal.py), the emergency page (text in
-tools/emergency.py), and sitemap.xml.
+tools/emergency.py), the earthquakes page (text in tools/earthquakes.py), and sitemap.xml.
 Post bodies are HTML written in posts.json; everything else is generated.
 """
 import html
@@ -19,6 +19,7 @@ import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+import earthquakes
 import emergency
 from legal import LEGAL, PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
 
@@ -32,7 +33,7 @@ MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("/#about", "About"), ("/#rgv-weather", "RGV Weather"), ("/#alerts", "Alerts"), ("/emergency/", "Emergency"), ("/#current-weather", "Temperatures"), ("/#forecast", "Forecast"),
+        "nav": [("/#about", "About"), ("/#rgv-weather", "RGV Weather"), ("/#alerts", "Alerts"), ("/emergency/", "Emergency"), ("/earthquakes/", "Quakes"), ("/#current-weather", "Temperatures"), ("/#forecast", "Forecast"),
                 ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#portfolio", "Portfolio"),
                 ("/#videos", "Videos"), ("/blog/", "Blog"), ("/#services", "Services"), ("/#contact", "Contact")],
         "nav_label": "Main navigation",
@@ -60,7 +61,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("/es/#about", "Sobre mí"), ("/es/#rgv-weather", "El Valle"), ("/es/#alerts", "Alertas"), ("/es/emergencia/", "Emergencia"), ("/es/#current-weather", "Temperaturas"), ("/es/#forecast", "Pronóstico"),
+        "nav": [("/es/#about", "Sobre mí"), ("/es/#rgv-weather", "El Valle"), ("/es/#alerts", "Alertas"), ("/es/emergencia/", "Emergencia"), ("/es/temblores/", "Temblores"), ("/es/#current-weather", "Temperaturas"), ("/es/#forecast", "Pronóstico"),
                 ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#portfolio", "Portafolio"),
                 ("/es/#videos", "Videos"), ("/es/blog/", "Blog"), ("/es/#services", "Servicios"), ("/es/#contact", "Contacto")],
         "nav_label": "Navegación principal",
@@ -237,14 +238,15 @@ def build_legal(key, lang):
     open(dest, "w", encoding="utf-8").write(out)
 
 
-def build_emergency(lang):
-    t, i, alt = T[lang], 0 if lang == "en" else 1, emergency.PATHS
-    title, desc = emergency.TEXT["title"][i], emergency.TEXT["desc"][i]
+def build_static(mod, lang, updated, body):
+    """A standalone page whose text lives in its own file (emergency.py, earthquakes.py)."""
+    t, i, alt = T[lang], 0 if lang == "en" else 1, mod.PATHS
+    title, desc = mod.TEXT["title"][i], mod.TEXT["desc"][i]
     schema = {"@context": "https://schema.org", "@type": "WebPage", "name": title, "inLanguage": lang,
-              "url": BASE + alt[lang], "dateModified": with_timezone(emergency.CHECKED)}
+              "url": BASE + alt[lang], "dateModified": with_timezone(updated)}
     out = page(lang, title=f"{title} | MarceloWXTV", description=desc, path=alt[lang], alt_paths=alt,
                og_image=f"{BASE}{t['og_image']}", og_type="website",
-               body=emergency.body(lang, fmt_date(emergency.CHECKED, lang)), schema=schema, active_blog=False)
+               body=body, schema=schema, active_blog=False)
     out = out.replace(f'    <a href="{alt[lang]}">', f'    <a href="{alt[lang]}" aria-current="page">', 1)
     dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -455,8 +457,9 @@ def build_sitemap(posts):
         paths = post_paths(post)
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, post.get("updated", post["date"]), "0.7"))
-    for l in ("en", "es"):
-        items.append(entry(emergency.PATHS[l], emergency.PATHS, emergency.CHECKED, "0.9"))
+    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED)):
+        for l in ("en", "es"):
+            items.append(entry(paths[l], paths, updated, "0.9"))
     for paths in LEGAL_PATHS.values():
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, LEGAL_UPDATED, "0.3"))
@@ -479,7 +482,8 @@ def main():
         update_home_newsletter(lang)
         build_thanks(lang)
         update_home_footer(lang)
-        build_emergency(lang)
+        build_static(emergency, lang, emergency.CHECKED, emergency.body(lang, fmt_date(emergency.CHECKED, lang)))
+        build_static(earthquakes, lang, earthquakes.UPDATED, earthquakes.body(lang))
         for key in LEGAL:
             build_legal(key, lang)
     build_sitemap(posts)
