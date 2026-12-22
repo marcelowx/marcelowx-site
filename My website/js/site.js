@@ -716,7 +716,7 @@
 
         const kit = new FormData();
         kit.append("email_address", value("email"));
-        kit.append("fields[first_name]", value("name"));
+        if (value("name")) kit.append("fields[first_name]", value("name")); // the short form asks only for the email
         kit.append("fields[language]", value("language") || LANG);
 
         const sendToKit = fetch("https://app.kit.com/forms/" + form.dataset.kitForm + "/subscriptions", {
