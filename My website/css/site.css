@@ -640,8 +640,6 @@ header > * {
   .rgv-map-topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.8rem 1.2rem; border-bottom:2px solid #b30000; background:#030303; }
   .rgv-map-brand { color:#fff; font-size:1.2rem; font-weight:900; font-style:italic; text-decoration:none; }
   .brand-slashes { color:#ff3333; letter-spacing:-.16em; margin-right:.55rem; }
-  .rgv-alert-link { display:inline-flex; align-items:center; gap:.5rem; color:#fff; font-weight:800; text-decoration:none; padding:.45rem .8rem; border:1px solid rgba(255,255,255,.2); border-radius:999px; }
-  .rgv-alert-link span { color:#ff3333; }
   .rgv-map-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 1.2rem; background:linear-gradient(100deg,rgba(179,0,0,.42),rgba(12,12,12,.94) 60%); }
   .rgv-map-heading h3 { margin:0; color:#fff; border:0; font-size:clamp(1.15rem,3vw,1.9rem); line-height:1.2; text-transform:uppercase; font-style:italic; letter-spacing:.015em; }
   .rgv-map-heading p { margin:-.2rem 0 0; color:#eee; font-size:1rem; font-style:italic; }
