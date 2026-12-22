@@ -61,6 +61,279 @@
     return es ? es + suffix : text;
   }
 
+  /* ---------- Live NWS alerts: thin line on every page, full list in #alerts on the home pages ----------
+     Reads active alerts for the Valley and Puerto Rico from api.weather.gov.
+     Rules: red is only for warnings and evacuation-type messages; "No active alerts" is shown
+     only after the NWS answered; if a check fails the page says so and links to the NWS.
+     Alert names, places and times are translated from the fixed tables below. */
+  (() => {
+    if (!window.fetch) return;
+    const ES = LANG === "es";
+    const REFRESH_MS = 2 * 60 * 1000;
+    const KEEP_MS = 10 * 60 * 1000; // after a failed check, trust the last good answer this long
+
+    // NWS forecast zones and counties for the Valley (names per api.weather.gov/zones)
+    const PLACES = {
+      TXZ252: ["Starr County", "condado Starr"], TXC427: ["Starr County", "condado Starr"],
+      TXZ253: ["Southern Hidalgo County", "sur del condado Hidalgo"],
+      TXZ353: ["Northern Hidalgo County", "norte del condado Hidalgo"],
+      TXC215: ["Hidalgo County", "condado Hidalgo"],
+      TXZ254: ["Inland Willacy County", "interior del condado Willacy"],
+      TXZ354: ["Coastal Willacy County", "costa del condado Willacy"],
+      TXZ454: ["Willacy County barrier island", "isla barrera del condado Willacy"],
+      TXC489: ["Willacy County", "condado Willacy"],
+      TXZ255: ["Inland Cameron County", "interior del condado Cameron"],
+      TXZ355: ["Coastal Cameron County", "costa del condado Cameron"],
+      TXZ455: ["Cameron County barrier island", "isla barrera del condado Cameron"],
+      TXC061: ["Cameron County", "condado Cameron"],
+      PRZ001: ["San Juan and vicinity", "San Juan y áreas cercanas"],
+      PRZ002: ["Northeast", "noreste"], PRZ003: ["Southeast", "sureste"],
+      PRZ004: ["Eastern interior", "interior este"], PRZ005: ["North central", "norte central"],
+      PRZ006: ["Central interior", "interior central"],
+      PRZ007: ["Ponce and vicinity", "Ponce y áreas cercanas"],
+      PRZ008: ["Northwest", "noroeste"], PRZ009: ["Western interior", "interior oeste"],
+      PRZ010: ["Mayagüez and vicinity", "Mayagüez y áreas cercanas"],
+      PRZ011: ["Southwest", "suroeste"], PRZ012: ["Culebra", "Culebra"], PRZ013: ["Vieques", "Vieques"],
+    };
+
+    const REGIONS = [
+      { id: "rgv", name: ES ? "Valle del Río Grande" : "Rio Grande Valley", tz: "America/Chicago", link: "https://www.weather.gov/bro/",
+        query: "zone=" + Object.keys(PLACES).filter((k) => k.startsWith("TX")).join(",") },
+      { id: "pr", name: "Puerto Rico", tz: "America/Puerto_Rico", link: "https://www.weather.gov/sju/", query: "area=PR" },
+    ];
+
+    // Aviso = Warning, Vigilancia = Watch, Advertencia = Advisory
+    const EVENTS_ES = {
+      "Tornado Warning": "Aviso de tornado", "Tornado Watch": "Vigilancia de tornado",
+      "Severe Thunderstorm Warning": "Aviso de tormenta eléctrica severa", "Severe Thunderstorm Watch": "Vigilancia de tormenta eléctrica severa",
+      "Flash Flood Warning": "Aviso de inundaciones repentinas", "Flash Flood Watch": "Vigilancia de inundaciones repentinas",
+      "Flood Warning": "Aviso de inundaciones", "Flood Watch": "Vigilancia de inundaciones", "Flood Advisory": "Advertencia de inundaciones",
+      "Coastal Flood Warning": "Aviso de inundaciones costeras", "Coastal Flood Watch": "Vigilancia de inundaciones costeras",
+      "Coastal Flood Advisory": "Advertencia de inundaciones costeras",
+      "Hurricane Warning": "Aviso de huracán", "Hurricane Watch": "Vigilancia de huracán",
+      "Tropical Storm Warning": "Aviso de tormenta tropical", "Tropical Storm Watch": "Vigilancia de tormenta tropical",
+      "Storm Surge Warning": "Aviso de marejada ciclónica", "Storm Surge Watch": "Vigilancia de marejada ciclónica",
+      "Extreme Wind Warning": "Aviso de vientos extremos", "Tsunami Warning": "Aviso de tsunami",
+      "Tsunami Watch": "Vigilancia de tsunami", "Tsunami Advisory": "Advertencia de tsunami",
+      "High Surf Warning": "Aviso de oleaje fuerte", "High Surf Advisory": "Advertencia de oleaje fuerte",
+      "Rip Current Statement": "Riesgo alto de corrientes marinas",
+      "Extreme Heat Warning": "Aviso de calor extremo", "Extreme Heat Watch": "Vigilancia de calor extremo", "Heat Advisory": "Advertencia de calor",
+      "High Wind Warning": "Aviso de vientos fuertes", "High Wind Watch": "Vigilancia de vientos fuertes", "Wind Advisory": "Advertencia de viento",
+      "Dense Fog Advisory": "Advertencia de niebla densa", "Red Flag Warning": "Aviso de bandera roja (peligro de incendios)",
+      "Fire Weather Watch": "Vigilancia de condiciones para incendios",
+      "Freeze Warning": "Aviso de congelación", "Freeze Watch": "Vigilancia de congelación", "Frost Advisory": "Advertencia de escarcha",
+      "Extreme Cold Warning": "Aviso de frío extremo", "Extreme Cold Watch": "Vigilancia de frío extremo", "Cold Weather Advisory": "Advertencia de frío",
+      "Winter Storm Warning": "Aviso de tormenta invernal", "Winter Storm Watch": "Vigilancia de tormenta invernal",
+      "Winter Weather Advisory": "Advertencia de tiempo invernal", "Ice Storm Warning": "Aviso de tormenta de hielo",
+      "Special Weather Statement": "Informe especial del tiempo",
+    };
+
+    // Short safety lines, shown only for these alerts
+    const ACTIONS = {
+      "Tornado Warning": ["Take shelter now in an interior room on the lowest floor, away from windows.", "Refúgiate ahora en un cuarto interior del piso más bajo, lejos de las ventanas."],
+      "Severe Thunderstorm Warning": ["Go indoors and stay away from windows.", "Entra a un lugar seguro y aléjate de las ventanas."],
+      "Flash Flood Warning": ["Move to higher ground now. Do not drive through flooded roads.", "Muévete a un lugar más alto ahora. No conduzcas por carreteras inundadas."],
+      "Rip Current Statement": ["Stay out of the water at the affected beaches.", "No entres al agua en las playas afectadas."],
+    };
+
+    const W = ES ? {
+      label: "Alertas del tiempo", checking: "Verificando las alertas del Servicio Nacional de Meteorología…",
+      none: "No hay alertas activas", allClear: "Sin alertas: Valle y Puerto Rico", checked: (t) => `Fuente: Servicio Nacional de Meteorología. Verificado ${t}.`, more: "Detalles oficiales del NWS (en inglés)",
+      down: "No se pudieron verificar las alertas", downNote: "Puede haber alertas activas. Consulta directamente al NWS.",
+      partsOf: "Partes de: ", further: "Hasta nuevo aviso", from: "Desde", until: "Hasta",
+      count: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), plus: (n) => `y ${n} más`, notChecked: "sin verificar",
+    } : {
+      label: "Weather alerts", checking: "Checking National Weather Service alerts…",
+      none: "No active alerts", allClear: "No active alerts: Valley & Puerto Rico", checked: (t) => `Source: National Weather Service. Checked ${t}.`, more: "Official NWS details",
+      down: "Alerts could not be checked", downNote: "There may be active alerts. Check the NWS directly.",
+      partsOf: "Parts of: ", further: "Until further notice", from: "From", until: "Until",
+      count: (n) => (n === 1 ? "1 alert" : `${n} alerts`), plus: (n) => `+${n} more`, notChecked: "not checked",
+    };
+
+    const isRed = (event) => /\bWarning$/i.test(event) || /^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i.test(event);
+    const rank = (event) => (/^(Tornado|Extreme Wind|Flash Flood|Tsunami|Hurricane|Storm Surge) Warning$/i.test(event) ? 0 : isRed(event) ? 1 : /\bWatch$/i.test(event) ? 2 : 3);
+
+    function clock(date, tz) {
+      const time = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(date).replace(/\s/g, " ");
+      const zone = tz === "America/Puerto_Rico" ? "AST"
+        : new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(date).find((p) => p.type === "timeZoneName").value;
+      return `${ES ? time.replace("AM", "a.m.").replace("PM", "p.m.") : time} ${zone}`;
+    }
+
+    // Always name the day: Puerto Rico is ahead of the Valley, so "6 PM" alone can mislead near midnight
+    function moment(word, date, tz) {
+      const time = clock(date, tz);
+      const far = date - Date.now() > 6 * 864e5;
+      const name = new Intl.DateTimeFormat(T.locale, { timeZone: tz, weekday: "long", ...(far ? { month: "long", day: "numeric" } : {}) }).format(date);
+      return ES ? `${word} el ${name}, ${time}` : `${word} ${name}, ${time}`;
+    }
+
+    // Is there an end time? "ends" first; an open-ended NWS code means "until further notice".
+    function endOf(p) {
+      if (p.ends) return Date.parse(p.ends);
+      const vtec = ((p.parameters && p.parameters.VTEC) || [])[0] || "";
+      if (/-000000T0000Z\/?$/.test(vtec)) return null;
+      return p.expires ? Date.parse(p.expires) : null;
+    }
+
+    function placesOf(p, region) {
+      const codes = (p.geocode && p.geocode.UGC) || [];
+      const names = codes.filter((c) => PLACES[c]).map((c) => PLACES[c][ES ? 1 : 0]);
+      if (region.id === "pr") {
+        // Municipality alerts read "Caguas, PR; Cayey, PR"
+        (p.areaDesc || "").split(";").forEach((s) => { const m = s.trim().match(/^(.+), PR$/); if (m) names.push(m[1]); });
+      }
+      return [...new Set(names)];
+    }
+
+    // One card per alert type; areas that share the same times share a line.
+    function group(features, region) {
+      const cards = new Map();
+      features.forEach((f) => {
+        const p = f && f.properties;
+        if (!p || !p.event || p.status !== "Actual" || p.messageType === "Cancel" || /\bTest\b/i.test(p.event)) return;
+        const end = endOf(p);
+        if (end !== null && end <= Date.now()) return;
+        const start = Date.parse(p.onset || p.effective) || 0;
+        const later = start > Date.now() ? start : 0;
+        const card = cards.get(p.event) || { event: p.event, rows: new Map() };
+        const key = `${later}|${end}|${f.geometry ? 1 : 0}`;
+        const row = card.rows.get(key) || { later, end, part: !!f.geometry, places: [] };
+        placesOf(p, region).forEach((n) => { if (!row.places.includes(n)) row.places.push(n); });
+        card.rows.set(key, row);
+        cards.set(p.event, card);
+      });
+      return [...cards.values()].sort((a, b) => rank(a.event) - rank(b.event));
+    }
+
+    function when(row, tz) {
+      const until = row.end === null ? W.further : moment(W.until, new Date(row.end), tz);
+      return row.later ? `${moment(W.from, new Date(row.later), tz)}. ${until}` : until;
+    }
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    }
+    function officialLink(region) {
+      const a = el("a", "", W.more);
+      a.href = region.link; a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("aria-label", `${W.more}: ${region.name}`);
+      return a;
+    }
+
+    // One thin line on top of every page; the full alerts live in the home page's #alerts section
+    const strip = el("a", "wx-strip", W.checking);
+    strip.href = document.getElementById("alerts") ? "#alerts" : ES ? "/es/#alerts" : "/#alerts";
+    const bar = el("div");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", W.label);
+    bar.setAttribute("aria-live", "polite");
+    bar.append(strip);
+    document.body.prepend(bar);
+    const list = document.getElementById("wx-alerts-list");
+    const stamp = document.getElementById("wx-alerts-stamp");
+
+    const both = REGIONS.map((r) => r.name).join(ES ? " y " : " and ");
+    const state = {}; // region id -> { features, at }
+    let lastDrawn = "";
+    const eventName = (event) => (ES && EVENTS_ES[event]) || event;
+
+    function drawStrip(cards, down) {
+      const red = cards.filter((c) => isRed(c.event));
+      let text;
+      if (red.length) {
+        text = `${eventName(red[0].event)}: ${red[0].region.name}` + (cards.length > 1 ? ` (${W.plus(cards.length - 1)})` : "");
+      } else {
+        const parts = [];
+        if (cards.length) parts.push(`${W.count(cards.length)}: ${[...new Set(cards.map((c) => c.region.name))].join(ES ? " y " : " and ")}`);
+        if (down.length === REGIONS.length) parts.push(W.down);
+        else if (down.length) parts.push(`${down[0].name}: ${W.notChecked}`);
+        text = parts.join(" · ") || W.allClear;
+      }
+      const clear = !cards.length && !down.length;
+      strip.className = "wx-strip" + (red.length ? " is-warning" : clear ? "" : " is-active");
+      if (!clear) text += " →";
+      if (strip.textContent !== text) strip.textContent = text;
+    }
+
+    function draw() {
+      const cards = [], quiet = [], down = [];
+      REGIONS.forEach((region) => {
+        const s = state[region.id];
+        if (!s || Date.now() - s.at > KEEP_MS) { down.push(region); return; }
+        const found = group(s.features, region);
+        if (!found.length) quiet.push(region);
+        found.forEach((c) => cards.push({ ...c, region }));
+      });
+      cards.sort((a, b) => rank(a.event) - rank(b.event));
+      drawStrip(cards, down);
+      if (!list) return;
+
+      const holder = el("div");
+      (down.length === REGIONS.length ? [{ name: both, link: "https://www.weather.gov/alerts" }] : down).forEach((region) => {
+        const d = el("div", "wx-alert");
+        d.append(el("p", "wx-alert-region", region.name), el("h3", "", W.down), el("p", "", W.downNote), officialLink(region));
+        holder.append(d);
+      });
+      cards.forEach((c) => {
+        const d = el("div", "wx-alert" + (isRed(c.event) ? " wx-alert-warning" : ""));
+        const title = el("h3", "", eventName(c.event));
+        if (ES && !EVENTS_ES[c.event]) title.lang = "en";
+        d.append(el("p", "wx-alert-region", c.region.name), title);
+        if (ACTIONS[c.event]) d.append(el("p", "", ACTIONS[c.event][ES ? 1 : 0]));
+        [...c.rows.values()].forEach((row) => {
+          const line = el("p", "wx-alert-row");
+          if (row.places.length) {
+            const places = (row.part ? W.partsOf : "") + row.places.join(", ");
+            line.append(places.charAt(0).toUpperCase() + places.slice(1), el("br"));
+          }
+          line.append(el("strong", "", when(row, c.region.tz)));
+          d.append(line);
+        });
+        d.append(officialLink(c.region));
+        holder.append(d);
+      });
+      if (quiet.length) holder.append(el("p", "wx-alerts-quiet", `${quiet.length === REGIONS.length ? both : quiet[0].name}: ${W.none.toLowerCase()}.`));
+      if (holder.innerHTML !== lastDrawn) { lastDrawn = holder.innerHTML; list.replaceChildren(...holder.childNodes); }
+
+      const times = REGIONS.filter((r) => !down.includes(r)).map((r) => state[r.id].at);
+      if (stamp) stamp.textContent = times.length ? W.checked(clock(new Date(Math.min(...times)), "America/Chicago")) : "";
+    }
+
+    async function load(region) {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 12000);
+      try {
+        const r = await fetch(`https://api.weather.gov/alerts/active?status=actual&${region.query}`, { headers: { Accept: "application/geo+json" }, cache: "no-store", signal: stop.signal });
+        if (!r.ok) throw Error("NWS " + r.status);
+        const data = await r.json();
+        if (!Array.isArray(data.features)) throw Error("Unexpected NWS answer");
+        state[region.id] = { features: data.features, at: Date.now() };
+      } finally { clearTimeout(timer); }
+    }
+
+    let busy = false, lastTry = 0;
+    async function refresh() {
+      if (busy) return;
+      busy = true; lastTry = Date.now();
+      await Promise.all(REGIONS.map((region) => load(region)
+        .catch(() => new Promise((ok) => setTimeout(ok, 3000)).then(() => load(region)))
+        .catch((e) => console.warn("Alerts:", region.id, e))));
+      busy = false;
+      draw();
+    }
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      if (Object.keys(state).length) draw(); // drop anything that expired while the tab was hidden
+      if (Date.now() - lastTry > 60 * 1000) refresh();
+    });
+  })();
+
   /* ---------- Rio Grande Valley live temperatures (National Weather Service) ---------- */
   (() => {
     if (!document.getElementById("rgv-live-temperatures")) return;
