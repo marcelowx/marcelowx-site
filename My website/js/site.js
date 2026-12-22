@@ -43,6 +43,19 @@
     if (target) target.scrollIntoView({ behavior: "instant" });
   }
 
+  // "Share on WhatsApp" button. The message is written at the moment of the tap, so it is always current.
+  const SITE = LANG === "es" ? "https://marcelowx.com/es/" : "https://marcelowx.com/";
+  function whatsappButton(label, message) {
+    const a = document.createElement("a");
+    a.className = "wa-share";
+    a.target = "_blank"; a.rel = "noopener";
+    a.href = "https://wa.me/?text=" + encodeURIComponent(SITE);
+    a.textContent = LANG === "es" ? "📲 Compartir en WhatsApp" : "📲 Share on WhatsApp";
+    a.setAttribute("aria-label", `${a.textContent.slice(3)}: ${label}`);
+    a.addEventListener("click", () => { a.href = "https://wa.me/?text=" + encodeURIComponent(message()); });
+    return a;
+  }
+
   // NWS sends sky conditions in English; translate the common ones on the Spanish page.
   const CONDITIONS_ES = {
     "clear": "Despejado", "fair": "Despejado", "mostly clear": "Mayormente despejado",
@@ -151,13 +164,13 @@
       none: "No hay alertas activas", allClear: "Sin alertas: Valle y Puerto Rico", checked: (t) => `Fuente: Servicio Nacional de Meteorología. Verificado ${t}.`, more: "Detalles oficiales del NWS (en inglés)",
       down: "No se pudieron verificar las alertas", downNote: "Puede haber alertas activas. Consulta directamente al NWS.",
       partsOf: "Partes de: ", further: "Hasta nuevo aviso", from: "Desde", until: "Hasta",
-      count: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), plus: (n) => `y ${n} más`, notChecked: "sin verificar",
+      count: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), plus: (n) => `y ${n} más`, notChecked: "sin verificar", latest: "Alertas al momento, con MarceloWXTV",
     } : {
       label: "Weather alerts", checking: "Checking National Weather Service alerts…",
       none: "No active alerts", allClear: "No active alerts: Valley & Puerto Rico", checked: (t) => `Source: National Weather Service. Checked ${t}.`, more: "Official NWS details",
       down: "Alerts could not be checked", downNote: "There may be active alerts. Check the NWS directly.",
       partsOf: "Parts of: ", further: "Until further notice", from: "From", until: "Until",
-      count: (n) => (n === 1 ? "1 alert" : `${n} alerts`), plus: (n) => `+${n} more`, notChecked: "not checked",
+      count: (n) => (n === 1 ? "1 alert" : `${n} alerts`), plus: (n) => `+${n} more`, notChecked: "not checked", latest: "Latest alerts from MarceloWXTV",
     };
 
     const isRed = (event) => /\bWarning$/i.test(event) || /^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i.test(event);
@@ -171,9 +184,9 @@
     }
 
     // Always name the day: Puerto Rico is ahead of the Valley, so "6 PM" alone can mislead near midnight
-    function moment(word, date, tz) {
+    function moment(word, date, tz, dated) {
       const time = clock(date, tz);
-      const far = date - Date.now() > 6 * 864e5;
+      const far = dated || date - Date.now() > 6 * 864e5;
       const name = new Intl.DateTimeFormat(T.locale, { timeZone: tz, weekday: "long", ...(far ? { month: "long", day: "numeric" } : {}) }).format(date);
       return ES ? `${word} el ${name}, ${time}` : `${word} ${name}, ${time}`;
     }
@@ -216,9 +229,24 @@
       return [...cards.values()].sort((a, b) => rank(a.event) - rank(b.event));
     }
 
-    function when(row, tz) {
-      const until = row.end === null ? W.further : moment(W.until, new Date(row.end), tz);
-      return row.later ? `${moment(W.from, new Date(row.later), tz)}. ${until}` : until;
+    function when(row, tz, dated) {
+      const until = row.end === null ? W.further : moment(W.until, new Date(row.end), tz, dated);
+      return row.later ? `${moment(W.from, new Date(row.later), tz, dated)}. ${until}` : until;
+    }
+    function where(row) {
+      const places = (row.part ? W.partsOf : "") + row.places.join(", ");
+      return row.places.length ? places.charAt(0).toUpperCase() + places.slice(1) : "";
+    }
+
+    // WhatsApp text for one alert. Full dates and the time it was checked, because messages get forwarded for days.
+    function shareText(c) {
+      const tz = c.region.tz, at = new Date(state[c.region.id].at);
+      const day = new Intl.DateTimeFormat(T.locale, { timeZone: tz, month: "long", day: "numeric" }).format(at);
+      const lines = [`⚠️ *${eventName(c.event)}: ${c.region.name}*`];
+      if (ACTIONS[c.event]) lines.push(ACTIONS[c.event][ES ? 1 : 0]);
+      [...c.rows.values()].forEach((row) => lines.push([where(row), `*${when(row, tz, true)}*`].filter(Boolean).join("\n")));
+      lines.push(W.checked(`${day}, ${clock(at, tz)}`), `${W.latest}: ${SITE}#alerts`);
+      return lines.join("\n\n");
     }
 
     function el(tag, cls, text) {
@@ -296,14 +324,13 @@
         if (ACTIONS[c.event]) d.append(el("p", "", ACTIONS[c.event][ES ? 1 : 0]));
         [...c.rows.values()].forEach((row) => {
           const line = el("p", "wx-alert-row");
-          if (row.places.length) {
-            const places = (row.part ? W.partsOf : "") + row.places.join(", ");
-            line.append(places.charAt(0).toUpperCase() + places.slice(1), el("br"));
-          }
+          if (row.places.length) line.append(where(row), el("br"));
           line.append(el("strong", "", when(row, c.region.tz)));
           d.append(line);
         });
-        d.append(officialLink(c.region));
+        const foot = el("div", "wx-alert-foot");
+        foot.append(officialLink(c.region), whatsappButton(`${eventName(c.event)}, ${c.region.name}`, () => shareText(c)));
+        d.append(foot);
         holder.append(d);
       });
       if (quiet.length) holder.append(el("p", "wx-alerts-quiet", `${quiet.length === REGIONS.length ? both : quiet[0].name}: ${W.none.toLowerCase()}.`));
@@ -446,8 +473,8 @@
     if (!cards.length || !window.fetch) return;
     const ES = LANG === "es";
     const L = ES
-      ? { loading: "Cargando el pronóstico…", low: "Mín.", high: "Máx.", rain: "Lluvia", down: "El pronóstico no está disponible por el momento.", link: "Verlo en weather.gov", src: (t) => `Pronóstico de los próximos 7 días. Actualizado ${t}`.replace(/\.?$/, ".") }
-      : { loading: "Loading the forecast…", low: "Low", high: "High", rain: "Rain", down: "The forecast is unavailable right now.", link: "See it at weather.gov", src: (t) => `Forecast for the next 7 days. Updated ${t}.` };
+      ? { title: "Pronóstico de 7 días", full: "Pronóstico completo, con MarceloWXTV", loading: "Cargando el pronóstico…", low: "Mín.", high: "Máx.", rain: "Lluvia", down: "El pronóstico no está disponible por el momento.", link: "Verlo en weather.gov", src: (t) => `Pronóstico de los próximos 7 días. Actualizado ${t}`.replace(/\.?$/, ".") }
+      : { title: "7-day forecast", full: "Full forecast from MarceloWXTV", loading: "Loading the forecast…", low: "Low", high: "High", rain: "Rain", down: "The forecast is unavailable right now.", link: "See it at weather.gov", src: (t) => `Forecast for the next 7 days. Updated ${t}.` };
 
     // NWS icon codes -> [emoji, English, Spanish]
     const SKY = {
@@ -506,6 +533,12 @@
       return e;
     }
 
+    // Marcelo's take disappears by itself after its last day (data-until), so an old one never looks current
+    document.querySelectorAll("[data-until]").forEach((note) => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+      if (today > note.dataset.until) note.hidden = true;
+    });
+
     cards.forEach((card) => {
       const select = card.querySelector("select");
       const body = card.querySelector(".fc-days");
@@ -513,10 +546,31 @@
       const tz = card.dataset.tz;
       const good = {}; // city -> last good drawing time
       let turn = 0;
+      let shown = null; // { city, days } now on screen
+
+      // WhatsApp: Marcelo's take while it is current, otherwise the seven days for the chosen city
+      const region = card.querySelector("h3").textContent;
+      const take = card.querySelector(".fc-take");
+      const takeText = () => (take && !take.hidden ? [...take.querySelectorAll("p")].map((p) => p.textContent.trim()) : []);
+      const share = whatsappButton(`${L.title}, ${region}`, () => {
+        const lines = [`📅 *${L.title}: ${region}*`], words = takeText();
+        if (words.length) lines.push(...words);
+        else if (shown) {
+          lines.push(shown.city + "\n" + shown.days.map((d) => {
+            const date = new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(d.key + "T12:00:00Z"));
+            return `${d.sky[0]} ${date.charAt(0).toUpperCase() + date.slice(1)}: ${d.low === undefined ? "" : d.low + "° / "}${d.high}°${d.rain >= 10 ? `, ${L.rain.toLowerCase()} ${d.rain}%` : ""}`;
+          }).join("\n"));
+        }
+        lines.push(`${L.full}: ${SITE}#forecast`);
+        return lines.join("\n\n");
+      });
+      card.append(share);
+      const showShare = () => { share.hidden = !shown && !takeText().length; };
 
       function draw(data) {
         const days = sevenDays(data.properties.periods);
         if (!days.length) throw Error("No forecast days");
+        shown = { city: select.selectedOptions[0].textContent, days };
         const rows = days.map((d) => {
           const li = el("li", "fc-day");
           const date = new Date(d.key + "T12:00:00Z");
@@ -544,7 +598,8 @@
 
       async function load() {
         const mine = ++turn, spot = select.value;
-        if (!good[spot]) body.replaceChildren(el("li", "fc-note", L.loading));
+        if (!good[spot]) { shown = null; body.replaceChildren(el("li", "fc-note", L.loading)); }
+        showShare();
         try {
           const point = await getJson(`https://api.weather.gov/points/${spot}`);
           const data = await getJson(point.properties.forecast);
@@ -561,7 +616,9 @@
           li.append(a);
           body.replaceChildren(li);
           stamp.textContent = "";
+          shown = null;
         }
+        showShare();
         settleHash();
       }
       select.addEventListener("change", () => { Object.keys(good).forEach((k) => delete good[k]); load(); });
@@ -584,12 +641,6 @@
       showArea(b.dataset.area);
       try { localStorage.setItem("mwx-forecast-area", b.dataset.area); } catch (_) { /* storage blocked */ }
     }));
-
-    // Marcelo's take disappears by itself after its last day (data-until), so an old one never looks current
-    document.querySelectorAll("[data-until]").forEach((note) => {
-      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
-      if (today > note.dataset.until) note.hidden = true;
-    });
   })();
 
   /* ---------- Puerto Rico live temperatures (Open-Meteo estimates) ---------- */
