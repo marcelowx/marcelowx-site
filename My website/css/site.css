@@ -1047,6 +1047,13 @@ nav a[aria-current="page"] {
 
 /* ---------- 7-day forecast (filled in by js/site.js) ---------- */
 .fc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.2rem; margin-top: 1.2rem; align-items: start; }
+.fc-tabs { display: none; }
+@media (max-width: 760px) {
+  .fc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1.2rem; }
+  .fc-tabs button { width: auto; min-height: 48px; margin: 0; padding: 0.5rem; background: transparent; color: #fff; border: 1px solid var(--red-bright); border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
+  .fc-tabs button[aria-pressed="true"] { background: var(--red); border-color: #fff; }
+  .fc-grid[data-show="rgv"] [data-region="pr"], .fc-grid[data-show="pr"] [data-region="rgv"] { display: none; }
+}
 .fc-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: 14px; padding: 1.1rem; }
 .fc-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
 .fc-head h3 { margin: 0; font-size: 1.25rem; color: #fff; }
