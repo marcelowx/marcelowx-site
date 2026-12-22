@@ -715,6 +715,191 @@
     });
   })();
 
+  /* ---------- National map: highs and lows for state capitals over the next two days (NWS) ----------
+     A "low" belongs to the morning it happens, like in the 7-day forecast. Loads only when the visitor gets near it. */
+  (() => {
+    const root = document.getElementById("national");
+    if (!root || !window.fetch) return;
+    const ES = LANG === "es";
+    const card = root.querySelector(".us-card"), when = root.querySelector(".us-when"), steps = root.querySelector(".us-steps");
+    const play = root.querySelector(".us-play"), list = root.querySelector(".us-list"), stamp = root.querySelector(".us-stamp");
+    const cities = [...root.querySelectorAll(".us-city")].map((box) => ({ box, num: box.querySelector("b"), name: box.querySelector(".us-name").textContent, code: box.querySelector(".us-code").textContent, at: box.dataset.at, temps: null }));
+    const L = ES ? { high: "Máximas", low: "Mínimas", hi: "Máx.", lo: "Mín.", dawn: "amanecer", pause: "Pausar", play: "Reproducir", city: "Capital", down: "El mapa no está disponible por el momento.", link: "Ver weather.gov", src: (t) => `Pronóstico del Servicio Nacional de Meteorología (NWS). Verificado ${t}. Las mínimas son las de esa mañana.` }
+      : { high: "Highs", low: "Lows", hi: "High", lo: "Low", dawn: "morning", pause: "Pause", play: "Play", city: "Capital", down: "The map is unavailable right now.", link: "See weather.gov", src: (t) => `National Weather Service (NWS) forecast. Checked ${t}. Lows are for that morning.` };
+    const KEEP_MS = 30 * 60 * 1000, STEP_MS = 3800, STORE = "mwx-national-2";
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frames = [], at = 0, now = 0, playing = !calm.matches, seen = false, timer = 0;
+
+    async function getJson(url) {
+      for (let tries = 0; ; tries++) {
+        const stop = new AbortController(), t = setTimeout(() => stop.abort(), 12000);
+        try {
+          const r = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: stop.signal });
+          if (!r.ok) throw Error("NWS " + r.status);
+          return await r.json();
+        } catch (e) {
+          if (tries) throw e;
+          await new Promise((ok) => setTimeout(ok, 2000));
+        } finally { clearTimeout(t); }
+      }
+    }
+    // All 48 connected states in one official answer (NWS digital forecast), in the order of data-order
+    const states = {}; // state code -> { "2026-12-22|1": high, "2026-12-23|0": low, ... }
+    const shapes = [...root.querySelectorAll("[data-s]")];
+    async function loadStates() {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+      try {
+        const r = await fetch("/national-temps.xml", { signal: stop.signal });
+        if (!r.ok) throw Error("NWS " + r.status);
+        const doc = new DOMParser().parseFromString(await r.text(), "text/xml");
+        const texts = (node, tag) => [...node.getElementsByTagName(tag)].map((n) => n.textContent.trim());
+        const layouts = {};
+        [...doc.getElementsByTagName("time-layout")].forEach((n) => { layouts[texts(n, "layout-key")[0]] = texts(n, "end-valid-time"); });
+        const found = {};
+        const order = card.dataset.order.split(" ");
+        [...doc.getElementsByTagName("parameters")].forEach((node) => {
+          const code = order[parseInt((node.getAttribute("applicable-location") || "").replace("point", ""), 10) - 1], temps = {};
+          [...node.getElementsByTagName("temperature")].forEach((n) => {
+            const ends = layouts[n.getAttribute("time-layout")] || [], day = n.getAttribute("type") === "maximum";
+            texts(n, "value").forEach((v, i) => { if (v !== "" && ends[i] && Date.parse(ends[i]) > Date.now()) temps[ends[i].slice(0, 10) + (day ? "|1" : "|0")] = Number(v); });
+          });
+          if (code && Object.keys(temps).length) found[code] = temps;
+        });
+        if (Object.keys(found).length < order.length * 0.7) throw Error("Incomplete NWS answer");
+        return found;
+      } finally { clearTimeout(t); }
+    }
+
+    // Fahrenheit -> color: violet and blue for cold, green in the middle, gold and red for hot
+    const SCALE = [[-20, [124, 77, 255]], [5, [58, 84, 235]], [25, [30, 136, 229]], [38, [38, 185, 214]], [50, [52, 168, 120]], [62, [214, 178, 38]], [74, [240, 128, 28]], [86, [222, 32, 32]], [105, [128, 0, 16]]];
+    function colorOf(f) {
+      if (f <= SCALE[0][0]) return `rgb(${SCALE[0][1]})`;
+      for (let i = 1; i < SCALE.length; i++) {
+        const [t0, a] = SCALE[i - 1], [t1, b] = SCALE[i];
+        if (f <= t1) return `rgb(${a.map((v, k) => Math.round(v + ((b[k] - v) * (f - t0)) / (t1 - t0)))})`;
+      }
+      return `rgb(${SCALE[SCALE.length - 1][1]})`;
+    }
+    root.querySelector(".us-scale i").style.background = `linear-gradient(90deg, ${Array.from({ length: 21 }, (_, i) => colorOf(i * 5)).join(", ")})`;
+
+    async function loadCity(c) {
+      const point = await getJson(`https://api.weather.gov/points/${c.at}`);
+      const data = await getJson(point.properties.forecast);
+      const temps = {};
+      data.properties.periods.slice(0, 7).forEach((p) => {
+        if (Date.parse(p.endTime) <= Date.now() || !Number.isFinite(p.temperature)) return;
+        temps[p.isDaytime ? p.startTime.slice(0, 10) + "|1" : p.endTime.slice(0, 10) + "|0"] = p.temperature;
+      });
+      c.temps = temps;
+    }
+
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const dayName = (key, style) => cap(new Intl.DateTimeFormat(T.locale, { timeZone: "UTC", ...style }).format(new Date(key.slice(0, 10) + "T12:00:00Z")).replace(".", ""));
+    const isHigh = (key) => key.endsWith("1");
+    const shortDay = (key) => `${dayName(key, { weekday: "short" })} ${Number(key.slice(8, 10))}`;
+
+    function setNumber(c, value) {
+      cancelAnimationFrame(c.raf);
+      c.box.classList.toggle("is-empty", value === undefined);
+      if (value === undefined) { c.num.textContent = "–"; c.shown = undefined; return; }
+      const from = c.shown, start = performance.now();
+      c.shown = value;
+      if (from === undefined || from === value || calm.matches) { c.num.textContent = value + "°"; return; }
+      const tick = (t) => {
+        const u = Math.min(1, Math.max(0, (t - start) / 700)), e = 1 - Math.pow(1 - u, 3);
+        c.num.textContent = Math.round(from + (value - from) * e) + "°";
+        if (u < 1) c.raf = requestAnimationFrame(tick);
+      };
+      c.raf = requestAnimationFrame(tick);
+    }
+    function show(i) {
+      now = i;
+      const key = frames[i];
+      card.dataset.kind = isHigh(key) ? "high" : "low";
+      when.textContent = `${isHigh(key) ? L.high : L.low} · ${dayName(key, { weekday: "long", day: "numeric", month: "long" })}`;
+      cities.forEach((c) => setNumber(c, c.temps ? c.temps[key] : undefined));
+      shapes.forEach((p) => { const t = states[p.dataset.s]; p.style.fill = t && key in t ? colorOf(t[key]) : ""; });
+      steps.querySelectorAll("button").forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
+    }
+    function schedule() {
+      clearInterval(timer);
+      steps.classList.toggle("is-playing", playing && seen);
+      if (playing && seen && frames.length > 1) timer = setInterval(() => { if (!document.hidden) show((now + 1) % frames.length); }, STEP_MS);
+      play.textContent = playing ? "❚❚" : "▶";
+      play.setAttribute("aria-label", playing ? L.pause : L.play);
+    }
+
+    function draw() {
+      const ready = cities.filter((c) => c.temps);
+      const keys = [...new Set(ready.flatMap((c) => Object.keys(c.temps)))].sort();
+      const common = keys.filter((k) => ready.filter((c) => k in c.temps).length >= ready.length * 0.75);
+      if (ready.length < cities.length / 2 || common.length < 2) return fail();
+      const old = frames[now];
+      frames = common.slice(0, 4);
+      steps.replaceChildren(...frames.map((key, i) => {
+        const b = document.createElement("button"), small = document.createElement("small");
+        b.type = "button";
+        small.textContent = isHigh(key) ? L.hi : L.lo;
+        b.append(shortDay(key), small);
+        b.addEventListener("click", () => { playing = false; show(i); schedule(); });
+        return b;
+      }));
+      play.hidden = false;
+      show(Math.max(0, frames.indexOf(old)));
+      schedule();
+
+      const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody();
+      [L.city, ...frames.map((k) => `${shortDay(k)} ${isHigh(k) ? L.hi : L.lo}`)].forEach((text) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = text; head.append(th); });
+      ready.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => {
+        const row = body.insertRow(), th = document.createElement("th");
+        th.scope = "row"; th.textContent = `${c.name}, ${c.code}`; row.append(th);
+        frames.forEach((k) => { const td = row.insertCell(); td.textContent = k in c.temps ? c.temps[k] + "°" : "–"; if (!isHigh(k)) td.className = "fc-low"; });
+      });
+      list.querySelector(".us-scroll").replaceChildren(table);
+      list.hidden = false;
+      const t = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).format(at).replace(/\s/g, " ");
+      stamp.textContent = L.src((ES ? t.replace("AM", "a.m.").replace("PM", "p.m.") : t) + " " + new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName").value);
+    }
+    function fail() {
+      clearInterval(timer); frames = [];
+      steps.replaceChildren(); play.hidden = true; list.hidden = true;
+      cities.forEach((c) => setNumber(c, undefined));
+      shapes.forEach((p) => { p.style.fill = ""; });
+      when.textContent = L.down;
+      const a = document.createElement("a");
+      a.href = "https://www.weather.gov/"; a.textContent = L.link; a.target = "_blank"; a.rel = "noopener";
+      stamp.replaceChildren(a);
+    }
+
+    async function load() {
+      const use = (found) => { Object.assign(states, found); cities.forEach((c) => { c.temps = states[c.code] || null; }); };
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STORE) || "null");
+        if (!at && saved && Date.now() - saved.at < KEEP_MS) { at = saved.at; use(saved.states); return draw(); }
+      } catch (_) { /* storage blocked */ }
+      const fresh = {};
+      const all = loadStates().catch(() => new Promise((ok) => setTimeout(ok, 2500)).then(loadStates)).then((f) => Object.assign(fresh, f)).catch((e) => console.warn("National map:", e));
+      const one = async (queue) => { for (let c = queue.shift(); c; c = queue.shift()) { try { await loadCity(c); fresh[c.code] = c.temps; } catch (e) { console.warn("National map:", c.name, e); } } };
+      const apart = cities.filter((c) => !card.dataset.order.split(" ").includes(c.code)); // Alaska, Hawaii, Puerto Rico
+      await Promise.all([all, one(apart), one(apart)]);
+      const missing = cities.filter((c) => !fresh[c.code]); // the big request failed: ask for the cities shown, one by one
+      await Promise.all([1, 2, 3, 4].map(() => one(missing)));
+      if (Date.now() - at > 6 * 36e5) Object.keys(states).forEach((k) => delete states[k]);
+      if (Object.keys(fresh).length) at = Date.now();
+      use(fresh);
+      draw();
+      try { if (frames.length) sessionStorage.setItem(STORE, JSON.stringify({ at, states: fresh })); } catch (_) { /* storage blocked */ }
+    }
+
+    play.addEventListener("click", () => { playing = !playing; if (playing && frames.length) show((now + 1) % frames.length); schedule(); });
+    let started = false;
+    const start = () => { if (started) return; started = true; load(); setInterval(() => { if (!document.hidden) load(); }, KEEP_MS); };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "900px" }).observe(root);
+      new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; schedule(); }, { threshold: 0.3 }).observe(card);
+    } else { seen = true; start(); }
+  })();
+
   /* ---------- Earthquakes around Puerto Rico (USGS catalog, fed by the Puerto Rico Seismic Network) ----------
      Magnitude 2+ in the last 7 days. If a check fails the page says so; it never claims "no earthquakes" then. */
   (() => {

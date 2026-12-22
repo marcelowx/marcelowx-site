@@ -20,6 +20,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import earthquakes
+import national_map
 import emergency
 from legal import LEGAL, PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
 
@@ -33,7 +34,7 @@ MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#current-weather", "Temperatures"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
+        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#national", "National Map"), ("/#current-weather", "Temperatures"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
                 ("Science", [("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
@@ -64,7 +65,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#current-weather", "Temperaturas"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
+        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#national", "Mapa nacional"), ("/es/#current-weather", "Temperaturas"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
                 ("Ciencia", [("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
@@ -173,6 +174,15 @@ def update_home_nav(lang):
     s = open(path, encoding="utf-8").read()
     menu = nav_html(lang, T[lang]["home"], T[T[lang]["other_lang"]]["home"])
     s, n = re.subn(r"  <nav [^>]*aria-label=.*?</nav>", lambda _: menu, s, count=1, flags=re.S)
+    assert n == 1, path
+    open(path, "w", encoding="utf-8").write(s)
+
+
+def update_home_map(lang):
+    path = os.path.join(SITE, "index.html" if lang == "en" else "es/index.html")
+    s = open(path, encoding="utf-8").read()
+    block = national_map.section(lang)
+    s, n = re.subn(r"<!-- NATIONAL MAP START.*?<!-- NATIONAL MAP END -->", lambda _: block, s, flags=re.S)
     assert n == 1, path
     open(path, "w", encoding="utf-8").write(s)
 
@@ -521,10 +531,12 @@ def main():
         build_thanks(lang)
         update_home_footer(lang)
         update_home_nav(lang)
+        update_home_map(lang)
         build_static(emergency, lang, emergency.CHECKED, emergency.body(lang, fmt_date(emergency.CHECKED, lang)))
         build_static(earthquakes, lang, earthquakes.UPDATED, earthquakes.body(lang))
         for key in LEGAL:
             build_legal(key, lang)
+    national_map.write_proxy(SITE)
     build_sitemap(posts)
     print(f"built {len(posts)} post(s) in English and Spanish")
 
