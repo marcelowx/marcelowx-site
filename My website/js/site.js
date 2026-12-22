@@ -643,6 +643,47 @@
     }));
   })();
 
+  /* ---------- Emergency help page: area buttons on phones, and a WhatsApp list of the area's numbers ---------- */
+  (() => {
+    const root = document.getElementById("emergency-help");
+    if (!root) return;
+    const ES = LANG === "es";
+    const grid = root.querySelector(".fc-grid");
+    const buttons = root.querySelectorAll(".fc-tabs button");
+    function show(area) {
+      grid.dataset.show = area;
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.area === area)));
+    }
+    let saved = "";
+    try { saved = localStorage.getItem("mwx-forecast-area") || ""; } catch (_) { /* storage blocked */ }
+    if (saved === "rgv" || saved === "pr") show(saved);
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      show(b.dataset.area);
+      try { localStorage.setItem("mwx-forecast-area", b.dataset.area); } catch (_) { /* storage blocked */ }
+    }));
+
+    const page = ES ? "https://marcelowx.com/es/emergencia/" : "https://marcelowx.com/emergency/";
+    const checked = root.querySelector("time").textContent;
+    grid.querySelectorAll(".fc-card").forEach((card) => {
+      const area = card.querySelector("h2").textContent;
+      const title = `${ES ? "Números de emergencia" : "Emergency numbers"}: ${area}`;
+      card.append(whatsappButton(title, () => {
+        const parts = [`🆘 *${title}*`, ES ? "Peligro de vida: *911*" : "Life in danger: *911*"];
+        card.querySelectorAll("h3").forEach((h) => {
+          const list = h.parentNode.querySelectorAll(".em-list")[[...card.querySelectorAll("h3")].indexOf(h)];
+          const rows = [...list.querySelectorAll(".em-row")].map((r) => {
+            const call = r.querySelector(".em-call");
+            const link = r.querySelector(".em-links a");
+            return `${r.querySelector(".em-name").textContent}: ${call ? call.textContent.replace(/^\D+/, "") : link ? link.href : ""}`;
+          });
+          parts.push(`*${h.textContent}*\n${rows.join("\n")}`);
+        });
+        parts.push(`${ES ? "Verificado el" : "Checked"} ${checked}. ${ES ? "Página completa" : "Full page"}: ${page}`);
+        return parts.join("\n\n");
+      }));
+    });
+  })();
+
   /* ---------- Puerto Rico live temperatures (Open-Meteo estimates) ---------- */
   (() => {
     const root = document.getElementById("marcelo-pr");

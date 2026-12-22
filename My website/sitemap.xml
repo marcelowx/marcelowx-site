@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://marcelowx.com/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -11,7 +11,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -64,6 +64,22 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/radiational-cooling-rio-grande-valley/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/enfriamiento-radiativo-valle-del-rio-grande/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/blog/radiational-cooling-rio-grande-valley/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/emergency/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/emergency/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/emergencia/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/emergency/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/emergencia/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/emergency/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/emergencia/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/emergency/" />
   </url>
   <url>
     <loc>https://marcelowx.com/terms/</loc>
