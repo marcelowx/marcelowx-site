@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>MarceloWXTV | Marcelo Rivera González, meteorólogo bilingüe</title>
-  <meta name="description" content="El tiempo y el clima en español con el meteorólogo bilingüe Marcelo Rivera González: pronósticos y temperaturas en vivo para el Valle del Río Grande, el sur de Texas y Puerto Rico, huracanes y meteorología tropical." />
+  <title>MarceloWXTV | El tiempo: Valle del Río Grande y Puerto Rico</title>
+  <meta name="description" content="Pronóstico, radar y alertas del tiempo para el Valle del Río Grande y Puerto Rico, con el meteorólogo bilingüe Marcelo Rivera González." />
   <meta name="keywords" content="MarceloWXTV, Marcelo Rivera, meteorólogo bilingüe, el tiempo en el Valle del Río Grande, clima en McAllen, clima en Brownsville, el tiempo en Puerto Rico, pronóstico del tiempo en español, huracanes, meteorología tropical, cambio climático" />
   <meta name="author" content="Marcelo Rivera González" />
   <meta name="robots" content="index, follow" />
@@ -80,7 +80,7 @@
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> Menú</button>
     <div class="nav-quick"><a href="#alerts">Alertas</a><a href="/es/emergencia/">Emergencia</a></div>
     <ul id="site-menu" class="nav-menu">
-      <li><details><summary>Tiempo</summary><ul><li><a href="#forecast">Pronóstico de 7 días</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li data-season="tropical" hidden><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
+      <li><details><summary>Tiempo</summary><ul><li><a href="/es/pronostico-valle-del-rio-grande/">Pronóstico del Valle</a></li><li><a href="/es/pronostico-puerto-rico/">Pronóstico de Puerto Rico</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li data-season="tropical" hidden><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
       <li><a href="#alerts">Alertas</a></li>
       <li><a href="/es/emergencia/">Emergencia</a></li>
       <li><details><summary>Ciencia</summary><ul><li><a href="#climate">Cambio climático</a></li><li><a href="/es/temblores/">Temblores</a></li><li><a href="/es/blog/">Explicaciones del tiempo</a></li><li><a href="#portfolio">Portafolio de mapas</a></li></ul></details></li>
@@ -158,7 +158,7 @@
     <section id="alerts">
       <h2>⚠️ Alertas del tiempo</h2>
       <p class="section-intro">Vigilancias, avisos y advertencias activas del Servicio Nacional de Meteorología para el Valle del Río Grande y Puerto Rico.</p>
-      <div id="wx-alerts-list" class="wx-alerts-list"><p class="wx-alerts-quiet">Consulta las alertas actuales en <a href="https://www.weather.gov/alerts">weather.gov</a>.</p></div>
+      <div id="wx-alerts-list" class="wx-alerts-list" data-nosnippet><p class="wx-alerts-quiet">Consulta las alertas actuales en <a href="https://www.weather.gov/alerts">weather.gov</a>.</p></div>
       <p id="wx-alerts-stamp" class="wx-alerts-stamp"></p>
       <p class="em-home"><a href="/es/emergencia/">🆘 ¿Sin luz, calle inundada, necesitas refugio? Mira a quién llamar</a></p>
       <p class="em-home"><a href="/es/temblores/">🌎 ¿Tembló en Puerto Rico? Mira los temblores recientes</a></p>
@@ -262,7 +262,7 @@
         <button type="button" data-area="pr" aria-pressed="true">Puerto Rico</button>
       </div>
       <div class="fc-grid" data-show="pr">
-        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago">
+        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago" data-page="/es/pronostico-valle-del-rio-grande/">
           <div class="fc-head">
             <h3>Valle del Río Grande</h3>
             <select aria-label="Ciudad: Valle del Río Grande">
@@ -281,8 +281,9 @@
           <div class="fc-cols" aria-hidden="true"><span>Mín.</span><span>Máx.</span></div>
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
+          <p class="em-home fc-more"><a href="/es/pronostico-valle-del-rio-grande/">Valle del Río Grande: radar, mapa y lo normal del mes →</a></p>
         </article>
-        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico">
+        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico" data-page="/es/pronostico-puerto-rico/">
           <div class="fc-head">
             <h3>Puerto Rico</h3>
             <select aria-label="Ciudad: Puerto Rico">
@@ -293,12 +294,13 @@
             </select>
           </div>
           <div class="fc-take" data-until="2026-12-27">
-            <p>¡No llega friíto navideño esta semana! Las temperaturas se quedan por encima de lo normal. Condiciones mayormente secas, con algunas lluvias aisladas. La probabilidad de aguaceros sube en Nochebuena y Navidad en el norte y el interior, y por las tardes en el oeste.</p>
-            <p class="fc-by">Marcelo, 21 de diciembre</p>
+            <p>¡Ten el paraguas a mano en Nochebuena y Navidad! La probabilidad de aguaceros sube a entre 50 y 80 % en el norte, el interior y el oeste, y en Navidad puede haber tronadas. En el sur es más baja. Los aguaceros siguen el fin de semana, y las noches seguirán más cálidas de lo normal.</p>
+            <p class="fc-by">Marcelo, 23 de diciembre</p>
           </div>
           <div class="fc-cols" aria-hidden="true"><span>Mín.</span><span>Máx.</span></div>
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
+          <p class="em-home fc-more"><a href="/es/pronostico-puerto-rico/">Puerto Rico: radar, mapa y lo normal del mes →</a></p>
         </article>
       </div>
       <form class="fc-signup" name="newsletter" method="POST" action="/es/gracias/" data-netlify="true" netlify-honeypot="bot-field" data-kit-form="10358373">

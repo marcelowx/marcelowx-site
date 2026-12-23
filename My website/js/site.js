@@ -35,6 +35,27 @@
     if (target) target.scrollIntoView({ behavior: "instant" });
   }
 
+  // Forecast data from the National Weather Service. If api.weather.gov can't be reached directly, ask for the
+  // same answer by way of this site (/nws/ in _redirects). Search engines always need that second route: its
+  // robots.txt turns them away, and without it they would only see "The forecast is unavailable".
+  async function getNws(url, { rounds = 2, ms = 12000 } = {}) {
+    const m = String(url).match(/^https:\/\/api\.weather\.gov\/(points\/[^/?]+|gridpoints\/(?:BRO|SJU)\/[^/?]+\/forecast)$/);
+    const routes = m ? [url, `/nws/${Math.floor(Date.now() / 36e5)}/${m[1]}`] : [url]; // the hour keeps an old copy from being reused
+    let problem;
+    for (let round = 0; round < rounds; round++) {
+      if (round) await new Promise((ok) => setTimeout(ok, 2500));
+      for (const route of routes) {
+        const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
+        try {
+          const r = await fetch(route, { headers: { Accept: "application/geo+json" }, signal: stop.signal });
+          if (!r.ok) throw Error("NWS " + r.status);
+          return await r.json();
+        } catch (e) { problem = e; } finally { clearTimeout(timer); }
+      }
+    }
+    throw problem;
+  }
+
   // "Share on WhatsApp" button. The message is written at the moment of the tap, so it is always current.
   const SITE = LANG === "es" ? "https://marcelowx.com/es/" : "https://marcelowx.com/";
   function whatsappButton(label, message) {
@@ -292,6 +313,7 @@
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", W.label);
     bar.setAttribute("aria-live", "polite");
+    bar.setAttribute("data-nosnippet", ""); // about right now: never quoted in search results
     bar.append(strip);
     document.body.prepend(bar);
     const list = document.getElementById("wx-alerts-list");
@@ -443,19 +465,6 @@
       }));
     }
 
-    async function getJson(url) {
-      for (let tries = 0; ; tries++) {
-        try {
-          const r = await fetch(url, { headers: { Accept: "application/geo+json" } });
-          if (!r.ok) throw Error("NWS " + r.status);
-          return await r.json();
-        } catch (e) {
-          if (tries) throw e;
-          await new Promise((ok) => setTimeout(ok, 2500));
-        }
-      }
-    }
-
     function el(tag, cls, text) {
       const e = document.createElement(tag);
       if (cls) e.className = cls;
@@ -479,7 +488,7 @@
       let shown = null; // { city, days } now on screen
 
       // WhatsApp: Marcelo's take while it is current, otherwise the seven days for the chosen city
-      const region = card.querySelector("h3").textContent;
+      const heading = card.querySelector("h2, h3"), region = heading.dataset.name || heading.textContent;
       const take = card.querySelector(".fc-take");
       const takeText = () => (take && !take.hidden ? [...take.querySelectorAll("p")].map((p) => p.textContent.trim()) : []);
       const share = whatsappButton(`${L.title}, ${region}`, () => {
@@ -491,7 +500,7 @@
             return `${d.sky[0]} ${date.charAt(0).toUpperCase() + date.slice(1)}: ${d.low === undefined ? "" : d.low + "° / "}${d.high}°${d.rain >= 10 ? `, ${L.rain.toLowerCase()} ${d.rain}%` : ""}`;
           }).join("\n"));
         }
-        lines.push(`${L.full}: ${SITE}#forecast`);
+        lines.push(`${L.full}: ${new URL(card.dataset.page, SITE)}`);
         return lines.join("\n\n");
       });
       card.append(share);
@@ -531,8 +540,8 @@
         if (!good[spot]) { shown = null; body.replaceChildren(el("li", "fc-note", L.loading)); }
         showShare();
         try {
-          const point = await getJson(`https://api.weather.gov/points/${spot}`);
-          const data = await getJson(point.properties.forecast);
+          const point = await getNws(`https://api.weather.gov/points/${spot}`);
+          const data = await getNws(point.properties.forecast);
           if (mine !== turn) return;
           draw(data);
           good[spot] = Date.now();
@@ -554,6 +563,14 @@
       select.addEventListener("change", () => { Object.keys(good).forEach((k) => delete good[k]); load(); });
       load();
       setInterval(() => { if (!document.hidden) load(); }, 30 * 60 * 1000);
+    });
+
+    // Forecast pages: mark the current month in the table of what's normal
+    document.querySelectorAll(".fcp-normal").forEach((table) => {
+      const month = new Intl.DateTimeFormat("en-US", { timeZone: table.dataset.tz, month: "numeric" }).format(new Date());
+      const row = table.querySelector(`[data-month="${month}"]`);
+      row.className = "is-now";
+      row.querySelector("th").append(" ", el("small", "", ES ? "este mes" : "this month"));
     });
 
     // Phones: one area at a time (both show side by side on wide screens). Remembers the choice.
@@ -624,19 +641,7 @@
     const STEP_MS = 3800, KEEP_MS = 30 * 60 * 1000;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    async function getJson(url, { tries: more = 1, ms = 12000 } = {}) {
-      for (let tries = 0; ; tries++) {
-        const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
-        try {
-          const r = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: stop.signal });
-          if (!r.ok) throw Error("NWS " + r.status);
-          return await r.json();
-        } catch (e) {
-          if (tries >= more) throw e;
-          await new Promise((ok) => setTimeout(ok, 2000));
-        } finally { clearTimeout(t); }
-      }
-    }
+    const getJson = getNws;
     // The NWS grid point of a place, asked for once per visit
     const points = {};
     const point = (at) => (points[at] = points[at] || getJson(`https://api.weather.gov/points/${at}`).catch((e) => { delete points[at]; throw e; }));
@@ -924,7 +929,7 @@
         const u = new URL("https://api.open-meteo.com/v1/forecast"), found = {};
         u.search = new URLSearchParams({ latitude: places.map((p) => p.at.split(",")[0]).join(","), longitude: places.map((p) => p.at.split(",")[1]).join(","), current: "temperature_2m", temperature_unit: "fahrenheit", timezone: "America/Puerto_Rico" });
         try {
-          const data = await TempMaps.getJson(u, { tries: 0, ms: 6000 });
+          const data = await TempMaps.getJson(u, { rounds: 1, ms: 6000 });
           if (!Array.isArray(data) || data.length !== places.length) throw Error("Missing readings");
           data.forEach((d, i) => { const v = d.current?.temperature_2m; if (Number.isFinite(v)) found[places[i].at] = { t: Math.round(v), note: "" }; });
           if (Object.keys(found).length === places.length) return found;

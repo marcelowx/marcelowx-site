@@ -10,8 +10,10 @@ newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
 markers), the footer links on the home pages, the /thanks/ and /es/gracias/ pages,
 the terms and security pages (text in tools/legal.py), the emergency page (text in
 tools/emergency.py), the earthquakes page (text in tools/earthquakes.py),
-the climate change section on both home pages (tools/climate.py), and sitemap.xml.
-Post bodies are HTML written in posts.json; everything else is generated.
+the climate change section on both home pages (tools/climate.py), the forecast pages
+(tools/forecast_pages.py), and sitemap.xml.
+Post bodies are HTML written in posts.json; everything else is generated. A post with
+"areas": ["rgv"] or ["pr"] is listed only on that area's forecast page; without it, on both.
 """
 import html
 import json
@@ -22,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import climate
 import earthquakes
+import forecast_pages
 import local_maps
 import national_map
 import emergency
@@ -34,10 +37,15 @@ BASE = "https://marcelowx.com"
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
+
+def forecast_links(lang):
+    return [(forecast_pages.PATHS[area][lang], forecast_pages.MENU[area][0 if lang == "en" else 1]) for area in forecast_pages.PATHS]
+
+
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
+        "nav": [("Weather", [*forecast_links("en"), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
                 ("Science", [("/#climate", "Climate Change"), ("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
@@ -68,7 +76,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
+        "nav": [("Tiempo", [*forecast_links("es"), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
                 ("Ciencia", [("/es/#climate", "Cambio climático"), ("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
@@ -313,6 +321,40 @@ def build_static(mod, lang, updated, body):
     open(dest, "w", encoding="utf-8").write(out)
 
 
+def latest_posts(posts, lang, area=None):
+    """Up to three cards of the newest posts, for the home pages and the forecast pages."""
+    t = T[lang]
+    cards = "\n".join(card(p, lang, heading="h3") for p in [p for p in posts if not area or area in p.get("areas", [area])][:3])
+    return f"""    <section id="blog">
+      <h2>{t['latest_h2']}</h2>
+      <p class="section-intro">{t['latest_intro']} <a href="{t['blog']}">{t['latest_more']}</a></p>
+      <div class="post-list">
+{cards}
+      </div>
+    </section>"""
+
+
+def build_forecast(area, lang, posts):
+    """One forecast page; its text and layout are in forecast_pages.py."""
+    t, i, a, alt = T[lang], 0 if lang == "en" else 1, forecast_pages.AREAS[area], forecast_pages.PATHS[area]
+    home = {l: open(os.path.join(SITE, f), encoding="utf-8").read() for l, f in (("en", "index.html"), ("es", "es/index.html"))}
+    url, title = BASE + alt[lang], a["title"][i]
+    changed = forecast_pages.updated(home["en"], area)
+    schema = {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebPage", "@id": url, "url": url, "name": title, "description": a["desc"][i], "inLanguage": lang,
+         "dateModified": with_timezone(changed), "about": {"@type": "Place", "name": a["place"]}, "author": person()},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "MarceloWXTV", "item": BASE + t["home"]},
+            {"@type": "ListItem", "position": 2, "name": title, "item": url}]}]}
+    body = forecast_pages.body(area, lang, home[lang], local_maps.card(area, lang, title=False), latest_posts(posts, lang, area))
+    out = page(lang, title=f"{title} | MarceloWXTV", description=a["desc"][i], path=alt[lang], alt_paths=alt,
+               og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema)
+    dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    open(dest, "w", encoding="utf-8").write(out)
+    return changed
+
+
 def person():
     return {"@type": "Person", "name": "Marcelo Rivera González", "url": f"{BASE}/",
             "jobTitle": "Bilingual Meteorologist", "sameAs": [u for _, u in SOCIAL]}
@@ -412,21 +454,11 @@ def build_index(posts, lang):
 
 
 def update_home(posts, lang):
-    t = T[lang]
     path = os.path.join(SITE, "index.html" if lang == "en" else "es/index.html")
     s = open(path, encoding="utf-8").read()
     start, end = "<!-- BLOG:LATEST START -->", "<!-- BLOG:LATEST END -->"
     assert s.count(start) == 1 and s.count(end) == 1, f"markers missing in {path}"
-    cards = "\n".join(card(p, lang, heading="h3") for p in posts[:3])
-    block = f"""{start}
-    <section id="blog">
-      <h2>{t['latest_h2']}</h2>
-      <p class="section-intro">{t['latest_intro']} <a href="{t['blog']}">{t['latest_more']}</a></p>
-      <div class="post-list">
-{cards}
-      </div>
-    </section>
-    {end}"""
+    block = f"{start}\n{latest_posts(posts, lang)}\n    {end}"
     a = s.index(start)
     b = s.index(end) + len(end)
     open(path, "w", encoding="utf-8").write(s[:a] + block + s[b:])
@@ -492,7 +524,7 @@ def build_thanks(lang):
     open(dest, "w", encoding="utf-8").write(out)
 
 
-def build_sitemap(posts):
+def build_sitemap(posts, forecast_dates):
     today = date.today().isoformat()
 
     def entry(loc, alts, lastmod, priority):
@@ -516,6 +548,9 @@ def build_sitemap(posts):
         paths = post_paths(post)
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, post.get("updated", post["date"]), "0.7"))
+    for area, updated in forecast_dates.items():
+        for l in ("en", "es"):
+            items.append(entry(forecast_pages.PATHS[area][l], forecast_pages.PATHS[area], updated, "0.9"))
     for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED)):
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, updated, "0.9"))
@@ -547,9 +582,12 @@ def main():
         build_static(earthquakes, lang, earthquakes.UPDATED, earthquakes.body(lang))
         for key in LEGAL:
             build_legal(key, lang)
+    forecast_pages.check()
+    forecast_dates = {area: build_forecast(area, lang, posts) for area in forecast_pages.PATHS for lang in ("en", "es")}
     national_map.write_proxy(SITE)
     climate.write_proxy(SITE)
-    build_sitemap(posts)
+    forecast_pages.write_proxy(SITE)
+    build_sitemap(posts, forecast_dates)
     print(f"built {len(posts)} post(s) in English and Spanish")
 
 

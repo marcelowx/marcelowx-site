@@ -1,5 +1,5 @@
 """Temperature maps of the Rio Grande Valley and Puerto Rico (section #current-weather on both home
-pages), in the style of the national map. The live part is in js/site.js. Outlines (U.S. Census Bureau
+pages, and one on each forecast page), in the style of the national map. The live part is in js/site.js. Outlines (U.S. Census Bureau
 counties and municipalities, true to scale) and places: tools/local_maps.json. "extra" places have no
 label: they only help color the towns between the cities. After a change: python3 tools/build_blog.py"""
 import html
@@ -17,7 +17,7 @@ T = {
 }
 
 
-def card(area, lang):
+def card(area, lang, title=True):
     i, m = (0 if lang == "en" else 1), MAPS[area]
     t = lambda k: html.escape(T[k][i], quote=True)
     name = NAMES[area][i]
@@ -27,8 +27,8 @@ def card(area, lang):
         f'            <div class="us-city is-local {side}" data-at="{la},{lo}" data-name="{n}" style="left:{x}%;top:{y}%"><b>–</b><span class="us-name">{n}</span><span class="us-code">{SHORT.get(n, n)}</span></div>'
         for n, la, lo, x, y, side in m["cities"])
     extra = " ".join(f"{la},{lo}" for _, la, lo in m["extra"])
-    return f"""      <h3 class="us-title">{name}</h3>
-      <div class="us-local" data-map="{area}" data-extra="{extra}">
+    heading = f'      <h3 class="us-title">{name}</h3>\n' if title else ""
+    return f"""{heading}      <div class="us-local" data-map="{area}" data-extra="{extra}">
         <div class="us-card" data-kind="now">
           <div class="us-bar"><span class="us-brand"><i aria-hidden="true">///</i> MarceloWXTV</span><strong class="us-when">{t('loading')}</strong></div>
           <div class="us-map" style="aspect-ratio:{m['w']} / {m['h']}" role="img" aria-label="{t('map').format(name)}">
