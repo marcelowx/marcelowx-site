@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://marcelowx.com/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -11,7 +11,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -19,7 +19,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/blog/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/" />
@@ -27,11 +27,27 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/blog/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/blog/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/blog/christmas-cold-front-2026-rio-grande-valley/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/christmas-cold-front-2026-rio-grande-valley/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/frente-frio-navidad-2026-valle-del-rio-grande/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/blog/christmas-cold-front-2026-rio-grande-valley/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/blog/frente-frio-navidad-2026-valle-del-rio-grande/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/blog/christmas-cold-front-2026-rio-grande-valley/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/blog/frente-frio-navidad-2026-valle-del-rio-grande/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/blog/christmas-cold-front-2026-rio-grande-valley/" />
   </url>
   <url>
     <loc>https://marcelowx.com/blog/winter-solstice-2026-shortest-day/</loc>
