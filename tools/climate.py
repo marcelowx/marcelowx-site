@@ -82,7 +82,7 @@ def check():
 T = {
     "en": {
         "h2": "🌎 Climate Change",
-        "intro": "Weather is what happens today. Climate is the pattern over decades, and that pattern is getting warmer. Here is what the measurements show around the world, in the Rio Grande Valley and in Puerto Rico.",
+        "intro": "Weather is what happens today. Climate is the pattern over decades, and that pattern is getting warmer. Here is what the data show around the world, in the Rio Grande Valley and in Puerto Rico.",
         "stats": [
             ("🌡️ The 10 warmest years", "All since 2015", "For the whole planet, in records going back to 1850. November 2026 was also the first month more than 3.6°F (2°C) above pre-industrial levels, according to Copernicus, Europe's climate service."),
             ("💨 CO₂ in the air", "{co2} <small>ppm</small>", "Parts per million, NOAA's average at Mauna Loa, Hawaii, for {month}. Carbon dioxide traps heat, and before the industrial era it was about 280."),
@@ -94,13 +94,13 @@ T = {
         "decade": "{0}s", "warmer": "{0}°F warmer than the 20th-century average", "cooler": "{0}°F cooler than the 20th-century average", "same": "about the 20th-century average",
         "valley": ("🌴 Rio Grande Valley", [
             ("Heat", "The last 10 years averaged {0}°F warmer than the 20th century. Seven of the 10 warmest years on record have come since 2012."),
-            ("Sea level", "At Port Isabel, the sea is about a foot higher than in the late 1940s. Part of that is the land slowly sinking."),
-            ("Rain and drought", "Heat dries the soil faster between rains, so droughts hit harder. Warm air also holds more water, about 4% more for each 1°F, so downpours can be heavier."),
+            ("Sea level", "At Port Isabel, the sea is about a foot higher than in the late 1940s, partly because the land is slowly sinking. High-tide flooding is also more common, with a record 12 days in 2020."),
+            ("Rain and drought", "Droughts are projected to get more intense, because heat dries the soil faster. So are downpours, because warm air holds more water, about 4% more for each 1°F."),
         ]),
         "pr": ("🇵🇷 Puerto Rico", [
-            ("Heat", "The last 10 years averaged {0}°F warmer than the 20th century. Nine of the 10 warmest years on record have come since 2010, and nights that stay at 80°F or above are more common."),
+            ("Heat", "The last 10 years averaged {0}°F warmer than the 20th century. Nine of the 10 warmest years on record have come since 2010, and nights that stay at 80°F or above have been increasing since the late 1990s."),
             ("Sea level", "In San Juan, the sea is about 4½ inches higher than in the 1960s."),
-            ("Hurricanes", "Scientists expect more of the strongest ones, Category 3 or higher, with heavier rain. It isn't clear whether the total number will change."),
+            ("Hurricanes", "The number that make landfall isn't expected to rise. But they are projected to spend more of their time at Category 3 or stronger, and to bring heavier rain."),
         ]),
         "list": "See the numbers", "th": ("Decade", "Valley", "Puerto Rico"),
         "faq_h": "Common questions",
@@ -110,11 +110,11 @@ T = {
             ("Isn't it just El Niño?", "El Niño is a natural warming of the Pacific that comes and goes every few years. The 2026 one has reached record levels and is adding heat, but on top of the long-term trend. When it fades, that trend will still be there."),
         ],
         "src": "Sources", "note": "Charts: NOAA yearly averages, 1900 to {0}, for the Lower Valley (Texas Climate Division 10) and for Puerto Rico with the sea around it.",
-        "links": ("temperatures", "CO₂", "tide gauges", "climate summaries for", "and", "Texas"),
+        "links": ("temperatures", "CO₂", "tide gauges", "NC State University's climate summaries for", "and", "Texas"),
     },
     "es": {
         "h2": "🌎 Cambio climático",
-        "intro": "El tiempo es lo que pasa hoy. El clima es el patrón de décadas, y ese patrón es cada vez más cálido. Esto es lo que muestran las mediciones en el mundo, en el Valle del Río Grande y en Puerto Rico.",
+        "intro": "El tiempo es lo que pasa hoy. El clima es el patrón de décadas, y ese patrón es cada vez más cálido. Esto es lo que muestran los datos en el mundo, en el Valle del Río Grande y en Puerto Rico.",
         "stats": [
             ("🌡️ Los 10 años más cálidos", "Todos desde 2015", "En todo el planeta, con registros desde 1850. Noviembre de 2026 también fue el primer mes con más de 3.6°F (2°C) sobre los niveles preindustriales, según Copernicus, el servicio climático de Europa."),
             ("💨 CO₂ en el aire", "{co2} <small>ppm</small>", "Partes por millón, el promedio de NOAA en Mauna Loa, Hawái, de {month}. El dióxido de carbono atrapa calor, y antes de la era industrial había unas 280."),
@@ -126,13 +126,13 @@ T = {
         "decade": "Década de {0}", "warmer": "{0}°F más cálida que el promedio del siglo XX", "cooler": "{0}°F más fría que el promedio del siglo XX", "same": "cerca del promedio del siglo XX",
         "valley": ("🌴 Valle del Río Grande", [
             ("Calor", "Los últimos 10 años promediaron {0}°F más que el siglo XX. Siete de los 10 años más cálidos registrados han llegado desde 2012."),
-            ("Nivel del mar", "En Port Isabel, el mar está como un pie más alto que a finales de los años 40. Parte de eso es porque el terreno se hunde poco a poco."),
-            ("Lluvia y sequía", "El calor seca más rápido el suelo entre una lluvia y otra, y las sequías pegan más fuerte. El aire cálido también retiene más agua, cerca de 4% más por cada 1°F, así que los aguaceros pueden ser más intensos."),
+            ("Nivel del mar", "En Port Isabel, el mar está como un pie más alto que a finales de los años 40, en parte porque el terreno se hunde poco a poco. Las inundaciones por marea alta también son más comunes, con un récord de 12 días en 2020."),
+            ("Lluvia y sequía", "Se proyectan sequías más intensas, porque el calor seca más rápido el suelo. También aguaceros más fuertes, porque el aire cálido retiene más agua, cerca de 4% más por cada 1°F."),
         ]),
         "pr": ("🇵🇷 Puerto Rico", [
-            ("Calor", "Los últimos 10 años promediaron {0}°F más que el siglo XX. Nueve de los 10 años más cálidos registrados han llegado desde 2010, y las noches que no bajan de 80°F son más comunes."),
+            ("Calor", "Los últimos 10 años promediaron {0}°F más que el siglo XX. Nueve de los 10 años más cálidos registrados han llegado desde 2010, y las noches que no bajan de 80°F han ido en aumento desde finales de los años 90."),
             ("Nivel del mar", "En San Juan, el mar está unas 4½ pulgadas más alto que en los años 60."),
-            ("Huracanes", "Se espera que haya más de los más intensos, de categoría 3 o más, y con lluvias más fuertes. No está claro si cambiará el número total."),
+            ("Huracanes", "No se espera que más huracanes toquen tierra. Pero se proyecta que pasen más tiempo en categoría 3 o más, y que traigan lluvias más fuertes."),
         ]),
         "list": "Ver los números", "th": ("Década", "El Valle", "Puerto Rico"),
         "faq_h": "Preguntas comunes",
@@ -142,7 +142,7 @@ T = {
             ("¿No es solo por El Niño?", "El Niño es un calentamiento natural del Pacífico que va y viene cada pocos años. El de 2026 ha alcanzado niveles récord y está añadiendo calor, pero encima de la tendencia de largo plazo. Cuando se vaya, esa tendencia seguirá ahí."),
         ],
         "src": "Fuentes", "note": "Gráficas: promedios anuales de NOAA, de 1900 a {0}, para el bajo Valle (División Climática 10 de Texas) y para Puerto Rico con el mar que lo rodea.",
-        "links": ("temperaturas", "CO₂", "mareógrafos", "resúmenes climáticos de", "y", "Texas"),
+        "links": ("temperaturas", "CO₂", "mareógrafos", "los resúmenes climáticos de NC State University para", "y", "Texas"),
     },
 }
 
@@ -151,7 +151,7 @@ def sources(t):
     a = lambda url, text: f'<a href="{url}" target="_blank" rel="noopener">{text}</a>'
     temp, co2, tide, summary, both, texas = t["links"]
     return (f"NOAA ({a('https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/', temp)}, {a('https://gml.noaa.gov/ccgg/trends/', co2)}, "
-            f"{a('https://tidesandcurrents.noaa.gov/sltrends/', tide)}, {summary} {a('https://statesummaries.ncics.org/chapter/tx/', texas)} {both} {a('https://statesummaries.ncics.org/chapter/pr/', 'Puerto Rico')}), "
+            f"{a('https://tidesandcurrents.noaa.gov/sltrends/', tide)}), {summary} {a('https://statesummaries.ncics.org/chapter/tx/', texas)} {both} {a('https://statesummaries.ncics.org/chapter/pr/', 'Puerto Rico')}, "
             f"{a('https://climate.copernicus.eu/copernicus-november-2026-first-month-record-exceed-2degc-above-pre-industrial-levels', 'Copernicus')}, "
             f"{a('https://science.nasa.gov/earth/explore/earth-indicators/', 'NASA')} {both} {a('https://www.climatecentral.org/climate-local/41508', 'Climate Central')}.")
 
