@@ -151,7 +151,7 @@ def sources(t):
     a = lambda url, text: f'<a href="{url}" target="_blank" rel="noopener">{text}</a>'
     temp, co2, tide, summary, both, texas = t["links"]
     return (f"NOAA ({a('https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/', temp)}, {a('https://gml.noaa.gov/ccgg/trends/', co2)}, "
-            f"{a('https://tidesandcurrents.noaa.gov/sltrends/', tide)}), {summary} {a('https://statesummaries.ncics.org/chapter/tx/', texas)} {both} {a('https://statesummaries.ncics.org/chapter/pr/', 'Puerto Rico')}, "
+            f"{a('https://tidesandcurrents.noaa.gov/trends-and-extremes/', tide)}), {summary} {a('https://statesummaries.ncics.org/chapter/tx/', texas)} {both} {a('https://statesummaries.ncics.org/chapter/pr/', 'Puerto Rico')}, "
             f"{a('https://climate.copernicus.eu/copernicus-november-2026-first-month-record-exceed-2degc-above-pre-industrial-levels', 'Copernicus')}, "
             f"{a('https://science.nasa.gov/earth/explore/earth-indicators/', 'NASA')} {both} {a('https://www.climatecentral.org/climate-local/41508', 'Climate Central')}.")
 
