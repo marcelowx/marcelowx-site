@@ -1181,6 +1181,50 @@
   const year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
 
+  /* ---------- Hurricane section and its menu link: shown from May 15, when the Hurricane Center starts its
+     daily outlooks, to Nov 30 (Central time). The address marcelowx.com/#tropical opens it any day. ---------- */
+  (() => {
+    const [m, d] = new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric" }).split("/").map(Number);
+    const show = () => document.querySelectorAll('[data-season="tropical"]').forEach((e) => { e.hidden = false; });
+    const byAddress = () => {
+      if (location.hash !== "#tropical") return;
+      show();
+      document.getElementById("tropical")?.scrollIntoView({ behavior: "instant" });
+    };
+    if ((m === 5 && d >= 15) || (m > 5 && m < 12)) show();
+    byAddress();
+    window.addEventListener("hashchange", byAddress);
+  })();
+
+  /* ---------- Climate section: tap or point at a bar to read its decade; NOAA's newest monthly CO2 ---------- */
+  document.querySelectorAll(".cc-chart").forEach((chart) => {
+    const bars = [...chart.querySelectorAll(".cc-col")], read = chart.previousElementSibling;
+    const say = (bar) => { read.children[0].textContent = bar.dataset.v; read.children[1].textContent = bar.dataset.d; };
+    const pick = (bar) => { bars.forEach((b) => { b.setAttribute("aria-pressed", String(b === bar)); b.tabIndex = b === bar ? 0 : -1; }); say(bar); };
+    bars.forEach((bar, i) => {
+      bar.addEventListener("click", () => pick(bar));
+      bar.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") say(bar); });
+      bar.addEventListener("keydown", (e) => {
+        const next = { ArrowRight: bars[i + 1], ArrowLeft: bars[i - 1], Home: bars[0], End: bars[bars.length - 1] }[e.key];
+        if (next) { e.preventDefault(); pick(next); next.focus(); }
+      });
+    });
+    chart.addEventListener("pointerleave", () => say(bars.find((b) => b.getAttribute("aria-pressed") === "true")));
+  });
+  (async () => {
+    const number = document.querySelector("[data-co2]"), when = document.querySelector("[data-co2-month]");
+    if (!number || !when) return;
+    try {
+      const r = await fetch("/co2.xml");
+      if (!r.ok) throw Error("NOAA CO2 " + r.status);
+      const found = (await r.text()).match(/Recent Mauna Loa CO2[^:]*?([A-Z][a-z]+) (\d{4}): (\d{3}(?:\.\d+)?) ppm/);
+      const month = found && new Date(`${found[1]} 1, ${found[2]}`);
+      if (!found || isNaN(month) || month < new Date(when.dataset.co2Month + "-01T00:00")) return; // never go back in time
+      number.textContent = Math.round(Number(found[3]));
+      when.textContent = month.toLocaleDateString(LANG === "es" ? "es-US" : "en-US", { month: "long", year: "numeric" });
+    } catch (e) { console.warn("CO2:", e); } // the number written in the page stays
+  })();
+
   /* ---------- Off-season note for the Tropical section (Dec 1 – May 31) ---------- */
   const month = new Date().getMonth(); // 0 = January
   if (month === 11 || month <= 4) document.getElementById("season-note")?.classList.add("is-visible");
