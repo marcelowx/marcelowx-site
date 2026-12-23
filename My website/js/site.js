@@ -1287,25 +1287,51 @@
     });
   })();
 
-  /* ---------- Newest YouTube Short: read the channel's Shorts feed (proxied by
-     Netlify at /youtube-shorts.xml, see _redirects) and show the newest one.
-     If the feed can't be read, the player keeps the ID written in the page. ---------- */
+  /* ---------- Newest YouTube Shorts, one in English and one in Spanish: read the
+     channel's Shorts feed (proxied by Netlify at /youtube-shorts.xml, see _redirects)
+     and show the newest one in each player's language. If the feed can't be read, or
+     has nothing newer, the players keep the IDs written in the page. ---------- */
   (function () {
-    var frame = document.querySelector("iframe[data-yt-latest]");
-    if (!frame || !window.fetch || !window.DOMParser) return;
+    var frames = document.querySelectorAll("iframe[data-yt-latest]");
+    if (!frames.length || !window.fetch || !window.DOMParser) return;
+
+    // Each topic is posted in both languages. The small words in the title tell them apart;
+    // hashtags and the names El Niño / La Niña appear in both, so they don't count.
+    var WORDS = {
+      en: "the of and for is are in to an this that with on at what here how why when your our from near new one episode update weather brings has it",
+      es: "el la los las de del para por en un una con que este esta estos es son y al se su tu tus mi más episodio nuevo nueva sobre cómo qué cuándo lo le hay"
+    };
+    function language(title) {
+      var text = title.toLowerCase().replace(/#\S+/g, " ").replace(/el ni[nñ]o|la ni[nñ]a/g, " ");
+      var words = text.split(/[^a-záéíóúüñ]+/);
+      var count = function (lang) {
+        var list = WORDS[lang].split(" ");
+        return words.filter(function (w) { return list.indexOf(w) !== -1; }).length;
+      };
+      var en = count("en"), es = count("es") + (/[áéíóúñ¿¡]/.test(text) ? 1 : 0);
+      return es > en ? "es" : "en";
+    }
+
     fetch("/youtube-shorts.xml", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
       .then(function (xml) {
         var doc = new DOMParser().parseFromString(xml, "application/xml");
-        var entry = doc.getElementsByTagName("entry")[0];
-        if (!entry) return;
-        var idEl = entry.getElementsByTagNameNS("http://www.youtube.com/xml/schemas/2015", "videoId")[0];
-        var id = idEl && idEl.textContent.trim();
-        if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
-        if (frame.src.indexOf("/embed/" + id) === -1) {
-          frame.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0";
-        }
+        var newest = {};
+        Array.prototype.forEach.call(doc.getElementsByTagName("entry"), function (entry) {
+          var get = function (tag) { var el = entry.getElementsByTagName(tag)[0]; return el ? el.textContent.trim() : ""; };
+          var idEl = entry.getElementsByTagNameNS("http://www.youtube.com/xml/schemas/2015", "videoId")[0];
+          var id = idEl ? idEl.textContent.trim() : "";
+          var time = Date.parse(get("published"));
+          if (!/^[A-Za-z0-9_-]{11}$/.test(id) || isNaN(time)) return;
+          var lang = language(get("title"));
+          if (!newest[lang] || time > newest[lang].time) newest[lang] = { id: id, time: time };
+        });
+        Array.prototype.forEach.call(frames, function (frame) {
+          var video = newest[frame.getAttribute("data-yt-latest")];
+          var shown = Date.parse(frame.getAttribute("data-yt-published")) || 0;
+          if (video && video.time > shown) frame.src = "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0";
+        });
       })
-      .catch(function () { /* keep the ID already in the page */ });
+      .catch(function () { /* keep the IDs already in the page */ });
   })();
 })();
