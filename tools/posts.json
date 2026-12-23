@@ -2,6 +2,7 @@
   {
     "slug_en": "radiational-cooling-rio-grande-valley",
     "slug_es": "enfriamiento-radiativo-valle-del-rio-grande",
+    "areas": ["rgv"],
     "date": "2026-12-19",
     "youtube_id": "1OCx3SE98Fk",
     "video_title": "Radiational Cooling is happening tonight in the Rio Grande Valley!",
@@ -41,6 +42,7 @@
   {
     "slug_en": "christmas-cold-front-2026-rio-grande-valley",
     "slug_es": "frente-frio-navidad-2026-valle-del-rio-grande",
+    "areas": ["rgv"],
     "date": "2026-12-23",
     "en": {
       "youtube_id": "Neoek9mPYwM",

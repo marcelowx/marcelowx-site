@@ -1,9 +1,10 @@
-"""Replace Marcelo's forecast text on both home pages (English and Spanish).
+"""Replace Marcelo's forecast text on both home pages and on the four forecast pages (English and Spanish).
 
 Usage: python3 tools/forecast_take.py take.json
 take.json: {"date": "2026-12-27", "until": "2027-01-03",
             "en": {"rgv": "...", "pr": "..."}, "es": {"rgv": "...", "pr": "..."}}
 "date" is shown under the text; the text hides itself after "until".
+The text lives on the home pages. The forecast pages are then rebuilt from them (tools/forecast_pages.py).
 """
 import datetime as dt
 import html
@@ -11,6 +12,9 @@ import json
 import pathlib
 import re
 import sys
+
+import build_blog
+import forecast_pages
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "My website"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es" / "index.html"}
@@ -49,7 +53,9 @@ def main():
     for path, page in done.items():
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(page)
-    print("Updated", ", ".join(str(p.relative_to(SITE)) for p in done))
+    build_blog.main()
+    pages = [p.relative_to(SITE).as_posix() for p in done] + [f"{path.strip('/')}/index.html" for area in forecast_pages.PATHS.values() for path in area.values()]
+    print("Updated the text on these pages (commit all of them, and sitemap.xml):", *pages, sep="\n  ")
 
 
 if __name__ == "__main__":

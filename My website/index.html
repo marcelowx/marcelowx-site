@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>MarceloWXTV | Marcelo Rivera González, Bilingual Meteorologist</title>
-  <meta name="description" content="Bilingual weather updates, tropical meteorology, climate storytelling, and geospatial science from meteorologist Marcelo Rivera González. Serving the Rio Grande Valley, South Texas, Puerto Rico, and tropical weather audiences." />
+  <title>MarceloWXTV | Rio Grande Valley &amp; Puerto Rico Weather</title>
+  <meta name="description" content="Forecasts, live radar and weather alerts for the Rio Grande Valley and Puerto Rico, from bilingual meteorologist Marcelo Rivera González." />
   <meta name="keywords" content="MarceloWXTV, Marcelo Rivera, bilingual meteorologist, Rio Grande Valley weather, South Texas weather, Puerto Rico weather, tropical meteorology, hurricane science, climate change, geospatial science, ArcGIS portfolio" />
   <meta name="author" content="Marcelo Rivera González" />
   <meta name="robots" content="index, follow" />
@@ -80,7 +80,7 @@
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> Menu</button>
     <div class="nav-quick"><a href="#alerts">Alerts</a><a href="/emergency/">Emergency</a></div>
     <ul id="site-menu" class="nav-menu">
-      <li><details><summary>Weather</summary><ul><li><a href="#forecast">7-Day Forecast</a></li><li><a href="#current-weather">Temperatures</a></li><li><a href="#national">National Map</a></li><li><a href="#radar">Radar &amp; Maps</a></li><li data-season="tropical" hidden><a href="#tropical">Tropical</a></li><li><a href="#rgv-weather">Rio Grande Valley</a></li></ul></details></li>
+      <li><details><summary>Weather</summary><ul><li><a href="/rio-grande-valley-forecast/">Valley Forecast</a></li><li><a href="/puerto-rico-forecast/">Puerto Rico Forecast</a></li><li><a href="#current-weather">Temperatures</a></li><li><a href="#national">National Map</a></li><li><a href="#radar">Radar &amp; Maps</a></li><li data-season="tropical" hidden><a href="#tropical">Tropical</a></li><li><a href="#rgv-weather">Rio Grande Valley</a></li></ul></details></li>
       <li><a href="#alerts">Alerts</a></li>
       <li><a href="/emergency/">Emergency</a></li>
       <li><details><summary>Science</summary><ul><li><a href="#climate">Climate Change</a></li><li><a href="/earthquakes/">Earthquakes</a></li><li><a href="/blog/">Weather Explainers</a></li><li><a href="#portfolio">Map Portfolio</a></li></ul></details></li>
@@ -158,7 +158,7 @@
     <section id="alerts">
       <h2>⚠️ Weather Alerts</h2>
       <p class="section-intro">Active National Weather Service watches, warnings, and advisories for the Rio Grande Valley and Puerto Rico.</p>
-      <div id="wx-alerts-list" class="wx-alerts-list"><p class="wx-alerts-quiet">See current alerts at <a href="https://www.weather.gov/alerts">weather.gov</a>.</p></div>
+      <div id="wx-alerts-list" class="wx-alerts-list" data-nosnippet><p class="wx-alerts-quiet">See current alerts at <a href="https://www.weather.gov/alerts">weather.gov</a>.</p></div>
       <p id="wx-alerts-stamp" class="wx-alerts-stamp"></p>
       <p class="em-home"><a href="/emergency/">🆘 No power, flooded road, need a shelter? See who to call</a></p>
       <p class="em-home"><a href="/earthquakes/">🌎 Did the ground shake in Puerto Rico? See recent earthquakes</a></p>
@@ -262,7 +262,7 @@
         <button type="button" data-area="pr" aria-pressed="false">Puerto Rico</button>
       </div>
       <div class="fc-grid" data-show="rgv">
-        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago">
+        <article class="fc-card" data-region="rgv" data-forecast data-tz="America/Chicago" data-page="/rio-grande-valley-forecast/">
           <div class="fc-head">
             <h3>Rio Grande Valley</h3>
             <select aria-label="City: Rio Grande Valley">
@@ -281,8 +281,9 @@
           <div class="fc-cols" aria-hidden="true"><span>Low</span><span>High</span></div>
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
+          <p class="em-home fc-more"><a href="/rio-grande-valley-forecast/">Rio Grande Valley: radar, map and what's normal →</a></p>
         </article>
-        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico">
+        <article class="fc-card" data-region="pr" data-forecast data-tz="America/Puerto_Rico" data-page="/puerto-rico-forecast/">
           <div class="fc-head">
             <h3>Puerto Rico</h3>
             <select aria-label="City: Puerto Rico">
@@ -299,6 +300,7 @@
           <div class="fc-cols" aria-hidden="true"><span>Low</span><span>High</span></div>
           <ul class="fc-days"></ul>
           <p class="fc-stamp"></p>
+          <p class="em-home fc-more"><a href="/puerto-rico-forecast/">Puerto Rico: radar, map and what's normal →</a></p>
         </article>
       </div>
       <form class="fc-signup" name="newsletter" method="POST" action="/thanks/" data-netlify="true" netlify-honeypot="bot-field" data-kit-form="10358373">
