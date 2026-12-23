@@ -80,10 +80,10 @@
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> Menú</button>
     <div class="nav-quick"><a href="#alerts">Alertas</a><a href="/es/emergencia/">Emergencia</a></div>
     <ul id="site-menu" class="nav-menu">
-      <li><details><summary>Tiempo</summary><ul><li><a href="#forecast">Pronóstico de 7 días</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
+      <li><details><summary>Tiempo</summary><ul><li><a href="#forecast">Pronóstico de 7 días</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li data-season="tropical" hidden><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
       <li><a href="#alerts">Alertas</a></li>
       <li><a href="/es/emergencia/">Emergencia</a></li>
-      <li><details><summary>Ciencia</summary><ul><li><a href="/es/temblores/">Temblores</a></li><li><a href="/es/blog/">Explicaciones del tiempo</a></li><li><a href="#portfolio">Portafolio de mapas</a></li></ul></details></li>
+      <li><details><summary>Ciencia</summary><ul><li><a href="#climate">Cambio climático</a></li><li><a href="/es/temblores/">Temblores</a></li><li><a href="/es/blog/">Explicaciones del tiempo</a></li><li><a href="#portfolio">Portafolio de mapas</a></li></ul></details></li>
       <li><a href="#videos">Videos</a></li>
       <li><details><summary>Sobre mí</summary><ul><li><a href="#about">Quién soy</a></li><li><a href="#services">Servicios</a></li><li><a href="#newsletter">Boletín</a></li><li><a href="#contact">Contacto</a></li></ul></details></li>
     </ul>
@@ -384,7 +384,9 @@
       </div>
     </section>
 
-    <section id="tropical">
+    <!-- Hurricane section: js/site.js shows it, and its menu link, from May 15 to November 30.
+         The rest of the year it stays hidden; marcelowx.com/#tropical opens it any day. -->
+    <section id="tropical" data-season="tropical" hidden>
       <h2>🌀 Centro de Meteorología Tropical</h2>
       <p class="section-intro">Un espacio bilingüe sobre la ciencia de los huracanes, las perspectivas tropicales y la preparación. La meta es sencilla: información tropical útil, sin alarmismo.</p>
       <p class="season-note" id="season-note">
@@ -446,6 +448,72 @@
   </div>
 </div>
     </section>
+
+    <!-- CLIMATE START (tools/climate.py) -->
+    <section id="climate">
+      <h2>🌎 Cambio climático</h2>
+      <p class="section-intro">El tiempo es lo que pasa hoy. El clima es el patrón de décadas, y ese patrón es cada vez más cálido. Esto es lo que muestran los datos en el mundo, en el Valle del Río Grande y en Puerto Rico.</p>
+      <div class="cc-grid is-stats">
+        <div class="card">
+          <h3>🌡️ Los 10 años más cálidos</h3>
+          <p class="cc-num">Todos desde 2015</p>
+          <p>En todo el planeta, con registros desde 1850. Noviembre de 2026 también fue el primer mes con más de 3.6°F (2°C) sobre los niveles preindustriales, según Copernicus, el servicio climático de Europa.</p>
+        </div>
+        <div class="card">
+          <h3>💨 CO₂ en el aire</h3>
+          <p class="cc-num"><span data-co2>429</span> <small>ppm</small></p>
+          <p>Partes por millón, el promedio de NOAA en Mauna Loa, Hawái, de <span data-co2-month="2026-11">noviembre de 2026</span>. El dióxido de carbono atrapa calor, y antes de la era industrial había unas 280.</p>
+        </div>
+        <div class="card">
+          <h3>🌊 El nivel del mar</h3>
+          <p class="cc-num">Unas 4 pulgadas <small>más</small></p>
+          <p>Lo que ha subido en el mundo desde 1993. Cerca de dos tercios viene del hielo que se derrite en tierra, y un tercio del agua, que se expande al calentarse.</p>
+        </div>
+      </div>
+      <h3 class="us-title">En casa, las décadas de 2000, 2010 y 2020 son las tres más cálidas registradas</h3>
+      <p class="section-intro">Temperatura promedio de cada década, comparada con el siglo XX. Elige una barra para ver su número.</p>
+      <div class="cc-grid">
+        <div class="card">
+          <h3>🌴 Valle del Río Grande</h3>
+          <p class="cc-read"><strong>+2.6°F</strong> <span>2020–2025</span></p>
+          <div class="cc-chart" role="group" aria-label="Temperatura promedio de cada década, comparada con el siglo XX. Elige una barra para ver su número.">
+            <span class="cc-line" style="top:25%" aria-hidden="true"><b>+2°F</b></span>
+            <span class="cc-line is-zero" style="top:75%" aria-hidden="true"><b>Promedio del siglo XX</b></span>
+            <button type="button" class="cc-col up" style="--h:27.5%" data-v="+1.1°F" data-d="Década de 1900" aria-label="Década de 1900: 1.1°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:12.5%" data-v="−0.5°F" data-d="Década de 1910" aria-label="Década de 1910: 0.5°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:2.5%" data-v="−0.1°F" data-d="Década de 1920" aria-label="Década de 1920: 0.1°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:7.5%" data-v="−0.3°F" data-d="Década de 1930" aria-label="Década de 1930: 0.3°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:2.5%" data-v="+0.1°F" data-d="Década de 1940" aria-label="Década de 1940: 0.1°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:10.0%" data-v="+0.4°F" data-d="Década de 1950" aria-label="Década de 1950: 0.4°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:15.0%" data-v="−0.6°F" data-d="Década de 1960" aria-label="Década de 1960: 0.6°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:20.0%" data-v="−0.8°F" data-d="Década de 1970" aria-label="Década de 1970: 0.8°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col flat" style="--h:0.0%" data-v="0.0°F" data-d="Década de 1980" aria-label="Década de 1980: cerca del promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:22.5%" data-v="+0.9°F" data-d="Década de 1990" aria-label="Década de 1990: 0.9°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:32.5%" data-v="+1.3°F" data-d="Década de 2000" aria-label="Década de 2000: 1.3°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:37.5%" data-v="+1.5°F" data-d="Década de 2010" aria-label="Década de 2010: 1.5°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:65.0%" data-v="+2.6°F" data-d="2020–2025" aria-label="2020–2025: 2.6°F más cálida que el promedio del siglo XX" aria-pressed="true"><i></i></button>
+          </div>
+          <div class="cc-years" aria-hidden="true"><span>1900</span><span></span><span>1920</span><span></span><span>1940</span><span></span><span>1960</span><span></span><span>1980</span><span></span><span>2000</span><span></span><span>2020</span></div>
+          <ul>
+            <li><strong>Calor:</strong> Los últimos 10 años promediaron 2.4°F más que el siglo XX. Siete de los 10 años más cálidos registrados han llegado desde 2012.</li>
+            <li><strong>Nivel del mar:</strong> En Port Isabel, el mar está como un pie más alto que a finales de los años 40, en parte porque el terreno se hunde poco a poco. Las inundaciones por marea alta también son más comunes, con un récord de 12 días en 2020.</li>
+            <li><strong>Lluvia y sequía:</strong> Se proyectan sequías más intensas, porque el calor seca más rápido el suelo. También aguaceros más fuertes, porque el aire cálido retiene más agua, cerca de 4% más por cada 1°F.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🇵🇷 Puerto Rico</h3>
+          <p class="cc-read"><strong>+1.9°F</strong> <span>2020–2025</span></p>
+          <div class="cc-chart" role="group" aria-label="Temperatura promedio de cada década, comparada con el siglo XX. Elige una barra para ver su número.">
+            <span class="cc-line" style="top:25%" aria-hidden="true"><b>+2°F</b></span>
+            <span class="cc-line is-zero" style="top:75%" aria-hidden="true"><b>Promedio del siglo XX</b></span>
+            <button type="button" class="cc-col down" style="--h:10.0%" data-v="−0.4°F" data-d="Década de 1900" aria-label="Década de 1900: 0.4°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:20.0%" data-v="−0.8°F" data-d="Década de 1910" aria-label="Década de 1910: 0.8°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:17.5%" data-v="−0.7°F" data-d="Década de 1920" aria-label="Década de 1920: 0.7°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col down" style="--h:5.0%" data-v="−0.2°F" data-d="Década de 1930" aria-label="Década de 1930: 0.2°F más fría que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:10.0%" data-v="+0.4°F" data-d="Década de 1940" aria-label="Década de 1940: 0.4°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:5.0%" data-v="+0.2°F" data-d="Década de 1950" aria-label="Década de 1950: 0.2°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:12.5%" data-v="+0.5°F" data-d="Década de 1960" aria-label="Década de 1960: 0.5°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col flat" style="--h:0.0%" data-v="0.0°F" data-d="Década de 1970" aria-label="Década de 1970: cerca del promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:12.5%" data-v="+0.5°F" data-d="Década de 1980" aria-label="Década de 1980: 0.5°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:12.5%" data-v="+0.5°F" data-d="Década de 1990" aria-label="Década de 1990: 0.5°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:22.5%" data-v="+0.9°F" data-d="Década de 2000" aria-label="Década de 2000: 0.9°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:35.0%" data-v="+1.4°F" data-d="Década de 2010" aria-label="Década de 2010: 1.4°F más cálida que el promedio del siglo XX" aria-pressed="false" tabindex="-1"><i></i></button><button type="button" class="cc-col up" style="--h:47.5%" data-v="+1.9°F" data-d="2020–2025" aria-label="2020–2025: 1.9°F más cálida que el promedio del siglo XX" aria-pressed="true"><i></i></button>
+          </div>
+          <div class="cc-years" aria-hidden="true"><span>1900</span><span></span><span>1920</span><span></span><span>1940</span><span></span><span>1960</span><span></span><span>1980</span><span></span><span>2000</span><span></span><span>2020</span></div>
+          <ul>
+            <li><strong>Calor:</strong> Los últimos 10 años promediaron 1.7°F más que el siglo XX. Nueve de los 10 años más cálidos registrados han llegado desde 2010, y las noches que no bajan de 80°F han ido en aumento desde finales de los años 90.</li>
+            <li><strong>Nivel del mar:</strong> En San Juan, el mar está unas 4½ pulgadas más alto que en los años 60.</li>
+            <li><strong>Huracanes:</strong> No se espera que más huracanes toquen tierra. Pero se proyecta que pasen más tiempo en categoría 3 o más, y que traigan lluvias más fuertes.</li>
+          </ul>
+        </div>
+      </div>
+      <details class="us-list"><summary>Ver los números</summary><div class="us-scroll"><table><thead><tr><th scope="col">Década</th><th scope="col">El Valle</th><th scope="col">Puerto Rico</th></tr></thead><tbody><tr><th scope="row">Década de 1900</th><td>+1.1°F</td><td>−0.4°F</td></tr><tr><th scope="row">Década de 1910</th><td>−0.5°F</td><td>−0.8°F</td></tr><tr><th scope="row">Década de 1920</th><td>−0.1°F</td><td>−0.7°F</td></tr><tr><th scope="row">Década de 1930</th><td>−0.3°F</td><td>−0.2°F</td></tr><tr><th scope="row">Década de 1940</th><td>+0.1°F</td><td>+0.4°F</td></tr><tr><th scope="row">Década de 1950</th><td>+0.4°F</td><td>+0.2°F</td></tr><tr><th scope="row">Década de 1960</th><td>−0.6°F</td><td>+0.5°F</td></tr><tr><th scope="row">Década de 1970</th><td>−0.8°F</td><td>0.0°F</td></tr><tr><th scope="row">Década de 1980</th><td>0.0°F</td><td>+0.5°F</td></tr><tr><th scope="row">Década de 1990</th><td>+0.9°F</td><td>+0.5°F</td></tr><tr><th scope="row">Década de 2000</th><td>+1.3°F</td><td>+0.9°F</td></tr><tr><th scope="row">Década de 2010</th><td>+1.5°F</td><td>+1.4°F</td></tr><tr><th scope="row">2020–2025</th><td>+2.6°F</td><td>+1.9°F</td></tr></tbody></table></div></details>
+      <h3 class="us-title">Preguntas comunes</h3>
+      <div class="cc-faq">
+        <details><summary>Si el planeta se calienta, ¿por qué todavía hay días fríos?</summary><p>El tiempo cambia de un día a otro, y los frentes fríos van a seguir llegando al Valle. El clima es el promedio de todos esos días durante muchos años. El frío todavía llega, pero menos: McAllen tiene hoy unos dos días de helada menos al año que en 1970.</p></details>
+        <details><summary>¿Cómo sabemos que es por la actividad humana?</summary><p>Al quemar carbón, petróleo y gas añadimos CO₂ con su propia huella química, y ese es el CO₂ que se acumula en el aire. El Sol no es la causa: su energía no ha aumentado desde los años 50. Y mientras el aire cerca del suelo se calienta, la parte alta de la atmósfera se enfría, que es lo que pasa cuando los gases atrapan el calor abajo. <a href="https://science.nasa.gov/climate-change/causes/" target="_blank" rel="noopener">Mira la evidencia en la NASA (en inglés)</a></p></details>
+        <details><summary>¿No es solo por El Niño?</summary><p>El Niño es un calentamiento natural del Pacífico que va y viene cada pocos años. El de 2026 ha alcanzado niveles récord y está añadiendo calor, pero encima de la tendencia de largo plazo. Cuando se vaya, esa tendencia seguirá ahí.</p></details>
+      </div>
+      <p class="fc-stamp cc-src">Fuentes: NOAA (<a href="https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/" target="_blank" rel="noopener">temperaturas</a>, <a href="https://gml.noaa.gov/ccgg/trends/" target="_blank" rel="noopener">CO₂</a>, <a href="https://tidesandcurrents.noaa.gov/trends-and-extremes/" target="_blank" rel="noopener">mareógrafos</a>), los resúmenes climáticos de NC State University para <a href="https://statesummaries.ncics.org/chapter/tx/" target="_blank" rel="noopener">Texas</a> y <a href="https://statesummaries.ncics.org/chapter/pr/" target="_blank" rel="noopener">Puerto Rico</a>, <a href="https://climate.copernicus.eu/copernicus-november-2026-first-month-record-exceed-2degc-above-pre-industrial-levels" target="_blank" rel="noopener">Copernicus</a>, <a href="https://science.nasa.gov/earth/explore/earth-indicators/" target="_blank" rel="noopener">NASA</a> y <a href="https://www.climatecentral.org/climate-local/41508" target="_blank" rel="noopener">Climate Central</a>. Gráficas: promedios anuales de NOAA, de 1900 a 2025, para el bajo Valle (División Climática 10 de Texas) y para Puerto Rico con el mar que lo rodea.</p>
+    </section>
+    <!-- CLIMATE END -->
 
     <section id="portfolio">
       <h2>🗺️ Portafolio ArcGIS y geoespacial</h2>

@@ -9,7 +9,8 @@ and it refreshes the blog index pages, the "latest posts" block and the
 newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
 markers), the footer links on the home pages, the /thanks/ and /es/gracias/ pages,
 the terms and security pages (text in tools/legal.py), the emergency page (text in
-tools/emergency.py), the earthquakes page (text in tools/earthquakes.py), and sitemap.xml.
+tools/emergency.py), the earthquakes page (text in tools/earthquakes.py),
+the climate change section on both home pages (tools/climate.py), and sitemap.xml.
 Post bodies are HTML written in posts.json; everything else is generated.
 """
 import html
@@ -19,6 +20,7 @@ import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+import climate
 import earthquakes
 import local_maps
 import national_map
@@ -37,7 +39,7 @@ T = {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
         "nav": [("Weather", [("/#forecast", "7-Day Forecast"), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
-                ("Science", [("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
+                ("Science", [("/#climate", "Climate Change"), ("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
                 ("About", [("/#about", "About Marcelo"), ("/#services", "Services"), ("/#newsletter", "Newsletter"), ("/#contact", "Contact")])],
         "menu": "Menu",
@@ -68,7 +70,7 @@ T = {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
         "nav": [("Tiempo", [("/es/#forecast", "Pronóstico de 7 días"), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
-                ("Ciencia", [("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
+                ("Ciencia", [("/es/#climate", "Cambio climático"), ("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
                 ("Sobre mí", [("/es/#about", "Quién soy"), ("/es/#services", "Servicios"), ("/es/#newsletter", "Boletín"), ("/es/#contact", "Contacto")])],
         "menu": "Menú",
@@ -142,7 +144,8 @@ def thumb(post, lang="en"):
 def nav_html(lang, path, switch_path):
     """The site menu, the same on every page. T[lang]["nav"] holds (label, link) or (group, [(link, label), ...]).
     Computers: groups open as drop-downs. Phones: a Menu button opens the whole list; the two
-    urgent links stay in the bar. js/site.js does the opening and closing."""
+    urgent links stay in the bar. js/site.js does the opening and closing, and shows the
+    "#tropical" link only in hurricane season (see data-season there)."""
     t, home = T[lang], T[lang]["home"]
     here = lambda href: href == path or (href == t["blog"] and path.startswith(href))
 
@@ -156,7 +159,8 @@ def nav_html(lang, path, switch_path):
             items.append(f"      <li>{link(target, label)}</li>")
         else:
             current = ' class="is-here"' if any(here(h) for h, _ in target) else ""
-            rows = "".join(f"<li>{link(h, l)}</li>" for h, l in target)
+            season = lambda h: ' data-season="tropical" hidden' if h.endswith("#tropical") else ""
+            rows = "".join(f"<li{season(h)}>{link(h, l)}</li>" for h, l in target)
             items.append(f"      <li><details{current}><summary>{esc(label)}</summary><ul>{rows}</ul></details></li>")
     quick = "".join(link(h, l) for l, h in t["nav"] if isinstance(h, str) and not h.endswith("#videos"))
     other = t["other_lang"]
@@ -187,6 +191,9 @@ def update_home_map(lang):
     assert n == 1, path
     local = local_maps.section(lang)
     s, n = re.subn(r"<!-- LOCAL MAPS START.*?<!-- LOCAL MAPS END -->", lambda _: local, s, flags=re.S)
+    assert n == 1, path
+    warming = climate.section(lang)
+    s, n = re.subn(r"<!-- CLIMATE START.*?<!-- CLIMATE END -->", lambda _: warming, s, flags=re.S)
     assert n == 1, path
     open(path, "w", encoding="utf-8").write(s)
 
@@ -541,6 +548,7 @@ def main():
         for key in LEGAL:
             build_legal(key, lang)
     national_map.write_proxy(SITE)
+    climate.write_proxy(SITE)
     build_sitemap(posts)
     print(f"built {len(posts)} post(s) in English and Spanish")
 
