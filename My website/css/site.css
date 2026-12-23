@@ -1157,6 +1157,7 @@ header > * {
 
 /* ---------- Climate change section (tools/climate.py; bars and CO2 number in js/site.js) ---------- */
 [data-season][hidden] { display: none; }
+#tropical > .grid img { height: auto; } /* the outlook and wind shear maps were stretched */
 .cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.2rem; }
 .cc-grid.is-stats { grid-template-columns: repeat(3, 1fr); }
 .cc-grid h3 { margin-top: 0; }
