@@ -250,23 +250,24 @@ header > * {
       align-self: flex-start;
     }
 
-    /* Videos: three vertical players (newest YouTube Short + TikToks) */
+    /* Videos: four vertical players (newest YouTube Short in each language + two TikToks) */
     .video-strip {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.8rem 1rem;
-      max-width: 920px;
+      max-width: 1080px;
       margin-top: 1.5rem;
       align-items: start;
     }
 
-    .vs-yt-label { grid-column: 1; grid-row: 1; }
-    .vs-yt { grid-column: 1; grid-row: 2; }
-    .vs-yt-more { grid-column: 1; grid-row: 3; }
-    .vs-tt-label { grid-column: 2 / 4; grid-row: 1; }
-    .vs-tt1 { grid-column: 2; grid-row: 2; }
-    .vs-tt2 { grid-column: 3; grid-row: 2; }
-    .vs-tt-more { grid-column: 2 / 4; grid-row: 3; }
+    .vs-yt-label { grid-column: 1 / 3; grid-row: 1; }
+    .vs-yt1 { grid-column: 1; grid-row: 2; }
+    .vs-yt2 { grid-column: 2; grid-row: 2; }
+    .vs-yt-more { grid-column: 1 / 3; grid-row: 3; }
+    .vs-tt-label { grid-column: 3 / 5; grid-row: 1; }
+    .vs-tt1 { grid-column: 3; grid-row: 2; }
+    .vs-tt2 { grid-column: 4; grid-row: 2; }
+    .vs-tt-more { grid-column: 3 / 5; grid-row: 3; }
 
     .video-label {
       margin: 0;
@@ -346,12 +347,16 @@ header > * {
       fill: currentColor;
     }
 
-    @media (max-width: 700px) {
-      .video-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Below 900px four players would be under YouTube's 200px minimum width: YouTube on one row, TikTok on the next */
+    @media (max-width: 900px) {
+      .video-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 580px; }
       .vs-yt-label, .vs-yt-more, .vs-tt-label, .vs-tt-more { grid-column: 1 / -1; grid-row: auto; }
-      .vs-yt { grid-column: 1 / -1; grid-row: auto; justify-self: center; width: min(100%, 280px); }
-      .vs-tt1, .vs-tt2 { grid-column: auto; grid-row: auto; }
+      .vs-yt1, .vs-yt2, .vs-tt1, .vs-tt2 { grid-column: auto; grid-row: auto; }
       .vs-tt-label { margin-top: 0.8rem; }
+    }
+
+    @media (max-width: 520px) {
+      .vs-yt1, .vs-yt2 { grid-column: 1 / -1; justify-self: center; width: min(100%, 280px); }
     }
 
     .season-note {

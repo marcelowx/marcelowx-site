@@ -472,12 +472,16 @@
       <h2>🎥 Videos del tiempo</h2>
       <p class="section-intro">Explicaciones del tiempo bilingües, sencillas y prácticas, actualizaciones del trópico, ciencia de los huracanes y pronósticos para el Valle.</p>
 
-      <!-- Row of three vertical players. DOM order = phone order; desktop places them side by side. -->
+      <!-- Row of four vertical players. DOM order = phone order; desktop places them side by side. -->
       <div class="video-strip">
-        <p class="video-label vs-yt-label">Lo más nuevo en YouTube</p>
-        <!-- Always shows the newest YouTube Short from @marcelowxtv: js/site.js swaps in the newest ID from /youtube-shorts.xml (no updates needed) -->
-        <div class="video-frame vs-yt">
-          <iframe src="https://www.youtube-nocookie.com/embed/CvN8336JVrE?rel=0" data-yt-latest title="El video más nuevo de MarceloWXTV en YouTube" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        <p class="video-label vs-yt-label">Lo más nuevo en YouTube <span>· español e inglés</span></p>
+        <!-- The newest YouTube Short in each language. js/site.js swaps in newer ones from /youtube-shorts.xml (no updates needed);
+             if that feed is down, these two IDs are what visitors see. -->
+        <div class="video-frame vs-yt1">
+          <iframe src="https://www.youtube-nocookie.com/embed/yqdrHAw78oU?rel=0" data-yt-latest="es" data-yt-published="2026-12-23T06:26:09Z" title="El video más nuevo de MarceloWXTV en español" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        </div>
+        <div class="video-frame vs-yt2">
+          <iframe src="https://www.youtube-nocookie.com/embed/Neoek9mPYwM?rel=0" data-yt-latest="en" data-yt-published="2026-12-23T06:24:36Z" title="El video más nuevo de MarceloWXTV en inglés" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
         <a class="video-more vs-yt-more" href="https://www.youtube.com/@marcelowxtv" target="_blank" rel="noopener">Más en YouTube →</a>
 
