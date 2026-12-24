@@ -23,6 +23,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://opengeo.ncep.noaa.gov" crossorigin />
+  <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
   <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
   <link rel="stylesheet" href="/radar/radar.css" />
 </head>
@@ -36,6 +37,7 @@
   <a id="lang" class="lang" href="/radar/">English</a>
 </header>
 
+<a id="open" class="open" target="_top" hidden><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
 <button id="warn" class="warn calm" type="button" hidden></button>
 <div class="tools">
   <button id="in" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>

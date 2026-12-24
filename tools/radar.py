@@ -5,7 +5,9 @@ tools/build_blog.py runs this too. Alone: python3 tools/radar.py "My website"
 
 The look and the code are in My website/radar/ (radar.css and radar.js; colours, cities and views are at the top of
 radar.js). Links open one view: /radar/#valley, /radar/#puerto-rico, and with -velocity at the end, wind velocity.
+card() is the small live version in the cards of the home and forecast pages (/radar/?embed, ".embed" in radar.css).
 Lightning comes from netlify/functions/lightning.mjs. Licenses of borrowed files: My website/radar/lib/CREDITS.txt."""
+import html
 import sys
 from pathlib import Path
 
@@ -23,6 +25,7 @@ BODY = """<div id="map" role="application"></div>
   <a id="lang" class="lang" href="{other}">{otherName}</a>
 </header>
 
+<a id="open" class="open" target="_top" hidden><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
 <button id="warn" class="warn calm" type="button" hidden></button>
 <div class="tools">
   <button id="in" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -75,6 +78,7 @@ PAGE = """<!DOCTYPE html>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://opengeo.ncep.noaa.gov" crossorigin />
+  <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
   <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
   <link rel="stylesheet" href="/radar/radar.css" />
 </head>
@@ -103,6 +107,11 @@ PAGES = {
         desc="Radar en vivo del Valle del Río Grande y Puerto Rico: lluvia, velocidad del viento, rayos y avisos de tormentas e inundaciones.",
         noscript="El radar necesita JavaScript. También puedes verlo en"),
 }
+
+
+def card(area, lang, name):
+    """The live radar of one area, for a card. name: what screen readers call it."""
+    return f'<iframe class="radar-live" src="{PATHS[lang]}?embed#{VIEWS[area]}" title="{html.escape(name)}" loading="lazy"></iframe>'
 
 
 def build(root):

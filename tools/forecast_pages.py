@@ -52,7 +52,7 @@ AREAS = {
         "intro": ("The next 7 days in McAllen, Harlingen, Brownsville, Weslaco, Rio Grande City and South Padre Island, in Deep South Texas. Lows are for that morning.",
                   "Los próximos 7 días en McAllen, Harlingen, Brownsville, Weslaco, Rio Grande City y South Padre Island, en el sur de Texas. Las mínimas son las de esa mañana."),
         "radar_h2": ("📡 Valley Radar", "📡 Radar del Valle"),
-        "radar_alt": ("Brownsville and Rio Grande Valley radar loop", "Radar en movimiento de Brownsville y el Valle del Río Grande"),
+        "radar_name": ("Live radar of the Rio Grande Valley", "Radar en vivo del Valle del Río Grande"),
     },
     "pr": {
         "name": ("Puerto Rico", "Puerto Rico"), "place": "Puerto Rico",
@@ -63,7 +63,7 @@ AREAS = {
         "intro": ("The next 7 days in San Juan, Ponce, Mayagüez and Caguas, plus current temperatures around the island. Lows are for that morning.",
                   "Los próximos 7 días en San Juan, Ponce, Mayagüez y Caguas, y la temperatura de ahora en toda la Isla. Las mínimas son las de esa mañana."),
         "radar_h2": ("📡 Puerto Rico Radar", "📡 Radar de Puerto Rico"),
-        "radar_alt": ("Puerto Rico radar loop", "Radar en movimiento de Puerto Rico"),
+        "radar_name": ("Live radar of Puerto Rico", "Radar en vivo de Puerto Rico"),
     },
 }
 FACTS = {
@@ -77,7 +77,7 @@ FACTS = {
 T = {
     "areas": ("Choose an area", "Elige un área"),
     "days": ("Next 7 Days", "Próximos 7 días"),
-    "live_radar": ("Open the live radar", "Abrir el radar en vivo"),
+    "full_radar": ("Open the full radar", "Abrir el radar completo"),
     "open_radar": ("Open the interactive radar", "Abrir el radar interactivo"),
     "temps_h2": ("🌡️ Temperatures Now and for 3 Days", "🌡️ Temperaturas ahora y en 3 días"),
     "normal_h2": ("📊 What's Normal in {}, Month by Month", "📊 Lo normal en {}, mes por mes"),
@@ -164,8 +164,8 @@ def body(area, lang, home, map_card, posts):
 {card(home, area, lang)}
         <div id="radar" class="fc-card fcp-radar">
           <h2>{a['radar_h2'][i]}</h2>
-          <img class="map-image" src="https://radar.weather.gov/ridge/standard/{a['radar']}_loop.gif" alt="{html.escape(a['radar_alt'][i])}" width="600" height="550" loading="lazy" decoding="async" data-fallback-link="https://radar.weather.gov/station/{a['radar']}/standard" />
-          <a class="button" href="{radar.PATHS[lang]}#{radar.VIEWS[area]}">{t('live_radar')}</a>
+          {radar.card(area, lang, a['radar_name'][i])}
+          <a class="button" href="{radar.PATHS[lang]}#{radar.VIEWS[area]}">{t('full_radar')}</a>
           <a class="button secondary" href="https://radar.weather.gov/station/{a['radar']}/standard" target="_blank" rel="noopener">{t('open_radar')}</a>
         </div>
       </div>

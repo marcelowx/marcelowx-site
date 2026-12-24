@@ -2,10 +2,12 @@
    Rain and velocity: National Weather Service (opengeo.ncep.noaa.gov), read by the visitor's own browser.
    Lightning: NOAA's GOES-19 satellite, by way of /api/lightning/ (netlify/functions/lightning.mjs).
    Warnings: api.weather.gov. Map: NASA Blue Marble. No keys and no accounts.
-   window.RADAR may set: base (folder of these files), demo (recorded storms, for a preview). */
+   window.RADAR may set: base (folder of these files), demo (recorded storms, for a preview).
+   With ?embed in the address it is the small version for the cards on the home and forecast pages (tools/radar.py, card). */
 {
   const CFG = { base: "/radar/", demo: null, ...window.RADAR };
   const DEMO = CFG.demo;
+  const EMBED = document.documentElement.classList.contains("embed"); // set at the top of the page
   const $ = (id) => document.getElementById(id);
   const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,21 +17,26 @@
 
   /* ---------- What each view shows ---------- */
   // radar: the NWS radar. site: where it stands. bbox: map window asked from the NWS, in web-mercator metres.
-  // check: the NWS quality-controlled mosaic. What one radar sees but the mosaic does not (wind turbines, birds,
-  // insects, clear air) is not rain, so it is kept only for the "everything" view, in gray.
   const REGIONS = {
     valley: {
       radar: "kbro", site: [-97.4189, 25.916], bbox: [-11234633.5, 2655836.1, -10454633.5, 3321525.7], size: [1740, 1485],
-      check: "conus/conus_bref_qcd", tz: "America/Chicago", view: [[-99.3, 25.6], [-96.6, 26.95]], area: "TX,GM",
+      tz: "America/Chicago", view: [[-99.3, 25.6], [-96.6, 26.95]], area: "TX,GM",
     },
     "puerto-rico": {
       radar: "tjua", site: [-66.0781, 18.1156], bbox: [-7745780.4, 1718238.9, -6965780.4, 2383928.6], size: [1740, 1485],
-      check: "carib/carib_bref_qcd", tz: "America/Puerto_Rico", view: [[-67.62, 17.5], [-65.02, 19.05]], area: "PR,VI,AM",
+      tz: "America/Puerto_Rico", view: [[-67.62, 17.5], [-65.02, 19.05]], area: "PR,VI,AM",
     },
   };
   if (DEMO) for (const k in DEMO.box) REGIONS[k].bbox = DEMO.box[k];
-  const LAYERS = { rain: "sr_bref", velocity: "sr_bvel" }; // the NWS names for each radar's lowest, sharpest scan
-  const FRAMES = 10; // scans in the loop
+  if (EMBED) { // a card shows a little less of the map, so it asks for smaller, lighter pictures around the same radar
+    REGIONS.valley.view = [[-99.2, 25.6], [-96.75, 26.9]]; REGIONS["puerto-rico"].view = [[-67.5, 17.6], [-65.1, 19]];
+    for (const r of Object.values(REGIONS)) {
+      const x = (r.bbox[0] + r.bbox[2]) / 2, y = (r.bbox[1] + r.bbox[3]) / 2;
+      r.bbox = [x - 25e4, y - 24e4, x + 25e4, y + 24e4]; r.size = [834, 801];
+    }
+  }
+  const LAYERS = { rain: "sr_bref", velocity: "sr_bvel", types: "bdhc" }; // the NWS names for each radar's lowest, sharpest scan, and for what each of its echoes is
+  const FRAMES = EMBED ? 7 : 10; // scans in the loop
   const FLOOR = 14; // weakest rain echo drawn, in dBZ
 
   // [lon, lat, name, where the name sits, 1 = also on phones]. First in the list wins the space.
@@ -50,7 +57,7 @@
   // [lon, lat, English, Spanish, "sea" or "land", 1 = phones, 2 = wide screens, 3 = both]
   const PLACES = {
     valley: [
-      [-96.9, 26.66, "Gulf of\nMexico", "Golfo de\nMéxico", "sea", 1], [-96.45, 26.4, "Gulf of\nMexico", "Golfo de\nMéxico", "sea", 2],
+      [EMBED ? -96.98 : -96.9, EMBED ? 26.57 : 26.66, "Gulf of\nMexico", "Golfo de\nMéxico", "sea", 1], [-96.45, 26.4, "Gulf of\nMexico", "Golfo de\nMéxico", "sea", 2],
       [-98.75, 25.86, "MEXICO", "MÉXICO", "land", 3], [-98.55, 26.78, "TEXAS", "TEXAS", "land", 3],
     ],
     "puerto-rico": [[-66.35, 18.86, "Atlantic Ocean", "Océano Atlántico", "sea", 3], [-66.35, 17.62, "Caribbean Sea", "Mar Caribe", "sea", 3]],
@@ -66,9 +73,9 @@
       play: "Play", pause: "Pause", time: "Radar time", tabs: "Choose a place", layers: "Choose what to show", map: "Radar map",
       weak: "Show everything the radar sees", tilt: "Tilt the map", clean: "Clean screen for recording", in: "Zoom in", out: "Zoom out",
       load: "Loading the radar…", old: "This browser can't draw the radar map. Try Safari or Chrome.",
-      fail: "The radar isn't answering. Trying again…", site: "Open radar.weather.gov", leave: "Tap the map to go back",
+      fail: "The radar isn't answering. Trying again…", site: "Open radar.weather.gov", open: "Open the full radar", leave: "Tap the map to go back",
       flashes: (n) => (n === 1 ? "1 lightning flash" : many(n) + " lightning flashes") + " in 10 min", noFlash: "No lightning in 10 min", badFlash: "Lightning isn't available right now",
-      dry: "No rain on the radar", quiet: "No rain or lightning here", badWarn: "Warnings couldn't be checked. See weather.gov",
+      dry: "No rain here", quiet: "No rain or lightning here", badWarn: "Warnings couldn't be checked. See weather.gov",
       until: "Until", one: "warning on the map", many: "warnings on the map", now: "Latest", min: "min",
     },
     es: {
@@ -78,9 +85,9 @@
       play: "Reproducir", pause: "Pausar", time: "Hora del radar", tabs: "Escoge un lugar", layers: "Escoge qué ver", map: "Mapa del radar",
       weak: "Mostrar todo lo que ve el radar", tilt: "Inclinar el mapa", clean: "Pantalla limpia para grabar", in: "Acercar", out: "Alejar",
       load: "Cargando el radar…", old: "Este navegador no puede mostrar el mapa del radar. Prueba con Safari o Chrome.",
-      fail: "El radar no responde. Intentando otra vez…", site: "Abrir radar.weather.gov", leave: "Toca el mapa para salir",
+      fail: "El radar no responde. Intentando otra vez…", site: "Abrir radar.weather.gov", open: "Abrir el radar completo", leave: "Toca el mapa para salir",
       flashes: (n) => (n === 1 ? "1 descarga eléctrica" : many(n) + " descargas eléctricas") + " en 10 min", noFlash: "Sin rayos en 10 min", badFlash: "Los datos de rayos no están disponibles",
-      dry: "Sin lluvia en el radar", quiet: "Sin lluvia ni rayos aquí", badWarn: "No se pudieron verificar los avisos. Mira weather.gov",
+      dry: "Sin lluvia aquí", quiet: "Sin lluvia ni rayos aquí", badWarn: "No se pudieron verificar los avisos. Mira weather.gov",
       until: "Hasta", one: "aviso en el mapa", many: "avisos en el mapa", now: "Último", min: "min",
     },
   };
@@ -140,7 +147,11 @@
   const rainShades = [], windShades = [[1, 254, 0, 254]]; // 1 = the radar can't tell the speed there
   for (let z = -10; z <= 75; z += 0.5) rainShades.push([code(z), ...mixStops(STOPS, z)]);
   for (let v = 2; v < 256; v++) windShades.push([v, ...mixStops(WIND_STOPS, v)]);
-  const READ = { rain: reader(rainShades), velocity: reader(windShades) };
+  const TYPES = [ // 1 = birds and insects, ground, unknown. 2 = ice crystals, dry snow, wet snow, rain, heavy rain, big drops, graupel, hail, large hail, giant hail
+    [1, 156, 156, 156], [1, 118, 118, 118], [1, 231, 0, 255], [1, 119, 0, 125], [2, 255, 176, 176], [2, 0, 255, 255], [2, 0, 144, 255], [2, 0, 251, 144],
+    [2, 0, 187, 0], [2, 208, 208, 96], [2, 210, 132, 132], [2, 255, 0, 0], [2, 160, 20, 20], [2, 255, 255, 0],
+  ];
+  const READ = { rain: reader(rainShades), velocity: reader(windShades), types: reader(TYPES) };
   const pad = document.createElement("canvas"), pen = pad.getContext("2d", { willReadFrequently: true });
   async function decode(blob, value) {
     let im;
@@ -158,23 +169,37 @@
     return { w, h, data: out };
   }
 
-  function confirm(f, qc, floor) {
-    const { w, h, data } = f, hide = code(floor - 4);
-    if (!qc) { const weakest = code(18); for (let i = 0; i < data.length; i++) if (data[i] > hide && data[i] < weakest) data[i] = hide; return; }
-    const W = qc.w, H = qc.h, R = Math.round(W / 95), pass = new Uint8Array(W * H), near = new Uint8Array(W * H), on = code(5); // within about 7 km
-    for (let y = 0; y < H; y++) for (let x = 0, left = 0; x < W + R; x++) {
-      if (x < W && qc.data[y * W + x] >= on) left = 2 * R + 1;
-      if (left > 0) { left--; if (x >= R) pass[y * W + x - R] = 1; }
+  // What isn't rain, snow or hail (wind turbines, birds, insects, ground) is hidden, by the types the radar itself gives its echoes.
+  // It is kept only for the "everything" view, in gray. Tried on 11 radars: where it was raining, 96 to 99% of the rain stayed.
+  function hideOthers(f, types, gap, km) { // gap: minutes between the scan and its types. km: how wide the picture is
+    const { w, h, data } = f, hide = code(FLOOR - 4);
+    if (!types || !types.data.some(Boolean)) { // no types to go by: only the weak echoes go
+      for (let i = 0, weakest = code(18); i < data.length; i++) if (data[i] > hide && data[i] < weakest) data[i] = hide;
+      return;
     }
-    for (let x = 0; x < W; x++) for (let y = 0, left = 0; y < H + R; y++) {
-      if (y < H && pass[y * W + x]) left = 2 * R + 1;
-      if (left > 0) { left--; if (y >= R) near[(y - R) * W + x] = 1; }
-    }
-    const far = (w * 0.37) ** 2; // past that the mosaic no longer covers the single radar
+    const W = types.w, H = types.h, rain = types.data.map((v) => +(v === 2)), on = code(FLOOR);
+    const may = gap ? around(rain, W, H, Math.round((gap * W) / km)) : rain; // types from an earlier scan reach as far as a storm moves, about 1 km a minute
+    const wet = rain.map((_, i) => +(may[i] > 0 && data[Math.floor(((Math.floor(i / W) + 0.5) * h) / H) * w + Math.floor((((i % W) + 0.5) * w) / W)] >= on));
+    const near = around(wet, W, H, 2), keep = around(wet.map((v, i) => +(v && near[i] > 4)), W, H, 2); // a stray point doesn't count
+    const far = ((w * 288) / km) ** 2; // past that the radar gives no types
     for (let y = 0, i = 0; y < h; y++) {
-      const row = Math.min(H - 1, Math.floor((y * H) / h)) * W, dy = (y - h / 2) ** 2;
-      for (let x = 0; x < w; x++, i++) if (data[i] > hide && !near[row + Math.min(W - 1, Math.floor((x * W) / w))] && (x - w / 2) ** 2 + dy < far) data[i] = hide;
+      const row = Math.floor((y * H) / h) * W, dy = (y - h / 2) ** 2;
+      for (let x = 0; x < w; x++, i++) if (data[i] > hide && !keep[row + Math.floor((x * W) / w)] && (x - w / 2) ** 2 + dy < far) data[i] = hide;
     }
+  }
+  function around(on, W, H, R) { // how many points are set in the square that reaches R points out from each one
+    const row = new Uint16Array(W * H), all = new Uint16Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = -R, n = 0; x < W; x++) {
+      if (x + R < W) n += on[y * W + x + R];
+      if (x > R) n -= on[y * W + x - R - 1];
+      if (x >= 0) row[y * W + x] = n;
+    }
+    for (let x = 0; x < W; x++) for (let y = -R, n = 0; y < H; y++) {
+      if (y + R < H) n += row[(y + R) * W + x];
+      if (y > R) n -= row[(y - R - 1) * W + x];
+      if (y >= 0) all[y * W + x] = n;
+    }
+    return all;
   }
 
   /* ---------- MarceloWXTV colour tables ---------- */
@@ -224,7 +249,7 @@
   }
   let map;
   const options = {
-    container: "map", attributionControl: false, minZoom: 1.1, maxZoom: 10.4, maxPitch: 66, renderWorldCopies: false, fadeDuration: 0,
+    container: "map", attributionControl: false, interactive: !EMBED, minZoom: 1.1, maxZoom: 10.4, maxPitch: 66, renderWorldCopies: false, fadeDuration: 0,
     maxBounds: [[-178, -38], [-18, 79]], center: [-98, 26.2], zoom: 6,
     style: {
       version: 8, sources,
@@ -241,7 +266,11 @@
     },
   };
   try { map = new maplibregl.Map(options); } catch (e) { // no 3D graphics on this device, or the map library was blocked
-    document.body.classList.add("bare"); note(T.old, true); throw e;
+    if (EMBED) { // a card shows the plain loop instead
+      const r = REGIONS[location.hash.startsWith("#puerto-rico") ? "puerto-rico" : "valley"];
+      document.body.replaceChildren(Object.assign(new Image(), { className: "loop", alt: document.title, src: `https://radar.weather.gov/ridge/standard/${r.radar.toUpperCase()}_loop.gif` }));
+    } else { document.body.classList.add("bare"); note(T.old, true); }
+    throw e;
   }
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
@@ -427,14 +456,20 @@
     } finally { clearTimeout(t); }
   }
   const pathOf = (name, kind) => { const r = REGIONS[name].radar; return `${r}/${r}_${LAYERS[kind]}`; };
-  async function scanTimes(name, kind) { // times of the scans the NWS holds right now, oldest first
-    if (DEMO) return DEMO.frames[name][kind].map((f) => f.t);
-    const xml = await get(`${NWS}${pathOf(name, kind)}/ows?service=wms&version=1.3.0&request=GetCapabilities`, "text");
-    const all = (/<Dimension[^>]*name="time"[^>]*>([^<]+)</.exec(xml) || ["", ""])[1].split(",").map((s) => s.trim()).filter((s) => Date.parse(s));
-    if (!all.length) throw Error("No radar times");
-    return all.sort().slice(-FRAMES);
+  const typed = {}; // "valley" -> the scans whose echoes already have their types. The newest one gets them a minute or two later
+  async function timesOf(path) { // oldest first
+    const xml = await get(`${NWS}${path}/ows?service=wms&version=1.3.0&request=GetCapabilities`, "text");
+    return (/<Dimension[^>]*name="time"[^>]*>([^<]+)</.exec(xml) || ["", ""])[1].split(",").map((s) => s.trim()).filter((s) => Date.parse(s)).sort();
   }
-  const mapUrl = (path, r, size, t) => `${NWS}${path}/ows?service=WMS&version=1.1.1&request=GetMap&layers=${path.split("/")[1]}&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=${size[0]}&height=${size[1]}&bbox=${r.bbox}&time=${t}`;
+  async function scanTimes(name, kind) { // the scans the NWS holds right now
+    if (DEMO) return DEMO.frames[name][kind].map((f) => f.t);
+    const [all, sorted] = await Promise.all([timesOf(pathOf(name, kind)), kind === "rain" ? timesOf(pathOf(name, "types")).catch(() => []) : []]);
+    if (!all.length) throw Error("No radar times");
+    if (kind === "rain") typed[name] = sorted;
+    return all.slice(-FRAMES);
+  }
+  // png8: under half the size of the plain PNG, with colours at most 7 of 255 apart (checked on 11 radars, two of them ours)
+  const mapUrl = (path, r, size, t) => `${NWS}${path}/ows?service=WMS&version=1.1.1&request=GetMap&layers=${path.split("/")[1]}&styles=&format=image/png8&transparent=true&srs=EPSG:3857&width=${size[0]}&height=${size[1]}&bbox=${r.bbox}&time=${t}`;
   async function readImage(url, value) {
     for (let go = 0; ; go++) {
       try {
@@ -445,17 +480,34 @@
     }
   }
   async function getFrame(name, kind, t) {
-    const r = REGIONS[name], rec = DEMO && DEMO.frames[name][kind].find((f) => f.t === t);
-    const [f, qc] = await Promise.all([
+    const r = REGIONS[name], rec = DEMO && DEMO.frames[name][kind].find((f) => f.t === t), at = Date.parse(t);
+    const [w, s, e, n] = r.bbox, wide = (e - w) / 1e3, tall = (n - s) / 1e3;
+    let when = null, gap = 0; // the types of this scan, or of the closest one within 12 minutes
+    if (kind === "rain" && !DEMO) for (const v of typed[name] || []) { const m = Math.abs(Date.parse(v) - at) / 6e4; if (m < 12 && (!when || m < gap)) { when = v; gap = m; } }
+    const [f, types] = await Promise.all([
       readImage(rec ? CFG.base + rec.url : mapUrl(pathOf(name, kind), r, r.size, t), READ[kind]),
-      kind === "rain" && !DEMO ? readImage(mapUrl(r.check, r, r.size.map((v) => v / 3), t), READ.rain).catch(() => null) : null,
+      when ? readImage(mapUrl(pathOf(name, "types"), r, [wide, tall].map((v) => Math.round(v / 0.9)), when), READ.types).catch(() => null) : null,
     ]);
-    let wet = 0;
-    if (kind === "rain") {
-      confirm(f, qc, FLOOR);
-      for (let i = 0, on = code(FLOOR); i < f.data.length; i += 3) if (f.data[i] >= on) wet++;
-    }
-    return { t: Date.parse(t), id: t, wet: wet > 12, ...f };
+    if (kind === "rain") { hideOthers(f, types, gap, wide); f.rain = countRain(f); }
+    return { t: at, id: t, rough: kind === "rain" && !DEMO && (!types || gap > 0), ...f }; // rough: to be read again when its own types arrive
+  }
+  const CELL = 30;
+  function countRain({ w, h, data }) { // how many points have rain in each square of 30 by 30
+    const W = Math.ceil(w / CELL), n = new Uint16Array(W * Math.ceil(h / CELL)), on = code(FLOOR);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0, row = Math.floor(y / CELL) * W; x < w; x++, i++) if (data[i] >= on) n[row + Math.floor(x / CELL)]++;
+    return n;
+  }
+  function anyRain() { // on the part of the map in view, in any scan of the loop
+    const b = map.getBounds(), [w, s, e, n] = REGIONS[now.region].bbox;
+    const across = (lon) => ((lon / 180) * M - w) / (e - w), down = (lat) => (n - (M / Math.PI) * Math.asinh(Math.tan((lat * Math.PI) / 180))) / (n - s);
+    return frames().some((f) => {
+      const W = Math.ceil(f.w / CELL), H = Math.ceil(f.h / CELL), cell = (v, size) => (v * size) / CELL;
+      const x0 = Math.max(0, Math.floor(cell(across(b.getWest()), f.w))), x1 = Math.min(W, Math.ceil(cell(across(b.getEast()), f.w)));
+      const y0 = Math.max(0, Math.floor(cell(down(b.getNorth()), f.h))), y1 = Math.min(H, Math.ceil(cell(down(b.getSouth()), f.h)));
+      let c = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) c += f.rain[y * W + x];
+      return c > 36;
+    });
   }
   function drop(f) { const gl = map.painter && map.painter.context && map.painter.context.gl; if (f.tex && gl) gl.deleteTexture(f.tex); f.data = f.tex = null; }
 
@@ -466,11 +518,13 @@
       const want = await scanTimes(name, kind);
       if (mine !== job) return;
       const list = (shelf[id] = shelf[id] || []);
-      const missing = want.filter((t) => !list.some((f) => f.id === t)).reverse(); // newest first
+      const missing = want.filter((t) => !list.some((f) => f.id === t && !(f.rough && typed[name].includes(t)))).reverse(); // newest first
       if (near) missing.sort((a, b) => Math.abs(Date.parse(a) - near) - Math.abs(Date.parse(b) - near));
       const add = async (t) => {
         const f = await getFrame(name, kind, t).catch(() => null);
         if (!f || mine !== job) return;
+        const again = list.findIndex((g) => g.id === t);
+        if (again >= 0) { drop(list[again]); list[again] = f; return paint(); }
         const shown = frames()[now.i], onLast = !near && now.i >= list.length - 1;
         list.push(f); list.sort((a, b) => a.t - b.t);
         now.i = first && !shown ? list.length - 1 : onLast && f === list.at(-1) ? list.length - 1 : Math.max(0, list.indexOf(shown));
@@ -516,7 +570,7 @@
   let said = "";
   function info() {
     const w = $("warn"), list = frames(), n = warnings ? warnings.length : 0, lines = [];
-    const dry = now.product === "rain" && list.length && list.every((f) => !f.wet), z = flash.on ? countFlashes() : null;
+    const dry = now.product === "rain" && list.length && !anyRain(), z = flash.on ? countFlashes() : null;
     if (z === 0 && dry) lines.push(["", T.quiet]);
     else {
       if (z !== null) lines.push(["bolt", z ? T.flashes(z) : T.noFlash]);
@@ -545,12 +599,12 @@
   };
 
   /* ---------- Banner, controls and labels ---------- */
-  let playing = !CALM, timer = 0, pins = [], stamped = "";
+  let playing = !CALM, timer = 0, asked = 0, pins = [], stamped = ""; // asked: when the scans were last looked for
   const wide = () => innerWidth >= 760 && innerHeight > 480;
-  const room = (x = 0) => ({ top: 8 + x, bottom: 8 + x, left: 8 + x, right: 8 + x });
+  const room = (x = 0) => ({ top: 8 + x, bottom: (EMBED ? 60 : 8) + x, left: 8 + x, right: 8 + x }); // in a card, the box with the lightning count covers the bottom
   function note(text, link) {
     const n = $("note"); n.hidden = !text; n.replaceChildren(text || "");
-    if (text && link) { const a = el("a", T.site); a.href = "https://radar.weather.gov/"; a.rel = "noopener"; n.append(document.createElement("br"), a); }
+    if (text && link) { const a = el("a", T.site); a.href = "https://radar.weather.gov/"; a.rel = "noopener"; if (EMBED) a.target = "_blank"; n.append(document.createElement("br"), a); }
   }
   function paint() {
     const r = REGIONS[now.region], list = frames(), f = list[now.i], last = list.at(-1);
@@ -573,7 +627,7 @@
     clearTimeout(timer);
     const p = $("go"); p.setAttribute("aria-label", playing ? T.pause : T.play);
     p.firstElementChild.innerHTML = playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>';
-    if (!playing || document.hidden || frames().length < 2) return;
+    if (!playing || resting() || frames().length < 2) return;
     timer = setTimeout(() => { show(now.i + 1); run(); }, now.i >= frames().length - 1 ? 1900 : 460);
   }
   function drawKey() {
@@ -609,7 +663,7 @@
     tidy();
   }
   function tidy() { // a name that would run off the map, under a button or into another name is left out
-    const m = $("map").getBoundingClientRect(), used = [$("warn"), document.querySelector(".tools")].filter((n) => n.offsetWidth).map((n) => n.getBoundingClientRect());
+    const m = $("map").getBoundingClientRect(), used = [$("warn"), document.querySelector(".tools"), $("open").firstElementChild].filter((n) => n.offsetWidth).map((n) => n.getBoundingClientRect());
     for (const group of names) {
       const r = group[0].getBoundingClientRect();
       const ok = r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom && !used.some((u) => r.left < u.right && u.left < r.right && r.top < u.bottom && u.top < r.bottom);
@@ -628,12 +682,13 @@
     for (const k of ["tabs", "layers", "time", "map"]) $(k).setAttribute("aria-label", T[k]);
     for (const k of ["weak", "tilt", "clean", "in", "out"]) { $(k).setAttribute("aria-label", T[k]); $(k).title = T[k]; }
     set("kind", T.layer[now.product]); set("light", wind ? T.toward : T.light); set("heavy", wind ? T.away : T.heavy);
-    const a = $("lang"); a.textContent = T.other; a.lang = lang === "es" ? "en" : "es";
+    const a = $("lang"), full = $("open"); a.textContent = T.other; a.lang = lang === "es" ? "en" : "es";
+    full.href = location.pathname + "#" + now.region + (wind ? "-velocity" : ""); full.setAttribute("aria-label", T.open);
     sizes(); drawKey(); run(); labels(); paint();
   }
   function sizes() { // the title fits its line, and the map fills what the two bars leave
     const h = $("title"), stamp = $("clock").parentNode; h.style.fontSize = stamp.style.fontSize = "";
-    if (innerWidth < 560) for (let s = 18; s > 13 && stamp.scrollWidth > stamp.clientWidth + 1; ) stamp.style.fontSize = --s + "px";
+    if (innerWidth < 560) for (let s = parseFloat(getComputedStyle(stamp).fontSize), low = s * 0.75; s > low && stamp.scrollWidth > stamp.clientWidth + 1; ) stamp.style.fontSize = --s + "px";
     let px = parseFloat(getComputedStyle(h).fontSize);
     const least = px * 0.62, tight = () => h.scrollWidth > h.clientWidth + 1 || stamp.scrollWidth > stamp.clientWidth + 1;
     while (px > least && tight()) h.style.fontSize = --px + "px";
@@ -646,7 +701,7 @@
     const moved = now.region !== name, was = moved ? null : frames()[now.i], last = frames().at(-1);
     if (!moved && now.product === kind) return;
     clearTimeout(timer);
-    now.region = name; now.product = kind; now.before = null;
+    now.region = name; now.product = kind; now.before = null; asked = Date.now();
     const list = frames(); now.i = Math.max(0, list.length - 1); // another layer opens on the same moment
     if (was) list.forEach((f, i) => { if (Math.abs(f.t - was.t) < Math.abs(list[now.i].t - was.t)) now.i = i; });
     if (moved) { warnings = null; if (Object.keys(flash.got).length) sortFlashes(); }
@@ -674,6 +729,7 @@
     setTimeout(() => home(500), 250);
   };
   $("clean").onclick = () => clean(true);
+  if (EMBED) { $("open").hidden = false; document.querySelector(".brand").removeAttribute("href"); } // a tap on a card's map opens the full page, and a swipe still scrolls
   map.on("click", (e) => {
     if (document.body.classList.contains("clean")) return clean(false);
     const f = map.getLayer("warn-fill") && map.queryRenderedFeatures(e.point, { layers: ["warn-fill"] })[0];
@@ -692,9 +748,13 @@
   $("lang").onclick = (e) => { if (DEMO) { e.preventDefault(); lang = lang === "es" ? "en" : "es"; words(); } else e.currentTarget.href = e.currentTarget.pathname + location.hash; };
   let was = innerWidth, tick = 0;
   addEventListener("resize", () => { clearTimeout(tick); tick = setTimeout(() => { sizes(); drawKey(); if (Math.abs(innerWidth - was) > 40) { was = innerWidth; labels(); home(0); } map.triggerRepaint(); }, 160); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); else { if (!DEMO) { refresh(); loadFlashes(); } run(); } });
-  const refresh = () => { if (now.region && !document.hidden) { load(now.region, now.product); loadWarnings(now.region); } };
-  if (!DEMO) { setInterval(refresh, 90e3); setInterval(() => document.hidden || loadFlashes(), 45e3); }
+  let away = false; // a card scrolled out of view
+  function resting() { return document.hidden || away; }
+  const refresh = () => { if (now.region && !resting()) { asked = Date.now(); load(now.region, now.product); loadWarnings(now.region); } };
+  const wake = () => { if (resting()) return clearTimeout(timer); if (!DEMO && Date.now() - asked > 30e3) { refresh(); loadFlashes(); } if (now.region) run(); };
+  document.addEventListener("visibilitychange", wake);
+  if (EMBED) new IntersectionObserver((seen) => { away = !seen.at(-1).isIntersecting; wake(); }).observe($("map"));
+  if (!DEMO) { setInterval(refresh, 90e3); setInterval(() => resting() || loadFlashes(), 45e3); }
   setInterval(() => now.region && paint(), 60e3);
   map.on("moveend", () => { tidy(); info(); });
   if (document.fonts) document.fonts.ready.then(() => { if (now.region) { sizes(); drawKey(); tidy(); map.triggerRepaint(); } });

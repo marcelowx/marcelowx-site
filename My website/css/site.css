@@ -500,6 +500,16 @@ header > * {
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
+    /* Live radar in a card (tools/radar.py) */
+    .radar-live {
+      display: block;
+      aspect-ratio: 10 / 11;
+      min-height: 430px;
+      max-height: 620px;
+      background: #050505;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
     .map-actions {
       display: flex;
       flex-wrap: wrap;
