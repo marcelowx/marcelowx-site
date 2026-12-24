@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Live Radar: Rio Grande Valley and Puerto Rico | MarceloWXTV</title>
+  <meta name="description" content="Live radar for the Rio Grande Valley and Puerto Rico: rain, wind velocity, lightning, and storm and flood warnings." />
+  <meta name="author" content="Marcelo Rivera González" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#050505" />
+  <link rel="canonical" href="https://marcelowx.com/radar/" />
+  <link rel="alternate" hreflang="en" href="https://marcelowx.com/radar/" />
+  <link rel="alternate" hreflang="es" href="https://marcelowx.com/es/radar/" />
+  <link rel="alternate" hreflang="x-default" href="https://marcelowx.com/radar/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MarceloWXTV" />
+  <meta property="og:url" content="https://marcelowx.com/radar/" />
+  <meta property="og:title" content="Live Radar: Rio Grande Valley and Puerto Rico | MarceloWXTV" />
+  <meta property="og:description" content="Live radar for the Rio Grande Valley and Puerto Rico: rain, wind velocity, lightning, and storm and flood warnings." />
+  <meta property="og:image" content="https://marcelowx.com/img/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://opengeo.ncep.noaa.gov" crossorigin />
+  <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
+  <link rel="stylesheet" href="/radar/radar.css" />
+</head>
+<body>
+<div id="map" role="application"></div>
+
+<header id="banner" class="banner">
+  <h1 id="title">Valley Radar</h1>
+  <p class="stamp"><b id="badge" class="badge" hidden></b><time id="clock"></time><span id="day"></span></p>
+  <a class="brand" href="/"><i></i><i></i><i></i>MarceloWXTV</a>
+  <a id="lang" class="lang" href="/es/radar/">Español</a>
+</header>
+
+<button id="warn" class="warn calm" type="button" hidden></button>
+<div class="tools">
+  <button id="in" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="out" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="weak" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 18a11 11 0 0 1 11-11M4 12a17 17 0 0 1 9-8M9 19a7 7 0 0 1 7-7"/><circle cx="18.5" cy="18.5" r="1.6" fill="currentColor"/></svg></button>
+  <button id="tilt" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10l4 11H3zM5 12.5h14M12 7v11"/></svg></button>
+  <button id="clean" type="button"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 11l6-3.5v9l-6-3.5"/></svg></button>
+</div>
+
+<footer id="deck" class="deck">
+  <div id="tabs" class="tabs" role="tablist">
+    <button type="button" role="tab" value="valley">Valley</button><button type="button" role="tab" value="puerto-rico">Puerto Rico</button>
+  </div>
+  <div id="layers" class="layers" role="group">
+    <button type="button" value="rain" aria-pressed="true"><span>Rain</span></button><button type="button" value="velocity" aria-pressed="false"><span>Velocity</span></button>
+    <button type="button" value="bolt" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 1.5 5.5 13.5H11L9 22.5 18.5 10H12.8L16.8 1.5z"/></svg><span>Lightning</span></button>
+  </div>
+  <div class="play">
+    <button id="go" class="go" type="button"><svg viewBox="0 0 24 24"></svg></button>
+    <input id="time" type="range" min="0" max="1" value="1" step="1">
+    <output id="ago" for="time"></output>
+  </div>
+  <div class="key"><b id="kind">Rain</b><span id="light">Light</span><canvas id="scale" aria-hidden="true"></canvas><span id="heavy">Heavy</span></div>
+</footer>
+<div id="note" class="note" role="status">Loading the radar…</div>
+<noscript><style>#note{display:none}</style><p class="note">The radar needs JavaScript. You can also see it at <a href="https://radar.weather.gov/">radar.weather.gov</a></p></noscript>
+<script src="/radar/lib/maplibre-gl.js"></script>
+<script src="/radar/radar.js"></script>
+</body>
+</html>

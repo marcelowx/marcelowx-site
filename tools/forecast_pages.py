@@ -14,6 +14,8 @@ import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+import radar
+
 UPDATED = "2026-12-23"  # last change to the text or the averages in this file
 PATHS = {
     "rgv": {"en": "/rio-grande-valley-forecast/", "es": "/es/pronostico-valle-del-rio-grande/"},
@@ -75,6 +77,7 @@ FACTS = {
 T = {
     "areas": ("Choose an area", "Elige un área"),
     "days": ("Next 7 Days", "Próximos 7 días"),
+    "live_radar": ("Open the live radar", "Abrir el radar en vivo"),
     "open_radar": ("Open the interactive radar", "Abrir el radar interactivo"),
     "temps_h2": ("🌡️ Temperatures Now and for 3 Days", "🌡️ Temperaturas ahora y en 3 días"),
     "normal_h2": ("📊 What's Normal in {}, Month by Month", "📊 Lo normal en {}, mes por mes"),
@@ -162,6 +165,7 @@ def body(area, lang, home, map_card, posts):
         <div id="radar" class="fc-card fcp-radar">
           <h2>{a['radar_h2'][i]}</h2>
           <img class="map-image" src="https://radar.weather.gov/ridge/standard/{a['radar']}_loop.gif" alt="{html.escape(a['radar_alt'][i])}" width="600" height="550" loading="lazy" decoding="async" data-fallback-link="https://radar.weather.gov/station/{a['radar']}/standard" />
+          <a class="button" href="{radar.PATHS[lang]}#{radar.VIEWS[area]}">{t('live_radar')}</a>
           <a class="button secondary" href="https://radar.weather.gov/station/{a['radar']}/standard" target="_blank" rel="noopener">{t('open_radar')}</a>
         </div>
       </div>
