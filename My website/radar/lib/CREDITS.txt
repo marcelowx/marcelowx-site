@@ -1,0 +1,7 @@
+Work by other people used on the radar pages, and its licenses
+
+maplibre-gl.js, maplibre-gl.css   MapLibre GL JS 5.24.1. 3-Clause BSD, see LICENSE.txt here.
+fonts/inter-display-*.woff2       Inter Display, by The Inter Project Authors. SIL Open Font License 1.1, see fonts/OFL.txt.
+borders.json                      Coast and country lines from GSHHG and WDBII (Paul Wessel and Walter H. F. Smith), GNU LGPL.
+                                  U.S. states and counties from the U.S. Census Bureau, by way of us-atlas (ISC).
+netlify/lib/jsfive.mjs            jsfive 0.4.2, reads the satellite files. Public domain, based on pyfive (BSD), see jsfive-LICENSE.txt there.

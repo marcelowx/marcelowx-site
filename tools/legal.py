@@ -2,7 +2,7 @@
 Edit here, change UPDATED, then run: python3 tools/build_blog.py
 Keep every statement true: if the site adds analytics, ads, payments, accounts or
 a new outside service, update the security page in the same change."""
-UPDATED = "2026-12-22"
+UPDATED = "2026-12-23"
 
 PATHS = {"terms": {"en": "/terms/", "es": "/es/terminos/"},
          "security": {"en": "/security/", "es": "/es/seguridad/"}}
@@ -92,7 +92,7 @@ LEGAL = {
 <h2>Security practices</h2>
 <ul>
 <li><strong>Encrypted connection.</strong> Pages and forms are sent over HTTPS, and browsers are told to keep using it.</li>
-<li><strong>Small target.</strong> The pages are static files. The site has no visitor logins and no database of its own.</li>
+<li><strong>Small target.</strong> The pages are static files, and one small program sends public satellite lightning data to the radar page. The site has no visitor logins and no database of its own.</li>
 <li><strong>Browser protections.</strong> Security headers keep other sites from framing these pages and turn off camera, microphone and location access.</li>
 <li><strong>Spam filtering.</strong> Forms include a hidden trap for bots, and Netlify screens submissions for spam.</li>
 <li><strong>Tracked changes.</strong> Site changes are recorded in version control, so a bad change can be undone.</li>
@@ -146,7 +146,7 @@ LEGAL = {
 <h2>Prácticas de seguridad</h2>
 <ul>
 <li><strong>Conexión cifrada.</strong> Las páginas y los formularios viajan por HTTPS, y se le indica al navegador que siga usándolo.</li>
-<li><strong>Menos puntos de ataque.</strong> Las páginas son archivos estáticos. El sitio no tiene cuentas de visitantes ni una base de datos propia.</li>
+<li><strong>Menos puntos de ataque.</strong> Las páginas son archivos estáticos, y un pequeño programa envía a la página del radar datos públicos de rayos captados por satélite. El sitio no tiene cuentas de visitantes ni una base de datos propia.</li>
 <li><strong>Protecciones del navegador.</strong> Los encabezados de seguridad evitan que otros sitios muestren estas páginas dentro de las suyas y desactivan el acceso a cámara, micrófono y ubicación.</li>
 <li><strong>Filtro de spam.</strong> Los formularios tienen una trampa oculta para bots, y Netlify filtra los envíos.</li>
 <li><strong>Cambios registrados.</strong> Los cambios al sitio quedan en un control de versiones, así que se puede deshacer uno malo.</li>
