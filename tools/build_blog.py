@@ -369,10 +369,12 @@ def build_post(post, lang):
     paths = post_paths(post)
     yt, video_title, video_date = video(post, lang)
     social = " · ".join(f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in SOCIAL)
+    # "note" in posts.json: an update shown above the video and the text
+    note = f'\n      <p class="post-note">{p["note"]}</p>' if p.get("note") else ""
     body = f"""    <article class="post">
       <a class="post-back" href="{t['blog']}">{t['back']}</a>
       <h1>{esc(p['title'])}</h1>
-      <p class="post-meta">{t['by']} · <time datetime="{post['date']}">{fmt_date(post['date'], lang)}</time></p>
+      <p class="post-meta">{t['by']} · <time datetime="{post['date']}">{fmt_date(post['date'], lang)}</time></p>{note}
 
       <div class="post-layout">
         <figure class="post-video">
