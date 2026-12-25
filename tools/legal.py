@@ -1,13 +1,57 @@
-"""Text of the Terms and the Security, Privacy & Compliance pages (EN + ES).
+"""Text of the Terms, the Security, Privacy & Compliance and the Accessibility pages (EN + ES).
 Edit here, change UPDATED, then run: python3 tools/build_blog.py
 Keep every statement true: if the site adds analytics, ads, payments, accounts or
 a new outside service, update the security page in the same change."""
 UPDATED = "2026-12-23"
 
 PATHS = {"terms": {"en": "/terms/", "es": "/es/terminos/"},
-         "security": {"en": "/security/", "es": "/es/seguridad/"}}
+         "security": {"en": "/security/", "es": "/es/seguridad/"},
+         "accessibility": {"en": "/accessibility/", "es": "/es/accesibilidad/"}}
 
 LEGAL = {
+"accessibility": {"updated": "2026-12-25",
+"en": {"title": "Accessibility", "link": "Accessibility",
+"desc": "How marcelowx.com works with keyboards, screen readers and larger text, what still falls short, and how to report a problem.",
+"body": """
+<p>Weather information should work for everyone, including people who use a screen reader, a keyboard or larger text. My goal is to meet the Web Content Accessibility Guidelines (WCAG) 2.1, level AA. The site isn't perfect, and I keep improving it.</p>
+<h2>What you can use</h2>
+<ul>
+<li><strong>Keyboard:</strong> press Tab to move through a page and Enter to open a link. "Skip to content" is the first link on every page except the full-screen radar, and a white outline shows where you are.</li>
+<li><strong>Words in place of maps:</strong> the temperature maps have a list with every number, and the radar and satellite sections link to a written forecast or outlook.</li>
+<li><strong>Motion:</strong> the moving maps have a pause button. If your device is set to reduce motion, they start paused.</li>
+<li><strong>Languages:</strong> pages are in English and Spanish, and they are marked so screen readers pronounce them correctly.</li>
+</ul>
+<h2>What still falls short</h2>
+<ul>
+<li>The live radar is a picture. A screen reader can use its buttons but can't describe where it is raining.</li>
+<li>Some maps, satellite images and videos come from other companies and agencies, and I can't change how they work.</li>
+<li>Some videos may have automatic captions, which can contain mistakes.</li>
+</ul>
+<h2>Tell me about a problem</h2>
+<p>If something on the site is hard to use, or you need information in another format, write to <a href="mailto:news@marcelowx.com">news@marcelowx.com</a> or use the <a href="/#contact">contact form</a>. Tell me which page it was and what device or program you use, if you can.</p>
+<p>In dangerous weather, don't wait for a reply from me. Follow the National Weather Service and your local officials, and call 911 in an emergency.</p>
+"""},
+"es": {"title": "Accesibilidad", "link": "Accesibilidad",
+"desc": "Cómo funciona marcelowx.com con teclado, lectores de pantalla y letra más grande, qué falta por mejorar y cómo avisar de un problema.",
+"body": """
+<p>La información del tiempo debe servirle a todo el mundo, también a quienes usan un lector de pantalla, un teclado o letra más grande. Mi meta es cumplir con las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.1, nivel AA. El sitio no es perfecto y lo sigo mejorando.</p>
+<h2>Lo que puedes usar</h2>
+<ul>
+<li><strong>Teclado:</strong> oprime Tab para moverte por la página y Enter para abrir un enlace. "Saltar al contenido" es el primer enlace de todas las páginas, menos la del radar en pantalla completa, y un borde blanco te muestra dónde estás.</li>
+<li><strong>Palabras en lugar de mapas:</strong> los mapas de temperaturas tienen una lista con todos los números, y las secciones de radar y satélite tienen enlaces a un pronóstico o una perspectiva por escrito.</li>
+<li><strong>Movimiento:</strong> los mapas en movimiento tienen un botón de pausa. Si tu equipo está configurado para reducir el movimiento, empiezan en pausa.</li>
+<li><strong>Idiomas:</strong> las páginas están en español e inglés, y están marcadas para que los lectores de pantalla las pronuncien bien.</li>
+</ul>
+<h2>Lo que falta por mejorar</h2>
+<ul>
+<li>El radar en vivo es una imagen. Un lector de pantalla puede usar sus botones, pero no puede describir dónde está lloviendo.</li>
+<li>Algunos mapas, imágenes de satélite y videos vienen de otras empresas y agencias, y no puedo cambiar cómo funcionan.</li>
+<li>Algunos videos pueden tener subtítulos automáticos, que a veces contienen errores.</li>
+</ul>
+<h2>Avísame de un problema</h2>
+<p>Si algo del sitio es difícil de usar, o necesitas la información en otro formato, escribe a <a href="mailto:news@marcelowx.com">news@marcelowx.com</a> o usa el <a href="/es/#contact">formulario de contacto</a>. Si puedes, dime en qué página fue y qué equipo o programa usas.</p>
+<p>Ante tiempo peligroso, no esperes por mi respuesta. Sigue al Servicio Nacional de Meteorología y a las autoridades locales, y llama al 911 en una emergencia.</p>
+"""}},
 "terms": {
 "en": {"title": "Terms of Service", "link": "Terms of Service",
 "desc": "Terms of Service for marcelowx.com: weather information, official warnings, use of content, the newsletter and outside services.",

@@ -648,7 +648,7 @@
   }
   const HUG = { top: "bottom", bottom: "top", left: "right", right: "left", "top-left": "bottom-right" };
   const OFF = { top: [0, -8], bottom: [0, 8], left: [-10, 0], right: [10, 0], "top-left": [2, -6] };
-  function pin(at, node, anchor, offset) { pins.push(new maplibregl.Marker({ element: node, anchor, offset }).setLngLat(at).addTo(map)); }
+  function pin(at, node, anchor, offset) { node.setAttribute("role", node.textContent ? "note" : "presentation"); node.setAttribute("aria-label", node.textContent); pins.push(new maplibregl.Marker({ element: node, anchor, offset }).setLngLat(at).addTo(map)); }
   let names = []; // [name, its dot], most important first
   function labels() {
     pins.forEach((p) => p.remove()); pins = []; names = [];

@@ -252,6 +252,7 @@ def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, 
   <link rel="stylesheet" href="/css/site.css" />
 </head>
 <body class="subpage">
+  <a class="skip-link" href="#main">{"Skip to content" if lang == "en" else "Saltar al contenido"}</a>
 
   <header class="page-header">
     <a class="page-header-brand" href="{t['home']}">MarceloWXTV</a>
@@ -260,7 +261,7 @@ def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, 
 
 {nav}
 
-  <main>
+  <main id="main" tabindex="-1">
 {body}
   </main>
 
@@ -278,7 +279,7 @@ def page(lang, *, title, description, path, alt_paths, og_image, og_type, body, 
 
 def footer_links(lang):
     help_link = f'<a href="{emergency.PATHS[lang]}">{"Emergency help" if lang == "en" else "Ayuda de emergencia"}</a>'
-    links = " · ".join(f'<a href="{LEGAL_PATHS[k][lang]}">{LEGAL[k][lang]["link"]}</a>' for k in ("terms", "security"))
+    links = " · ".join(f'<a href="{LEGAL_PATHS[k][lang]}">{LEGAL[k][lang]["link"]}</a>' for k in ("accessibility", "terms", "security"))
     return f'<p class="footer-links">{help_link} · {links}</p>'
 
 
@@ -294,13 +295,14 @@ def update_home_footer(lang):
 def build_legal(key, lang):
     t, p, alt = T[lang], LEGAL[key][lang], LEGAL_PATHS[key]
     label = "Last updated" if lang == "en" else "Última actualización"
+    updated = LEGAL[key].get("updated", LEGAL_UPDATED)
     body = f"""    <article class="post legal">
       <h1>{esc(p['title'])}</h1>
-      <p class="post-meta">{label}: <time datetime="{LEGAL_UPDATED}">{fmt_date(LEGAL_UPDATED, lang)}</time></p>
+      <p class="post-meta">{label}: <time datetime="{updated}">{fmt_date(updated, lang)}</time></p>
       <div class="post-body">{p['body']}      </div>
     </article>"""
     schema = {"@context": "https://schema.org", "@type": "WebPage", "name": p["title"], "inLanguage": lang,
-              "url": BASE + alt[lang], "dateModified": with_timezone(LEGAL_UPDATED)}
+              "url": BASE + alt[lang], "dateModified": with_timezone(updated)}
     out = page(lang, title=f"{p['title']} | MarceloWXTV", description=p["desc"], path=alt[lang], alt_paths=alt,
                og_image=f"{BASE}{t['og_image']}", og_type="website", body=body, schema=schema)
     dest = os.path.join(SITE, alt[lang].strip("/"), "index.html")
@@ -555,9 +557,9 @@ def build_sitemap(posts, forecast_dates):
     for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED)):
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, updated, "0.9"))
-    for paths in LEGAL_PATHS.values():
+    for key, paths in LEGAL_PATHS.items():
         for l in ("en", "es"):
-            items.append(entry(paths[l], paths, LEGAL_UPDATED, "0.3"))
+            items.append(entry(paths[l], paths, LEGAL[key].get("updated", LEGAL_UPDATED), "0.3"))
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
            '        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(items) + "\n</urlset>\n")

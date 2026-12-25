@@ -127,11 +127,12 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .embed .brand{grid-column:1;grid-row:1;font-size:13.5px;letter-spacing:.06em}.embed .brand i{width:3px;height:12px;margin-right:3px}.embed .brand i:nth-child(3){margin-right:8px}
 .embed .stamp{grid-column:2;grid-row:1;justify-content:flex-end;gap:0 8px;margin:0;font-size:15px}
 .embed .badge{padding:2px 7px 3px;font-size:.84em}
-.embed h1,.embed .stamp span,.embed .lang,.embed .tabs,.embed .play,.embed .tools{display:none}
+.embed h1,.embed .stamp span,.embed .lang,.embed .tabs,.embed .play input,.embed .play output,.embed .tools{display:none}
+.embed .play{display:contents}.embed .go{position:fixed;right:var(--pad);bottom:calc(var(--deck,100px) + 8px)} /* the pause button sits on the map */
 .embed .deck{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px var(--pad) 9px;border-top-width:3px}
 .embed .layers button{min-height:44px;font-size:15.5px}
 .embed .key{font-size:13px}
-.embed .warn{bottom:calc(var(--deck,100px) + 8px);max-width:calc(100% - 2*var(--pad));min-height:0;padding:7px 11px;font-size:14px;pointer-events:none}
+.embed .warn{bottom:calc(var(--deck,100px) + 8px);max-width:calc(100% - 2*var(--pad) - 54px);min-height:0;padding:7px 11px;font-size:14px;pointer-events:none}
 .embed .city{font-size:14px}.embed .sea{font-size:15px}
 .embed .note{top:calc(var(--top,40px) + 62px);transform:translate(-50%,0);width:max-content;padding:9px 13px;font-size:14.5px}
 .open{position:fixed;z-index:1;inset:var(--top,40px) 0 var(--deck,100px)}
