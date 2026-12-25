@@ -315,7 +315,8 @@
     bar.setAttribute("aria-live", "polite");
     bar.setAttribute("data-nosnippet", ""); // about right now: never quoted in search results
     bar.append(strip);
-    document.body.prepend(bar);
+    const skip = document.querySelector(".skip-link");
+    if (skip) skip.after(bar); else document.body.prepend(bar);
     const list = document.getElementById("wx-alerts-list");
     const stamp = document.getElementById("wx-alerts-stamp");
 
@@ -1270,6 +1271,26 @@
     });
   })();
 
+  /* ---------- Pause button for a moving picture (img data-loop): shows one still frame ---------- */
+  document.querySelectorAll("img[data-loop]").forEach((img) => {
+    const box = document.createElement("div"), still = document.createElement("canvas"), stop = document.createElement("button");
+    let paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.className = "loop";
+    stop.className = "loop-stop"; stop.type = "button";
+    still.setAttribute("role", "img"); still.setAttribute("aria-label", img.alt);
+    img.replaceWith(box); box.append(img, still, stop);
+    const draw = () => {
+      const ready = img.isConnected && img.naturalWidth > 0;
+      if (paused && ready) { still.width = img.naturalWidth; still.height = img.naturalHeight; still.getContext("2d").drawImage(img, 0, 0); }
+      still.hidden = !(paused && ready); img.hidden = paused && ready; stop.hidden = !ready;
+      stop.textContent = paused ? "▶" : "❚❚";
+      stop.setAttribute("aria-label", LANG === "es" ? (paused ? "Reproducir el satélite" : "Pausar el satélite") : (paused ? "Play the satellite loop" : "Pause the satellite loop"));
+    };
+    stop.addEventListener("click", () => { paused = !paused; draw(); });
+    img.addEventListener("load", draw);
+    draw();
+  });
+
   /* ---------- English page: offer Spanish to visitors whose phone/browser is in Spanish ---------- */
   (() => {
     if (LANG !== "en") return;
@@ -1293,7 +1314,8 @@
       bar.remove();
       try { localStorage.setItem("mwx-lang-banner", "closed"); } catch (_) { /* storage blocked */ }
     });
-    document.body.prepend(bar);
+    const skip = document.querySelector(".skip-link");
+    if (skip) skip.after(bar); else document.body.prepend(bar);
   })();
 
   /* ---------- Newsletter signup: add the subscriber to Kit (sends the welcome email),

@@ -16,7 +16,8 @@ PATHS = {"en": "/radar/", "es": "/es/radar/"}
 MENU = {"en": "Live Radar", "es": "Radar en vivo"}
 VIEWS = {"rgv": "valley", "pr": "puerto-rico"}  # the area names of forecast_pages.py -> the end of the link
 
-BODY = """<div id="map" role="application"></div>
+BODY = """<main>
+<div id="map" role="application" aria-label="{mapName}"></div>
 
 <header id="banner" class="banner">
   <h1 id="title">{h1}</h1>
@@ -28,11 +29,11 @@ BODY = """<div id="map" role="application"></div>
 <a id="open" class="open" target="_top" hidden><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
 <button id="warn" class="warn calm" type="button" hidden></button>
 <div class="tools">
-  <button id="in" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button id="out" class="zoom" type="button"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-  <button id="weak" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 18a11 11 0 0 1 11-11M4 12a17 17 0 0 1 9-8M9 19a7 7 0 0 1 7-7"/><circle cx="18.5" cy="18.5" r="1.6" fill="currentColor"/></svg></button>
-  <button id="tilt" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10l4 11H3zM5 12.5h14M12 7v11"/></svg></button>
-  <button id="clean" type="button"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 11l6-3.5v9l-6-3.5"/></svg></button>
+  <button id="in" class="zoom" type="button" aria-label="{in_}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="out" class="zoom" type="button" aria-label="{out_}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="weak" type="button" aria-pressed="false" aria-label="{weak_}"><svg viewBox="0 0 24 24"><path d="M4 18a11 11 0 0 1 11-11M4 12a17 17 0 0 1 9-8M9 19a7 7 0 0 1 7-7"/><circle cx="18.5" cy="18.5" r="1.6" fill="currentColor"/></svg></button>
+  <button id="tilt" type="button" aria-pressed="false" aria-label="{tilt_}"><svg viewBox="0 0 24 24"><path d="M7 7h10l4 11H3zM5 12.5h14M12 7v11"/></svg></button>
+  <button id="clean" type="button" aria-label="{clean_}"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 11l6-3.5v9l-6-3.5"/></svg></button>
 </div>
 
 <footer id="deck" class="deck">
@@ -44,13 +45,14 @@ BODY = """<div id="map" role="application"></div>
     <button type="button" value="bolt" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 1.5 5.5 13.5H11L9 22.5 18.5 10H12.8L16.8 1.5z"/></svg><span>{bolt}</span></button>
   </div>
   <div class="play">
-    <button id="go" class="go" type="button"><svg viewBox="0 0 24 24"></svg></button>
-    <input id="time" type="range" min="0" max="1" value="1" step="1">
+    <button id="go" class="go" type="button" aria-label="{go_}"><svg viewBox="0 0 24 24"></svg></button>
+    <input id="time" type="range" aria-label="{time_}" min="0" max="1" value="1" step="1">
     <output id="ago" for="time"></output>
   </div>
   <div class="key"><b id="kind">{rain}</b><span id="light">{light}</span><canvas id="scale" aria-hidden="true"></canvas><span id="heavy">{heavy}</span></div>
 </footer>
 <div id="note" class="note" role="status">{load}</div>
+</main>
 """
 
 PAGE = """<!DOCTYPE html>
@@ -91,8 +93,10 @@ PAGE = """<!DOCTYPE html>
 """
 
 WORDS = {  # what shows for the moment before the script starts; radar.js holds the rest
-    "en": dict(valley="Valley", rain="Rain", velocity="Velocity", bolt="Lightning", light="Light", heavy="Heavy", load="Loading the radar…"),
-    "es": dict(valley="Valle", rain="Lluvia", velocity="Velocidad", bolt="Rayos", light="Ligera", heavy="Fuerte", load="Cargando el radar…"),
+    "en": dict(valley="Valley", rain="Rain", velocity="Velocity", bolt="Lightning", light="Light", heavy="Heavy", load="Loading the radar…",
+               mapName="Radar map", in_="Zoom in", out_="Zoom out", weak_="Show everything the radar sees", tilt_="Tilt the map", clean_="Clean screen for recording", go_="Pause", time_="Radar time"),
+    "es": dict(valley="Valle", rain="Lluvia", velocity="Velocidad", bolt="Rayos", light="Ligera", heavy="Fuerte", load="Cargando el radar…",
+               mapName="Mapa del radar", in_="Acercar", out_="Alejar", weak_="Mostrar todo lo que ve el radar", tilt_="Inclinar el mapa", clean_="Pantalla limpia para grabar", go_="Pausar", time_="Hora del radar"),
 }
 
 PAGES = {
