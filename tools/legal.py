@@ -2,7 +2,7 @@
 Edit here, change UPDATED, then run: python3 tools/build_blog.py
 Keep every statement true: if the site adds analytics, ads, payments, accounts or
 a new outside service, update the security page in the same change."""
-UPDATED = "2026-12-23"
+UPDATED = "2026-12-25"
 
 PATHS = {"terms": {"en": "/terms/", "es": "/es/terminos/"},
          "security": {"en": "/security/", "es": "/es/seguridad/"},
@@ -69,6 +69,7 @@ LEGAL = {
 <li>Embed my public videos with the tools YouTube or TikTok provide.</li>
 <li>Quote short passages with credit to MarceloWXTV and a link.</li>
 <li>Use pages in a classroom, with credit and at no charge.</li>
+<li>Show my <a href="/free-forecast/">free forecast box</a> on your website with the code from that page. Leave my name, the link and the forecast as they are.</li>
 </ul>
 <p>For anything else, including republishing, editing or commercial use, <a href="/#contact">ask me first</a>. These limits don't take away rights the law gives you, such as fair use.</p>
 <h2>Content from others</h2>
@@ -103,6 +104,7 @@ LEGAL = {
 <li>Insertar mis videos públicos con las herramientas de YouTube o TikTok.</li>
 <li>Citar fragmentos cortos con crédito a MarceloWXTV y un enlace.</li>
 <li>Usar páginas en el salón de clases, con crédito y sin cobrar.</li>
+<li>Mostrar mi <a href="/es/pronostico-gratis/">pronóstico gratis</a> en tu página web con el código que aparece allí. Deja mi nombre, el enlace y el pronóstico como están.</li>
 </ul>
 <p>Para cualquier otro uso, como volver a publicar, editar o uso comercial, <a href="/es/#contact">pídeme permiso primero</a>. Estos límites no te quitan derechos que te da la ley, como el uso justo.</p>
 <h2>Contenido de otros</h2>
@@ -137,7 +139,7 @@ LEGAL = {
 <ul>
 <li><strong>Encrypted connection.</strong> Pages and forms are sent over HTTPS, and browsers are told to keep using it.</li>
 <li><strong>Small target.</strong> The pages are static files, and one small program sends public satellite lightning data to the radar page. The site has no visitor logins and no database of its own.</li>
-<li><strong>Browser protections.</strong> Security headers keep other sites from framing these pages and turn off camera, microphone and location access.</li>
+<li><strong>Browser protections.</strong> Security headers keep other sites from framing these pages, except my free forecast box, and turn off camera, microphone and location access.</li>
 <li><strong>Spam filtering.</strong> Forms include a hidden trap for bots, and Netlify screens submissions for spam.</li>
 <li><strong>Tracked changes.</strong> Site changes are recorded in version control, so a bad change can be undone.</li>
 </ul>
@@ -147,7 +149,7 @@ LEGAL = {
 <li><strong>Newsletter:</strong> your name, email address and language, used to send the welcome email and newsletter.</li>
 <li><strong>Newsletter activity:</strong> Kit reports whether issues are opened and links are clicked, which helps me see what readers find useful.</li>
 <li><strong>Contact form:</strong> your name, email address, topic and message, used to reply.</li>
-<li><strong>Technical data:</strong> like most hosts, Netlify may process IP addresses and browser details to deliver and protect the site.</li>
+<li><strong>Technical data:</strong> like most hosts, Netlify may process IP addresses and browser details to deliver and protect the site. That includes visits to other websites that show my free forecast box.</li>
 <li><strong>On your device:</strong> if you close the language banner, your browser remembers that choice. It isn't sent to me.</li>
 </ul>
 <h2>Who handles it</h2>
@@ -191,7 +193,7 @@ LEGAL = {
 <ul>
 <li><strong>Conexión cifrada.</strong> Las páginas y los formularios viajan por HTTPS, y se le indica al navegador que siga usándolo.</li>
 <li><strong>Menos puntos de ataque.</strong> Las páginas son archivos estáticos, y un pequeño programa envía a la página del radar datos públicos de rayos captados por satélite. El sitio no tiene cuentas de visitantes ni una base de datos propia.</li>
-<li><strong>Protecciones del navegador.</strong> Los encabezados de seguridad evitan que otros sitios muestren estas páginas dentro de las suyas y desactivan el acceso a cámara, micrófono y ubicación.</li>
+<li><strong>Protecciones del navegador.</strong> Los encabezados de seguridad evitan que otros sitios muestren estas páginas dentro de las suyas, excepto mi pronóstico gratis, y desactivan el acceso a cámara, micrófono y ubicación.</li>
 <li><strong>Filtro de spam.</strong> Los formularios tienen una trampa oculta para bots, y Netlify filtra los envíos.</li>
 <li><strong>Cambios registrados.</strong> Los cambios al sitio quedan en un control de versiones, así que se puede deshacer uno malo.</li>
 </ul>
@@ -201,7 +203,7 @@ LEGAL = {
 <li><strong>Boletín:</strong> tu nombre, correo electrónico e idioma, para enviarte la bienvenida y el boletín.</li>
 <li><strong>Actividad del boletín:</strong> Kit informa si se abren las ediciones y los enlaces, lo que me ayuda a ver qué les resulta útil a los lectores.</li>
 <li><strong>Formulario de contacto:</strong> tu nombre, correo electrónico, tema y mensaje, para responderte.</li>
-<li><strong>Datos técnicos:</strong> como la mayoría de los servicios de alojamiento, Netlify puede procesar direcciones IP y datos del navegador para mostrar y proteger el sitio.</li>
+<li><strong>Datos técnicos:</strong> como la mayoría de los servicios de alojamiento, Netlify puede procesar direcciones IP y datos del navegador para mostrar y proteger el sitio. Eso incluye las visitas a otras páginas web que muestran mi pronóstico gratis.</li>
 <li><strong>En tu dispositivo:</strong> si cierras el aviso de idioma, tu navegador recuerda esa decisión. No se me envía.</li>
 </ul>
 <h2>Quién la maneja</h2>
