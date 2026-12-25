@@ -13,8 +13,8 @@
         ts: "Tropical storm", cat: (c) => `Category ${c} hurricane`, noTS: "Unnamed storm", noHU: "Unnamed hurricane", more: (n) => `See all ${n} storms`, moreH: (n) => `See all ${n} hurricanes`,
         all: "All the paths. Tap a storm in the list to see it alone.", back: "Show all", share: "📲 Share on WhatsApp", down: "The data didn't load. Check your connection and try again.", short: "TS", page: "Find your town" };
   const NAMES_ES = { Maria: "María", Jose: "José", Cesar: "César" }, FIRST = 12;
-  const cat = (kt) => (kt >= 137 ? 5 : kt >= 113 ? 4 : kt >= 96 ? 3 : kt >= 83 ? 2 : kt >= 64 ? 1 : 0);
-  const mph = (kt) => Math.round((kt * 1.15078) / 5) * 5;
+  const mph = (kt) => Math.round((kt * 1.15078) / 5) * 5; // rounded to 5, as the Hurricane Center does
+  const cat = (kt) => { const m = mph(kt); return m >= 157 ? 5 : m >= 130 ? 4 : m >= 111 ? 3 : m >= 96 ? 2 : m >= 74 ? 1 : 0; }; // from the speed shown, so the two always agree
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const draw = (tag, at) => { const e = document.createElementNS(SVG, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
   const day = (iso, how) => new Intl.DateTimeFormat(ES ? "es-US" : "en-US", { timeZone: "UTC", ...how }).format(new Date(iso + "T12:00:00Z"));
