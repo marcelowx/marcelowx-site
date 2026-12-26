@@ -4,6 +4,7 @@ export const MODELS = {
   hrrr: { name: "HRRR", hours: Array.from({ length: 19 }, (_, i) => i), box: [-134.2, 20.9, -60.7, 53], width: 1500, height: 844, cover: [-125, 23, -66, 50] },
   gfs: { name: "GFS", hours: Array.from({ length: 41 }, (_, i) => i * 6), box: [-170, 0, -40, 66], width: 780, height: 532, cover: [-170, 0, -40, 66] },
   ecmwf: { name: "Euro", hours: Array.from({ length: 41 }, (_, i) => i * 6), box: [-170, 0, -40, 66], width: 780, height: 532, cover: [-170, 0, -40, 66] },
+  dust: { name: "NOAA", hours: Array.from({ length: 21 }, (_, i) => i * 6), box: [-125, 0, 0, 50], width: 500, height: 232, cover: [-125, 0, 0, 50] },
 };
 const F = (k) => (k - 273.15) * 1.8 + 32;
 const line = (lo, hi) => ({ put: (v) => 1 + Math.round((Math.min(hi, Math.max(lo, v)) - lo) * 254 / (hi - lo)), get: (n) => lo + ((n - 1) * (hi - lo)) / 254 });
@@ -23,6 +24,8 @@ export const FIELDS = {
   gust: { models: ["hrrr", "gfs", "ecmwf"], from: { hrrr: 0, gfs: 0, ecmwf: 6 }, euro: ["10fg"], idx: () => ":GUST:surface:", to: (v) => v * 2.23694, code: G, stops: [[0, 40, 60, 90], [15, 60, 130, 170], [25, 80, 190, 130], [35, 235, 220, 70], [45, 250, 150, 40], [58, 225, 45, 40], [74, 170, 30, 140], [100, 245, 200, 255]], none: 8, unit: "mph", scale: [10, 90], ends: ["10", "30", "50", "70", "90 mph"] },
   cape: { models: ["hrrr", "gfs", "ecmwf"], euro: ["mucape"], idx: () => ":CAPE:surface:", to: (v) => v, code: C, stops: [[100, 90, 120, 140], [500, 80, 180, 110], [1000, 235, 225, 70], [2000, 250, 150, 40], [3000, 225, 45, 40], [4000, 190, 30, 150], [5500, 245, 190, 255]], none: 100, unit: "J/kg", scale: [100, 5000], ends: ["100", "1300", "2500", "3800", "5000 J/kg"] },
   upper: { models: ["gfs", "ecmwf"], euro: ["vo", "500"], turn: true, idx: () => ":ABSV:500 mb:", to: (v) => v * 1e5, code: V, stops: [[12, 90, 110, 80], [16, 235, 225, 80], [22, 250, 150, 40], [30, 220, 40, 40], [40, 170, 40, 170]], none: 12, lines: "hgt", unit: "", scale: [12, 45], ends: ["12", "20", "29", "37", "45"] },
+  // how much light the dust overhead takes away (aerosol optical depth at 550 nm)
+  dust: { models: ["dust"], idx: (h) => `:AOTK:entire atmosphere:${h ? h + " hour fcst" : "anl"}:aerosol=Dust dry:`, to: (v) => v, code: line(0, 2.54), stops: [[0.08, 120, 100, 70], [0.2, 205, 170, 90], [0.4, 245, 190, 60], [0.6, 245, 135, 40], [0.9, 215, 65, 35], [1.4, 150, 30, 60]], none: 0.08, unit: "", scale: [0.08, 1.2], words: true, ends: ["", "", "", ""] },
 };
 export const hoursOf = (model, field) => { const f = FIELDS[field].from, from = typeof f === "object" ? f[model] : f || 0; return MODELS[model].hours.filter((h) => h >= from); };
 export const LINES = { // isobars every 4 mb, 500 mb heights every 6 dam

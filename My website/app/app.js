@@ -64,8 +64,8 @@ function titles() {
   for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (sfc() ? "sfc" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
-  $("mrow").hidden = view.mode !== "model"; for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
-  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
+  $("mrow").hidden = view.mode !== "model"; $("mseg").lastElementChild.textContent = T.dust; for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
+  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").hidden = view.model === "dust"; $("mrow").classList.toggle("lone", view.model === "dust"); $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
 const nameOf = (d) => (d.id === "al152017" ? "María" : d.name);
@@ -109,7 +109,7 @@ function legend() {
   if (view.mode === "model" && !FIELDS[view.field].radar) {
     const f = FIELDS[view.field], t = W.modelTable(view.field), [a, b] = f.scale, c = celsius && f.unit === "°", at = (v) => { const i = Math.max(1, Math.min(255, f.code.put(v))) * 4; return [...t.subarray(i, i + 3)]; };
     const root = view.field === "rain6" || view.field === "total"; // little rain needs more room on the scale
-    return $("key").replaceChildren(strip(Array.from({ length: 240 }, (_, x) => { const k = x / 239; return at(root ? (Math.sqrt(a) + k * (Math.sqrt(b) - Math.sqrt(a))) ** 2 : a + k * (b - a)); })), el("div", { className: "ends" }, f.ends.map((e) => el("span", {}, c ? deg(+e.replace("−", "-").replace("°", "")).replace("-", "−") : e))));
+    return $("key").replaceChildren(strip(Array.from({ length: 240 }, (_, x) => { const k = x / 239; return at(root ? (Math.sqrt(a) + k * (Math.sqrt(b) - Math.sqrt(a))) ** 2 : a + k * (b - a)); })), el("div", { className: "ends" }, (f.words ? T.dustEnds : f.ends).map((e) => el("span", {}, c ? deg(+e.replace("−", "-").replace("°", "")).replace("-", "−") : e))));
   }
   if (sfc()) return $("key").replaceChildren(el("div", { className: "kinds" }, ["cold", "warm", "stationary", "occluded", "trough"].map((k) => el("span", {}, el("i", { className: "line", style: `background:${k === "stationary" ? `linear-gradient(90deg,${W.FRONTS.cold} 50%,${W.FRONTS.warm} 50%)` : W.FRONTS[k]}` }), T.frontKinds[k])), [["stT", "#ff9d8a"], ["stD", "#7dea8f"], ["stP", "#ffe08a"]].map(([k, c]) => el("span", {}, el("b", { style: `color:${c}` }, k === "stP" ? "249" : k === "stT" ? "61" : "45"), T[k]))));
   const kind = view.mode === "us" || view.mode === "model" ? "rain" : view.mode === "sat" ? view.sat : view.product, box = $("key"), ends = (...t) => el("div", { className: "ends" }, t.map((x) => el("span", {}, x)));
@@ -154,7 +154,7 @@ $("quick").onclick = (e) => {
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
   change();
 };
-function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : "rain6"; }
+function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : m === "dust" ? "dust" : "rain6"; }
 /* Hurricanes */
 const pointTime = (t) => `${day(t)} ${hourName(new Date(t).toISOString())}`;
 const drill = () => { shut(); W.storm.models = false; view.playing = true; playButton(); W.openStorm("al152017", Array.from({ length: 13 }, (_, i) => i + 8), true, pointTime); opened(); };
@@ -180,8 +180,8 @@ $("s-info").onclick = () => {
 };
 $("mseg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b || b.value === view.model) return;
-  if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr) { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
-  pickModel(b.value); change();
+  if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr && b.value === "hrrr") { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
+  pickModel(b.value); change(); if (b.value === "dust") seeAtlantic();
 };
 $("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${MODELS[view.model].name}: ${T[view.model + "Is"]}. ${T.modelNote}`),
   el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, T.about2[k])))));
@@ -226,7 +226,7 @@ function stationCard(id) {
     el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))),
     el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: near[0] < 12 ? near[1][0] : "", lat, lon }); open("forecast"); } }, T.here));
 }
-const modelSays = ({ field, value }) => field === "refl" ? `${Math.round(value)} dBZ` : field === "temp" || field === "dew" ? deg(value) : field === "gust" ? `${Math.round(value)} mph` : field === "cape" ? `${Math.round(value / 50) * 50} J/kg` : field === "upper" ? `${Math.round(value)} × 10⁻⁵ /s` : `${value < 0.095 ? value.toFixed(2) : value.toFixed(1)} ${T.inches}`;
+const modelSays = ({ field, value }) => field === "refl" ? `${Math.round(value)} dBZ` : field === "temp" || field === "dew" ? deg(value) : field === "gust" ? `${Math.round(value)} mph` : field === "cape" ? `${Math.round(value / 50) * 50} J/kg` : field === "dust" ? T.dustWord[dustLevel(value)] : field === "upper" ? `${Math.round(value)} × 10⁻⁵ /s` : `${value < 0.095 ? value.toFixed(2) : value.toFixed(1)} ${T.inches}`;
 function tapped(e) {
   if (view.mode === "storm") {
     const p = W.map.queryRenderedFeatures([[e.point.x - 16, e.point.y - 16], [e.point.x + 16, e.point.y + 16]], { layers: ["h-points", "h-now"] })[0], d = W.storm.list[view.i]?.data; if (!p || !d) return;
@@ -241,7 +241,7 @@ function tapped(e) {
   const { lng, lat } = e.lngLat, v = W.valueAt([lng, lat]), warn = view.warn && W.map.queryRenderedFeatures(e.point, { layers: ["warn-fill"] }).map((f) => f.properties) || [];
   const town = places.reduce((a, p) => { const k = W.km([p[1], p[2]], [lng, lat]); return k < a[0] ? [k, p] : a; }, [1e9, null]), name = town[0] < 60 ? town[1][0] : `${Math.abs(lat).toFixed(2)}° N, ${Math.abs(lng).toFixed(2)}° W`;
   const seen = new Set(), cards = warn.filter((p) => !seen.has(p.event + p.ends) && seen.add(p.event + p.ends)).map((p) => alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text }, undefined));
-  if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (/^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
+  if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (view.field === "dust" ? T.dustWord[0] : /^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
   const says = v === null ? null : v === 0 ? (view.product === "velocity" ? T.noMotion : T.noEcho) : v.dbz !== undefined ? [T.dbz(v.dbz), `${Math.round(v.dbz)} dBZ`] : v.mph !== undefined ? [T.wind(v.mph)] : [T.kinds[v.kind]];
   sheet(name, says && (Array.isArray(says) ? [el("p", { className: "read" }, says[0]), says[1] && el("p", { className: "dim" }, says[1])] : el("p", {}, says)), cards,
     el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
@@ -334,12 +334,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "beach" }),
+    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "air" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  family(); around(); myDay(); beachDay(); page.scrollTop = mark;
+  family(); around(); myDay(); air(); beachDay(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -376,11 +376,46 @@ function myDay() {
   tips.push(d.wet ? ["☔", T.umbrella(d.wet.pop, at(d.wet.from), at(d.wet.to))] : d.pop >= 20 ? ["🌂", T.maybeWet(d.pop)] : ["🌂", T.noUmbrella]);
   if (d.lo < 45) tips.push(["🧥", T.coat]); else if (d.lo < 60) tips.push(["🧥", d.hi >= 72 ? T.light : T.jacket]);
   if (d.wind >= 20) tips.push(["💨", T.windy(d.wind)]);
+  if (today && airNear("now", 40)?.now.level >= 3) tips.unshift(["😷", T.airTip]);
   box.replaceChildren(el("h2", {}, T.myDay(today)), el("div", { className: "card" }, warn && el("button", { className: "row heed", type: "button", onclick: () => open("alerts") }, el("span", {}, T.seeAlerts)),
     el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
     el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); beachDay(); } }, 60e3);
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); air(); beachDay(); } }, 60e3);
+
+/* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
+const sky2 = { key: "", at: 0, areas: null, dust: null }; // areas, dust: null = loading, false = no answer, undefined = not for this place
+const AQI = ["#8a8a94", "#00c853", "#ffe135", "#ff8c1a", "#ff3b3b", "#a45bc4", "#a3324f"], DUST = ["#5d6470", "#c9a45a", "#f5a93c", "#e2562c"];
+const dustLevel = (v) => (v < 0.15 ? 0 : v < 0.3 ? 1 : v < 0.5 ? 2 : 3);
+const airNear = (what, most) => (sky2.areas || []).filter((a) => (what === "now" ? a.now && Date.now() - a.now.t < 4 * 36e5 : Object.keys(a.days).length)).map((a) => ({ ...a, km: W.km([a.lon, a.lat], [place.lon, place.lat]) })).filter((a) => a.km <= most).sort((a, b) => a.km - b.km)[0];
+function air() {
+  const key = place.lon + "," + place.lat; if (sky2.key !== key) Object.assign(sky2, { key, at: 0, dust: null }); drawAir();
+  if (Date.now() - sky2.at < 10 * 6e4) return; sky2.at = Date.now();
+  const put = (what, job) => job.catch((e) => { console.warn("Air:", what, e); sky2.at = Date.now() - 8 * 6e4; return sky2[what] || false; }).then((v) => { if (sky2.key !== key) return; sky2[what] = v; if (tab === "forecast") { drawAir(); if (what === "areas") myDay(); } });
+  put("areas", get("/api/air", "json", 15e3).then((a) => a.areas)); put("dust", W.dustAhead([place.lon, place.lat]).then((d) => d || undefined));
+}
+const townName = (n) => ({ Catano: "Cataño", Mayaguez: "Mayagüez", Bayamon: "Bayamón" })[n] || n;
+function drawAir() {
+  const box = $("air"); if (!box || !fc.data) return;
+  const tz = fc.data.tz, now = airNear("now", 40), plan2 = airNear("days", 75), today = dayKey(Date.now(), tz), late = Date.now() > localTime(today, 18, tz), had = document.activeElement?.id === "b-dust";
+  if (sky2.areas === null && sky2.dust === null) return box.replaceChildren(el("h2", {}, T.air), el("div", { className: "card" }, el("p", { className: "dim", role: "status" }, T.loading)));
+  const name = (k) => { const i = Math.round((Date.parse(k) - Date.parse(today)) / 864e5); return i < 2 ? T.dayNames[i] : day(Date.parse(k + "T12:00:00Z"), "UTC", "long"); };
+  const next = plan2 ? Object.keys(plan2.days).sort().filter((k) => (late ? k > today : k >= today)).slice(0, 3) : [], dust = (sky2.dust || []).map((d) => ({ ...d, k: dayKey(d.t, tz) })).filter((d) => (late ? d.k > today : d.k >= today)).slice(0, 5), top = Math.max(0, ...dust.map((d) => dustLevel(d.v)));
+  const bar = (c, text, more) => el("li", {}, el("i", { style: `--c:${c}`, "aria-hidden": "true" }), el("span", {}, text), el("b", {}, more)), part = (o) => (o === "OZONE" ? T.ozone : /^PM/.test(o) ? T.particles : o);
+  box.replaceChildren(el("h2", {}, T.air), el("div", { className: "card air" },
+    now ? el("div", { className: "flag", style: `--c:${AQI[now.now.level]}` }, el("p", { className: "small" }, T.airNow), el("h3", {}, now.now.aqi !== null && el("span", { className: "aqi" }, String(now.now.aqi)), " ", T.aqi[now.now.level]), el("p", {}, T.airDo[now.now.level]), el("p", { className: "dim small" }, T.airAt(townName(now.name), miles(now.km), clock(now.now.t, tz), part(now.now.of))))
+      : el("p", { className: next.length ? "dim" : "" }, sky2.areas === false ? T.airOff : sky2.areas === null ? T.loading : T.airNone),
+    next.length > 0 && [el("h3", { className: "sub" }, T.airNext(plan2.name)), el("ul", { className: "tides" }, next.map((k) => bar(AQI[plan2.days[k].level], name(k), T.aqi[plan2.days[k].level])))],
+    sky2.dust !== undefined && [el("h3", { className: "sub" }, T.dustNext), dust.length ? el("ul", { className: "tides" }, dust.map((d) => bar(DUST[dustLevel(d.v)], name(d.k), T.dustWord[dustLevel(d.v)]))) : el("p", { className: "dim" }, sky2.dust === null ? T.loading : T.dustOff),
+      top >= 2 && el("p", { className: "thunder" }, T.dustAsthma), el("button", { id: "b-dust", className: "btn plain", type: "button", onclick: dustMap }, T.dustSee)],
+    el("p", { className: "dim small", style: "margin-top:12px" }, T.airSrc)));
+  if (had) $("b-dust")?.focus({ preventScroll: true });
+}
+function dustMap() {
+  if (!W.map) return open("map");
+  view.mode = "model"; view.sat = "off"; view.i = 0; pickModel("dust"); open("map"); change(); seeAtlantic();
+}
+const seeAtlantic = () => W.map.fitBounds([[Math.min(place.lon, -60) - 5, 4], [-13, 33]], { padding: { top: 120, bottom: innerWidth < 800 ? 250 : 40, left: 10, right: 20 }, maxZoom: 4, pitch: 0 }); // from here to the coast of Africa
 
 /* Beach day (the reading is in beach.js) */
 const sea = { office: "", at: 0, surf: null, alerts: null, pick: null, where: "" }; // surf, alerts: null = still loading, false = no answer

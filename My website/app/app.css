@@ -157,9 +157,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .row[aria-current]{font-weight:800}
 @media(max-width:350px){.tides li{gap:8px;font-size:14px}.tides b{min-width:58px}}
 
+/* Air and dust */
+.air{overflow:hidden}.air .aqi{display:inline-block;margin-right:9px;font-size:30px;vertical-align:-2px;font-feature-settings:"tnum"}.air .flag p.dim{margin-top:7px}.air .sub{margin-top:16px;font-size:16px;font-weight:800}.air .tides{margin-top:7px}.air .tides li{grid-template-columns:12px auto 1fr}.air .tides b{text-align:right;line-height:1.25}
+.mrow .seg button{padding:0 8px!important}
+
 /* Family places */
 .headrow{display:flex;align-items:end;justify-content:space-between;margin-top:18px}.headrow h2{margin:0;padding-bottom:9px}.headrow button{min-height:44px;padding:0 4px 0 16px;font-weight:700;color:#ff8a8a}.headrow+.card{margin-top:2px}
 .card.slim,.card.kin{padding:4px 16px}.kin .sum{padding:11px 0 9px;font-weight:700}.hot{color:#ff9a9a}.row small.hot{color:#ff9a9a;font-weight:600}
 .row>.face{flex:none;width:30px;font-size:25px;line-height:1.1;text-align:center}.kin .row{border-top:1px solid var(--line);font-weight:700}.kin .row small{font-weight:400}
 .row>.deg{flex:none;display:flex;align-items:center;gap:7px;font-size:23px;font-weight:800;font-feature-settings:"tnum"}.deg span{font-size:24px}
 .kin .row::after{display:none}
+.mrow.lone{grid-template-columns:1fr}.mrow.lone .seg{grid-auto-columns:1fr}

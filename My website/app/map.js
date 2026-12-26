@@ -167,6 +167,15 @@ async function numbers(url) {
 }
 let modelJob = 0;
 export const covered = (model, [lon, lat]) => { const [w, s, e, n] = MODELS[model].cover; return lon > w && lon < e && lat > s && lat < n; };
+const dustOf = {}; // the days ahead of the dust forecast, for the card on the Forecast screen
+export async function dustAhead([lon, lat]) { // -> [{ t, v }], one a day, early in the afternoon (18 UTC)
+  if (!covered("dust", [lon, lat])) return null;
+  const { run, start } = await get("/api/model/dust/latest", "json", 20e3), [W0, S0, E0, N0] = MODELS.dust.box, [w, s] = metres(W0, S0), [e, n] = metres(E0, N0), [x, y] = metres(lon, lat);
+  const hours = MODELS.dust.hours.filter((h) => new Date(start + h * 36e5).getUTCHours() === 18 && start + h * 36e5 > Date.now() - 12 * 36e5);
+  const days = await Promise.all(hours.map((h) => (dustOf[run + h] ||= numbers(`/api/model/dust/${run}/dust/${h}`).catch((err) => { delete dustOf[run + h]; throw err; })).catch(() => null)));
+  const out = days.filter(Boolean).map((f) => { const v = f.data[Math.floor(((n - y) / (n - s)) * f.h) * f.w + Math.floor(((x - w) / (e - w)) * f.w)], a = v ? FIELDS.dust.code.get(v) : null; return { t: f.valid, v: a === null ? null : a < FIELDS.dust.none ? 0 : a }; }).filter((d) => d.v !== null);
+  if (!out.length) throw Error("no dust maps"); return out;
+}
 async function loadModel(first) {
   const mine = ++modelJob, { model, field } = view, key = model + " " + field;
   if (forecast.key !== key) { const f = forecast.list[view.i]; forecast.hold = f && !view.playing ? f.t : null; forecast.list.forEach(drop); // the same moment stays on screen, to compare two models or maps
@@ -596,7 +605,7 @@ export async function start({ el, at, zoom, es, places, on }) {
   const point = (c, properties) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties });
   maplibregl.addProtocol("mosaic", ({ url }) => mosaicTile(url));
   map = new maplibregl.Map({
-    container: el, attributionControl: false, minZoom: 2.2, maxZoom: 11, maxPitch: 66, renderWorldCopies: false, fadeDuration: 0, center: at, zoom, maxBounds: [[-179.9, -12], [-32, 74]],
+    container: el, attributionControl: false, minZoom: 1.6, maxZoom: 11, maxPitch: 66, renderWorldCopies: false, fadeDuration: 0, center: at, zoom, maxBounds: [[-179.9, -62], [30, 82]],
     style: {
       version: 8,
       sources: {
