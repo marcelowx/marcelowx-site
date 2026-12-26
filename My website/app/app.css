@@ -12,6 +12,7 @@ h1,h2,h3,.brand,.seg button,.stamp,.tabs,.pill,.big,b{font-family:"Inter Display
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:6px}
 [hidden]{display:none!important}
+iframe,[data-netlify-deploy-id]{display:none!important} /* the bar that the host adds to test links */
 .screen{position:fixed;inset:0 0 var(--tabs);visibility:hidden}
 .screen.on{visibility:visible}
 #map{position:absolute;inset:0;background:#070b12}
