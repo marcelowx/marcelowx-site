@@ -4,6 +4,7 @@ import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
+import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
 
 const $ = (id) => document.getElementById(id);
@@ -332,12 +333,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }),
+    el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  around(); myDay(); page.scrollTop = mark;
+  around(); myDay(); beachDay(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -378,7 +379,61 @@ function myDay() {
     el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
     el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) around(); }, 60e3);
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { around(); beachDay(); } }, 60e3);
+
+/* Beach day (the reading is in beach.js) */
+const sea = { office: "", at: 0, surf: null, alerts: null, pick: null, where: "" }; // surf, alerts: null = still loading, false = no answer
+const RISK = ["#8a8a94", "#35c26b", "#ffb020", "#ff3333"];
+const coastOf = (state) => { const o = state === "PR" || state === "VI" ? "SJU" : areaOf(state) === "rgv" ? "BRO" : ""; return o && [o, COAST[o].filter((c) => o === "BRO" || c[0][0].startsWith(state))]; };
+async function beachDay() {
+  const c = fc.data && coastOf(fc.data.state); if (!c) return $("beach")?.replaceChildren();
+  const [office, coast] = c, at = [place.lon, place.lat], tz = fc.data.tz;
+  if (sea.where !== at.join()) { sea.where = at.join(); sea.pick = coast.reduce((a, b) => (W.km([b[1], b[2]], at) < W.km([a[1], a[2]], at) ? b : a)); }
+  if (sea.office !== office) Object.assign(sea, { office, at: 0, surf: null, alerts: null });
+  drawBeach(coast, tz);
+  if (Date.now() - sea.at < 5 * 6e4) return;
+  sea.at = Date.now();
+  const put = (what, job) => job.catch((e) => { console.warn("Beach:", what, e); sea.at = Date.now() - 4 * 6e4; return sea[what] || false; }).then((v) => { if (sea.office !== office) return; sea[what] = v; if (tab === "forecast" && coastOf(fc.data?.state)?.[0] === office) drawBeach(coastOf(fc.data.state)[1], tz); });
+  await Promise.all([
+    put("surf", nws(`https://api.weather.gov/products/types/SRF/locations/${office}/latest`).then((p) => { const s = readSurf(p.productText, Date.parse(p.issuanceTime), tz); if (Date.now() - s.issued > 30 * 36e5) throw Error("old surf forecast"); return s; })),
+    put("alerts", nws("https://api.weather.gov/alerts/active?status=actual&zone=" + COAST[office].flatMap((x) => x[0]).join()).then((a) => a.features.map((f) => f.properties).filter((p) => p.messageType !== "Cancel" && AT_SEA.test(p.event)).map((p) => ({ event: p.event, zones: p.geocode?.UGC || [], start: Date.parse(p.onset || p.effective), end: /-000000T0000Z\/?$/.test((p.parameters?.VTEC || [])[0] || "") && !p.ends ? null : Date.parse(p.ends || p.expires) })))),
+  ]);
+}
+function beachAt(c, tz) { // the days ahead at one coast; after 6 p.m. it starts with tomorrow
+  const now = Date.now(), surf = sea.surf && now - sea.surf.issued < 30 * 36e5 ? sea.surf : null, area = surf?.areas.find((a) => a.zones.some((z) => c[0].includes(z))), here = sea.alerts ? sea.alerts.filter((a) => a.zones.some((z) => c[0].includes(z)) && (a.end === null || a.end > now)) : null;
+  const today = dayKey(now, tz), late = now > localTime(today, 18, tz), days = [];
+  for (let i = late ? 1 : 0; days.length < 5 && i < 7; i++) { const k = new Date(Date.parse(today + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), j = judge(area, here, k, tz, now); if (!here && j.level === 1) j.level = 0; // never green without the alerts
+    if (!days.length || j.day || j.out) days.push({ k, i, ...j }); }
+  if (days.length > 1 && !days[0].day && !days[0].out) days.shift(); // an evening forecast no longer talks about today
+  return days;
+}
+const feet = (s) => (s[0] === s[1] ? T.feet(s[0]) : s[0] ? T.feet(`${s[0]} ${lang === "es" ? "a" : "to"} ${s[1]}`) : T.feetUnder(s[1]));
+const beachDayName = (d) => (d.i < 2 ? T.dayNames[d.i] : day(Date.parse(d.k + "T12:00:00Z"), "UTC", "long"));
+function drawBeach(coast, tz) {
+  const box = $("beach"), c = sea.pick; if (!box || !c) return;
+  const name = c[lang === "es" ? 4 : 3], days = beachAt(c, tz), d = days[0], q = d.day, wait = sea.surf === null || sea.alerts === null, title = el("h2", {}, T.beach);
+  if (wait) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: "dim", role: "status" }, T.loading)));
+  const seen = {}; for (const a of days.flatMap((x) => x.alerts)) if (!seen[a.event] || a.end === null || (seen[a.event].end !== null && a.end > seen[a.event].end)) seen[a.event] = a;
+  const until = (a) => (a.end === null ? T.further : `${T.until} ${lang === "es" ? "el " : ""}${day(a.end, tz, "long").replace(/^./, (x) => (lang === "es" ? x.toLowerCase() : x))}, ${clock(a.end, tz)}`), facts = [];
+  if (q?.surf) facts.push([T.surf, feet(q.surf)]); if (q?.wind != null) facts.push([T.wnd, T.upTo(q.wind)]); if (q && q.rain !== null) facts.push([T.chance, T.showers[q.rain]]); if (q?.water) facts.push([T.waterT, deg(q.water)]);
+  const mark = document.activeElement?.id;
+  box.replaceChildren(title, el("div", { className: "card beach" },
+    el("div", { className: "flag", style: `--c:${RISK[d.level]}` }, el("p", { className: "small" }, `${name}, ${d.i < 2 ? T.dayNames[d.i].toLowerCase() : beachDayName(d)}`), el("h3", {}, T.verdict[d.level]), el("p", {}, T.because[d.level === 3 && (q?.risk !== 3 && !d.alerts.some((a) => /rip current/i.test(a.event))) ? 4 : d.level])),
+    c[5] && el("p", { className: "dim small" }, `${T.beaches}: ${c[5]}`),
+    sea.alerts === false && el("p", { className: "warnline" }, T.beachBlind),
+    Object.values(seen).map((a) => el("p", { className: "warnline" }, el("b", {}, eventName(a.event)), " ", until(a))),
+    facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null,
+    q?.thunder && el("p", { className: "thunder" }, T.beachThunder),
+    days.length > 1 && el("ul", { className: "tides" }, days.slice(1).map((x) => el("li", {}, el("i", { style: `--c:${RISK[x.level]}`, "aria-hidden": "true" }), el("span", {}, beachDayName(x)), el("span", { className: "dim" }, T.riskWord[x.level]), el("b", {}, x.day?.surf ? feet(x.day.surf) : "–")))),
+    coast.length > 1 && el("button", { id: "b-coast", className: "btn plain", type: "button", onclick: () => pickCoast(coast, tz) }, T.otherBeaches),
+    el("p", { className: "dim small", style: "margin-top:12px" }, sea.surf ? T.surfSrc(`${lang === "es" ? day(sea.surf.issued, tz).toLowerCase() : day(sea.surf.issued, tz)} ${clock(sea.surf.issued, tz)}`).replace("..", ".") : T.surfOff)));
+  if (mark === "b-coast") $("b-coast")?.focus({ preventScroll: true });
+}
+function pickCoast(coast, tz) {
+  const rows = coast.map((c) => ({ c, d: beachAt(c, tz)[0], far: W.km([c[1], c[2]], [place.lon, place.lat]) })).sort((a, b) => (a.d.level || 9) - (b.d.level || 9) || a.far - b.far);
+  sheet(T.otherBeaches, el("p", { className: "dim" }, T.lowerNote), el("div", {}, rows.map(({ c, d }) => el("button", { className: "row", type: "button", "aria-current": c === sea.pick ? "true" : undefined, onclick: () => { sea.pick = c; shut(); drawBeach(coast, tz); $("b-coast")?.focus({ preventScroll: true }); $("beach").scrollIntoView({ block: "start" }); } },
+    el("i", { style: `--c:${RISK[d.level]}` }), el("span", {}, c[lang === "es" ? 4 : 3], el("small", {}, `${beachDayName(d)}: ${T.riskWord[d.level].toLowerCase()}${d.day?.surf ? `, ${T.surf.toLowerCase()} ${feet(d.day.surf)}` : ""}`), c[5] && el("small", {}, c[5]))))));
+}
 
 /* ---------- Alerts screen ---------- */
 const al = { list: null, at: 0, bad: false, turn: 0 };

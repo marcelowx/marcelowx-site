@@ -148,3 +148,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .tell.bad{margin:-15px -16px 4px;padding:14px 16px;border-radius:15px 15px 0 0;background:var(--red)}.tell.bad p{color:#fff;font-weight:600}.tell.on h3{color:#8fcbff}
 .facts.flat{margin:0;padding:0;border:0}.tips{margin-top:12px;padding-top:5px;border-top:1px solid var(--line)}.tips li{display:grid;grid-template-columns:28px 1fr;gap:9px;padding:6px 0;font-size:16px;line-height:1.35}.tips span{font-size:20px;line-height:1.15}
 .heed{margin:-4px 0 12px;padding:0 12px;border:0;border-radius:11px;background:#5c1010;font-weight:700;text-align:left}
+
+/* Beach day */
+#beach{scroll-margin-top:12px}
+.flag{margin:-15px -16px 12px;padding:14px 16px 14px 20px;border-radius:15px 15px 0 0;border-left:8px solid var(--c);background:#202027}.flag h3{margin:2px 0;font-size:23px;font-weight:800;line-height:1.2}
+.beach{overflow:hidden}.warnline{margin-top:9px;padding:9px 12px;border-radius:10px;background:#3a0c0c;font-size:15px;line-height:1.35}.warnline b{display:block}.thunder{margin-top:12px;font-weight:600}
+.tides{margin-top:13px;border-top:1px solid var(--line)}.tides li{display:grid;grid-template-columns:12px 1fr auto auto;align-items:center;gap:10px;min-height:42px;font-size:15.5px}.tides i{width:12px;height:12px;border-radius:3px;background:var(--c)}.tides b{min-width:66px;text-align:right}
+.row[aria-current]{font-weight:800}
+@media(max-width:350px){.tides li{gap:8px;font-size:14px}.tides b{min-width:58px}}
