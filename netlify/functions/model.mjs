@@ -21,8 +21,8 @@ const euroPath = (run, h) => `${run.slice(0, 8)}/${run.slice(8)}z/ifs/0p25/oper/
 async function euro(run, h, [param, level]) {
   let last;
   for (const home of EURO) try {
-    const list = (await (await fetchIt(home + euroPath(run, h) + ".index")).text()).trim().split("\n").map((l) => JSON.parse(l)), m = list.find((x) => x.param === param && (level ? x.levtype === "pl" && x.levelist === level : x.levtype !== "pl"));
-    if (!m) throw Object.assign(Error(`no ${param} at ${h}`), { status: 404 });
+    const list = (await (await fetchIt(home + euroPath(run, h) + ".index")).text()).trim().split("\n").map((l) => JSON.parse(l)), m = list.find((x) => (x.param === param || (param === "10fg" && /^10fg\d$/.test(x.param))) && (level ? x.levtype === "pl" && x.levelist === level : x.levtype !== "pl"));
+    /* gusts are called 10fg, and 10fg3 from hour 93 */ if (!m) throw Object.assign(Error(`no ${param} at ${h}`), { status: 404 });
     const g = readGrib(new Uint8Array(await (await fetchIt(home + euroPath(run, h) + ".grib2", { Range: `bytes=${m._offset}-${m._offset + m._length - 1}` })).arrayBuffer()));
     if (g.lon0 !== 180) throw Error("grid starts at " + g.lon0);
     return g;
