@@ -1,0 +1,29 @@
+/* The weather app on Cloudflare (marcelowx.com itself stays on Netlify).
+   Serves the app's files and runs the same data feeds as netlify/functions. Set up with: node cloudflare/build.mjs && npx wrangler deploy -c cloudflare/wrangler.jsonc */
+import flashes from "../netlify/functions/flashes.mjs";
+import surface from "../netlify/functions/surface.mjs";
+import storms, { config as stormPaths } from "../netlify/functions/storms.mjs";
+import model from "../netlify/functions/model.mjs";
+
+const SITE = "https://marcelowx.com", SHORTS = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-2IFehFse-CisJiPlqO9QA";
+const FEEDS = [[flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour"]]]
+  .flatMap(([run, paths]) => paths.map((p) => [run, new URLPattern({ pathname: p })]));
+
+/* The feeds say how long Netlify may keep an answer. Cloudflare's cache reads its own header, and only max-age lets it answer while it refreshes */
+function kept(r) {
+  const h = new Headers(r.headers), n = h.get("Netlify-CDN-Cache-Control"), age = /s-maxage=(\d+)/.exec(n || "")?.[1], stale = /stale-while-revalidate=(\d+)/.exec(n || "")?.[1];
+  h.delete("Netlify-CDN-Cache-Control"); h.delete("Netlify-Vary");
+  if (age) h.set("Cloudflare-CDN-Cache-Control", `public, max-age=${age}${stale ? `, stale-while-revalidate=${stale}` : ""}`);
+  return new Response(r.body, { status: r.status, headers: h });
+}
+export default {
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Only reading here", { status: 405 });
+    for (const [run, path] of FEEDS) { const m = path.exec({ pathname: url.pathname }); if (m) return kept(await run(req, { params: m.pathname.groups })); }
+    if (url.pathname.startsWith("/api/")) return new Response("Not here", { status: 404 });
+    if (url.pathname === "/youtube-shorts.xml") { const r = await fetch(SHORTS, { signal: AbortSignal.timeout(8e3) }).catch(() => null); return r?.ok ? new Response(r.body, { headers: { "Content-Type": "application/xml", "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "public, max-age=600" } }) : new Response("Not available", { status: 502, headers: { "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/") return Response.redirect(url.origin + "/app/", 302);
+    return Response.redirect(SITE + url.pathname, 302); // the articles and the other pages live on the website
+  },
+};

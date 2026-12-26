@@ -1,0 +1,11 @@
+{
+  // The app's test address on Cloudflare's free plan
+  "name": "marcelowx-app",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": { "directory": "public" },
+  "cache": { "enabled": true },
+  "observability": { "enabled": true }
+}
