@@ -2,6 +2,7 @@
    Radar: National Weather Service (opengeo.ncep.noaa.gov). Satellite: NOAA GOES, by way of NASA GIBS.
    Lightning: /api/flashes/ (netlify/functions/flashes.mjs). Warnings: api.weather.gov. No keys and no accounts. */
 import { again } from "./again.js";
+import { N as NEAR } from "./nowcast.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
@@ -343,6 +344,19 @@ async function loadSat(first) {
 }
 function clearSat() { satJob++; setReel("sat", []); satOn = ""; }
 export const satTime = () => (view.mode !== "sat" && view.sat !== "off" && reels.sat.list.length ? reels.sat.list.at(-1).t : null);
+
+/* ---------- Around one place, for the Forecast tab: three radar pictures and the last half hour of lightning ---------- */
+export async function radarNear([lon, lat], back = 0) { // -> [{ t, dbz }], oldest first, 1 km a point; null = no radar map there. back: minutes ago, for tests
+  const area = MOSAICS.find(([, b]) => lon > b[0] && lon < b[2] && lat > b[1] && lat < b[3])?.[0]; if (!area) return null;
+  const times = (await timesOf(area, `${area}_bref_qcd`)).map((t) => [Date.parse(t), t]), end = times.at(-1)[0] - back * 6e4, pick = [20, 10, 0].map((m) => times.reduce((a, b) => (Math.abs(b[0] - (end - m * 6e4)) < Math.abs(a[0] - (end - m * 6e4)) ? b : a)));
+  const [x, y] = metres(lon, lat), r = (NEAR / 2) * 1e3 / Math.cos((lat * Math.PI) / 180), box = [x - r, y - r, x + r, y + r];
+  return Promise.all([...new Set(pick)].map(async ([t, name]) => ({ t, dbz: Float32Array.from((await read(picture(area, `${area}_bref_qcd`, box, [NEAR, NEAR], name), READ.rain)).data, (v) => (v ? v / 3 - 10 : -10)) })));
+}
+export async function flashesNear([lon, lat]) { // null = the satellite doesn't see that place
+  if (!(lon > -129 && lon < -56 && lat > 10 && lat < 51)) return null;
+  const last = Math.floor(Date.now() / STEP) * STEP;
+  return Promise.all([0, 1, 2, 3, 4, 5, 6].map((k) => { const t = last - k * STEP; return flash.got[t]?.final ? flash.got[t] : get("/api/flashes/" + new Date(t).toISOString().replace(/\D/g, "").slice(0, 12), "json", 20e3).catch(() => null); }));
+}
 
 /* ---------- Lightning: a bolt on every spot with flashes, white when new, then violet ---------- */
 const STEP = 5 * 60e3, SPAN = 10 * 60e3, flash = { got: {}, list: [], shown: "", data: null, sent: 0, t0: 0 };

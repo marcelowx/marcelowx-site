@@ -23,6 +23,10 @@ export default {
     for (const [run, path] of FEEDS) { const m = path.exec({ pathname: url.pathname }); if (m) return kept(await run(req, { params: m.pathname.groups })); }
     if (url.pathname.startsWith("/api/")) return new Response("Not here", { status: 404 });
     if (url.pathname === "/youtube-shorts.xml") { let r = null; for (const u of SHORTS) if (!r?.ok) r = await fetch(u, { signal: AbortSignal.timeout(8e3) }).catch(() => null); return r?.ok ? new Response(r.body, { headers: { "Content-Type": "application/xml", "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "public, max-age=600" } }) : new Response("Not available", { status: 502, headers: { "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/site/en" || url.pathname === "/site/es") { // the website's home page, as plain text: Marcelo's own words are read from it
+      const r = await fetch(SITE + (url.pathname.endsWith("es") ? "/es/" : "/"), { signal: AbortSignal.timeout(8e3) }).catch(() => null);
+      return r?.ok ? new Response(r.body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "public, max-age=600" } }) : new Response("Not available", { status: 502, headers: { "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/") return Response.redirect(url.origin + "/app/", 302);
     return Response.redirect(SITE + url.pathname, 302); // the articles and the other pages live on the website
   },

@@ -3,6 +3,7 @@ import { TEXT, WARNINGS, EVENTS_ES, ACTIONS, SKY, WET } from "./words.js";
 import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
+import { rain, strikes, plan } from "./nowcast.js";
 const { view, get } = W;
 
 const $ = (id) => document.getElementById(id);
@@ -246,7 +247,7 @@ function tapped(e) {
 }
 
 /* ---------- Places ---------- */
-function setPlace(p) { place = p; keep.write("place", p); if (W.map) pinMe(); fc.data = null; al.list = null; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
+function setPlace(p) { place = p; keep.write("place", p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
 const spot = (p) => ({ name: p[0], lat: p[2], lon: p[1] });
 function choosePlace() {
   const list = el("div"), own = places.filter((p) => p[3] === 1), flat = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -293,7 +294,7 @@ async function loadForecast() {
 const wrote = {}; // Marcelo's own words, from the home page of the site
 async function takes() {
   if (!wrote[lang]) {
-    const doc = new DOMParser().parseFromString(await get(lang === "es" ? "/es/" : "/", "text"), "text/html"), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+    const doc = new DOMParser().parseFromString(await get("/site/" + lang, "text"), "text/html"), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
     wrote[lang] = [...doc.querySelectorAll("[data-forecast]")].map((c) => { const t = c.querySelector(".fc-take"); return t && today <= t.dataset.until ? { id: c.dataset.region, name: c.querySelector("h3").textContent, text: [...t.querySelectorAll("p:not(.fc-by)")].map((p) => p.textContent.trim()), by: t.querySelector(".fc-by")?.textContent.trim() } : null; }).filter(Boolean);
   }
   return wrote[lang];
@@ -331,15 +332,53 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("div", { id: "take-here" }),
+    el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  page.scrollTop = mark;
+  around(); myDay(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
+
+/* Rain and lightning around the place, and the day ahead (the arithmetic is in nowcast.js) */
+const nr = { key: "", at: 0, rain: null, bolt: null }; // rain, bolt: undefined = not there, false = no answer
+const miles = (km) => Math.max(1, Math.round(km / 1.609)), side = (b) => T.sides[Math.round(b / 45) % 8], five = (t) => clock(Math.round(t / 3e5) * 3e5, fc.data?.tz), icy = () => (fc.data?.hours?.properties.periods.find((p) => Date.parse(p.endTime) > Date.now())?.temperature ?? 60) <= 33;
+async function around() {
+  const at = [place.lon, place.lat], key = at.join(), now = Date.now(); drawAround();
+  if (nr.key === key && now - nr.at < 110e3) return;
+  if (nr.key !== key) nr.rain = nr.bolt = null;
+  nr.key = key; nr.at = now;
+  const put = (what, job) => job.catch((e) => (console.warn("Around:", what, e), false)).then((v) => { if (nr.key !== key) return; nr[what] = v; if (tab === "forecast") drawAround(); });
+  await Promise.all([put("rain", W.radarNear(at).then((f) => (!f ? undefined : Date.now() - f.at(-1).t > 25 * 6e4 ? false : rain(f, Date.now())))), put("bolt", W.flashesNear(at).then((p) => (!p ? undefined : strikes(p, at, Date.now()) || false)))]);
+}
+function drawAround() {
+  const box = $("around"); if (!box || !fc.data) return;
+  const r = nr.rain, b = nr.bolt, now = Date.now(), ice = icy(), line = (icon, title, more, cls) => el("div", { className: "tell" + (cls ? " " + cls : "") }, el("span", { "aria-hidden": "true" }, icon), el("div", {}, el("h3", {}, title), more.filter(Boolean).map((t) => el("p", {}, t.replace(/\.\.$/, ".")))));
+  const wet = r && (r.state === "now" ? line(ice ? "❄️" : "🌧️", T.rainNow(T.dbz(r.dbz), ice), [!r.moving ? T.cantTell : r.end === null ? T.goesOn : T.overAt(five(now + r.end * 6e4))], "on")
+    : r.state === "soon" ? line(ice ? "❄️" : "🌧️", (ice ? T.soonIce : T.soonIn)(Math.max(5, Math.round(r.start / 5) * 5)), [T.from2(five(now + r.start * 6e4), r.end === null ? "" : five(now + r.end * 6e4))], "on")
+    : line("🌂", (r.moving && r.until >= 50) || r.state === "clear" ? T.dryHour : T.nearest(miles(r.km), side(r.bearing)), [r.state === "clear" ? T.noRainNear : r.moving && r.until >= 50 ? T.nearest(miles(r.km), side(r.bearing)) : T.cantTell]));
+  const n = b && Math.round(b.miles), zap = b && (b.state === "danger" ? line("⚡", T.boltDanger(n), [T.goIn, T.stayIn(clock(Math.ceil((b.last + 30 * 6e4) / 6e4) * 6e4, fc.data.tz))], "bad") : b.state === "far" ? line("⚡", T.boltFar(n, side(b.bearing)), [T.thunder]) : line("⚡", T.boltNone, [T.thunder]));
+  box.replaceChildren(...[b && b.state === "danger" && zap, r === null ? el("p", { className: "dim", role: "status" }, T.loading) : r === false ? line("🌂", T.rainOff, []) : wet, b === false ? line("⚡", T.boltOff, [T.thunder]) : b && b.state !== "danger" && zap, r && el("p", { className: "dim small" }, T.basis(clock(r.t, fc.data.tz)).replace("..", "."))].filter(Boolean));
+}
+function myDay() {
+  const box = $("myday"), all = fc.data?.hours?.properties.periods, tz = fc.data?.tz; if (!box || !all) return;
+  const local = (t) => new Date(new Date(t).toLocaleString("en-US", { timeZone: tz })), dayOf = (t) => local(t).toDateString(), today = local(Date.now()).getHours() < 18, want = dayOf(Date.now() + (today ? 0 : 864e5));
+  const H = all.filter((p) => { const t = Date.parse(p.startTime), h = local(t).getHours(); return Date.parse(p.endTime) > Date.now() && dayOf(t) === want && h >= 7 && h < 21; })
+    .map((p) => ({ t: Date.parse(p.startTime), temp: p.temperature, rh: p.relativeHumidity?.value, wind: Math.max(0, ...(p.windSpeed || "0").match(/\d+/g).map(Number)), pop: p.probabilityOfPrecipitation?.value || 0, thunder: /tsra/.test(p.icon || ""), day: p.isDaytime }));
+  if (H.length < 3) return box.replaceChildren();
+  const d = plan(H), at = (t) => hourName(new Date(t).toISOString(), tz), warn = al.list?.some((a) => (a.start < H.at(-1).t + 36e5 && (a.end === null || a.end > H[0].t))), tips = [];
+  if (d.hi >= 103) tips.push(["🥵", T.danger]); else if (d.hi >= 92) tips.push(["💧", T.water]);
+  if (d.storm) tips.push(["⛈️", T.stormsDay(at(d.storm.from))]);
+  tips.push(d.wet ? ["☔", T.umbrella(d.wet.pop, at(d.wet.from), at(d.wet.to))] : d.pop >= 20 ? ["🌂", T.maybeWet(d.pop)] : ["🌂", T.noUmbrella]);
+  if (d.lo < 45) tips.push(["🧥", T.coat]); else if (d.lo < 60) tips.push(["🧥", d.hi >= 72 ? T.light : T.jacket]);
+  if (d.wind >= 20) tips.push(["💨", T.windy(d.wind)]);
+  box.replaceChildren(el("h2", {}, T.myDay(today)), el("div", { className: "card" }, warn && el("button", { className: "row heed", type: "button", onclick: () => open("alerts") }, el("span", {}, T.seeAlerts)),
+    el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
+    el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
+}
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) around(); }, 60e3);
 
 /* ---------- Alerts screen ---------- */
 const al = { list: null, at: 0, bad: false, turn: 0 };
@@ -358,6 +397,7 @@ async function loadAlerts() {
   } catch (e) { console.warn("Alerts:", e); if (mine !== al.turn) return; al.bad = true; if (Date.now() - al.at > 10 * 60e3) al.list = null; }
   const n = al.list?.length || 0, b = $("n-alerts"); b.hidden = !n; b.textContent = n;
   if (tab === "alerts") alerts();
+  if (tab === "forecast") myDay();
 }
 function alertCard(a, tz) {
   const time = (t) => `${lang === "es" ? "el " : ""}${day(t, tz, "long").replace(/^./, (c) => (lang === "es" ? c.toLowerCase() : c))}, ${clock(t, tz, true)}`, act = ACTIONS[a.event];

@@ -142,3 +142,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .stamp #badge{flex:none}
 @media(max-height:700px){.storming .deck .kinds span:has(.line){display:none}.storming .deck .key{margin-top:0}.storming #b-tilt{display:none}}
 @media(max-width:350px){.storming #clock{font-size:14px}}
+
+/* Around you now, and my day */
+.tell{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.tell:first-child{border:0;padding-top:2px}.tell>span{font-size:26px;line-height:1.15}.tell h3{font-size:18px;font-weight:800;line-height:1.25}.tell p{margin-top:2px;font-size:15.5px;color:#d8d8de}
+.tell.bad{margin:-15px -16px 4px;padding:14px 16px;border-radius:15px 15px 0 0;background:var(--red)}.tell.bad p{color:#fff;font-weight:600}.tell.on h3{color:#8fcbff}
+.facts.flat{margin:0;padding:0;border:0}.tips{margin-top:12px;padding-top:5px;border-top:1px solid var(--line)}.tips li{display:grid;grid-template-columns:28px 1fr;gap:9px;padding:6px 0;font-size:16px;line-height:1.35}.tips span{font-size:20px;line-height:1.15}
+.heed{margin:-4px 0 12px;padding:0 12px;border:0;border-radius:11px;background:#5c1010;font-weight:700;text-align:left}
