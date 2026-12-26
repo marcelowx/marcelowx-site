@@ -2,6 +2,7 @@
 @font-face{font-family:"Inter Display";font-weight:700;font-display:swap;src:url(/radar/fonts/inter-display-bold.woff2) format("woff2")}
 @font-face{font-family:"Inter Display";font-weight:800;font-display:swap;src:url(/radar/fonts/inter-display-extrabold.woff2) format("woff2")}
 @font-face{font-family:"Inter Display Bold";font-weight:700;src:url(/radar/fonts/inter-display-bold.woff2) format("woff2")} /* the same letters under the name the map asks for */
+@font-face{font-family:"Inter Display ExtraBold";src:url(/radar/fonts/inter-display-extrabold.woff2) format("woff2")}
 :root{color-scheme:dark;--red:#b30000;--hot:#ff3333;--dim:#bdbdc6;--ground:#050505;--card:#151519;--line:#2a2a31;--pad:16px;--tabs:calc(58px + env(safe-area-inset-bottom));--sys:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ground);color:#fff;font:400 16px/1.45 var(--sys);-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -24,6 +25,7 @@ iframe,[data-netlify-deploy-id]{display:none!important} /* the bar that the host
 .top h1{margin-top:3px;font-size:clamp(21px,6.2vw,30px);font-weight:800;line-height:1.12}
 .stamp{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:15px;font-weight:700;font-feature-settings:"tnum"}
 #badge{padding:1px 7px 2px;border-radius:4px;background:var(--red);font-size:12.5px;font-weight:800;text-transform:uppercase}
+#under{display:block;margin-top:2px;font-size:13.5px;font-weight:600;color:#d8d8de}
 #badge.late{background:#8a5a00}
 .side{position:absolute;z-index:2;right:12px;top:calc(100px + env(safe-area-inset-top));display:grid;gap:9px}
 .side button{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:rgba(10,10,12,.9)}
@@ -119,5 +121,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @media(min-width:800px){.deck{margin:0;inset:auto auto 14px 14px;width:440px}.top h1{font-size:32px}}
 @media(max-height:480px){.top{padding-bottom:10px}.top h1{font-size:18px}.side{grid-auto-flow:column;top:calc(10px + env(safe-area-inset-top))}.key{display:none}.deck{margin:0;width:400px;inset:auto auto 6px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:350px){.seg button{font-size:13px;letter-spacing:-.01em}}
+@media(max-width:350px){.seg button{font-size:13px;letter-spacing:-.01em}.now .big{font-size:62px}}
 @media(min-width:652px){.page .hours,.page .vids{margin-inline:auto;padding:0}}
+.key .kinds b{font-weight:700}.key .kinds i.line{width:18px;height:4px;border-radius:2px}

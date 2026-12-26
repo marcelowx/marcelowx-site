@@ -2,9 +2,11 @@
 export const TEXT = {
   en: {
     tabs: { map: "Map", forecast: "Forecast", alerts: "Alerts", marcelo: "Marcelo" },
-    quick: { site: "Local radar", us: "U.S. radar", sat: "Satellite" }, layers: "Layers", me: "My location", tilt: "Tilt the map", close: "Close",
+    quick: { site: "Local", us: "U.S.", sat: "Satellite", sfc: "Surface" }, quickLong: { site: "Local radar", us: "U.S. radar", sat: "Satellite", sfc: "Surface map" }, layers: "Layers", me: "My location", tilt: "Tilt the map", close: "Close",
     rain: "Rain", velocity: "Velocity", types: "Rain, hail or snow", total: "Storm total", mosaic: "U.S. Radar", geo: "Satellite", ir: "Infrared satellite",
     local: "Local radar", national: "U.S. radar", off: "Off", radar: "Radar", sat: "Satellite", geoB: "Real color", irB: "Infrared", extras: "On the map", warn: "Warnings", bolt: "Lightning", dots: "Radar sites", counties: "Counties",
+    sfc: "Surface map", fronts: "Fronts, highs and lows", stations: "Station reports", frontKinds: { cold: "Cold front", warm: "Warm front", stationary: "Stationary", occluded: "Occluded", trough: "Trough", squall: "Squall line", dry: "Dry line" }, stT: "Temperature", stD: "Dew point", stP: "Pressure",
+    analysis: "Fronts", ago: (m) => `Reported ${m} minutes ago`, cover: ["Clear", "Few clouds", "Scattered clouds", "Mostly cloudy", "Overcast", "Sky hidden"], gust: "Gusts", sfcFail: "The surface map isn't available right now.",
     live: "Live", late: "Delayed", play: "Play", pause: "Pause", time: "Time", latest: "Latest", min: "min", map: "Weather map",
     toward: "Toward radar", away: "Away", tops: "Cloud tops: warmer", colder: "colder, taller", inches: "in",
     kinds: { rain: "Rain", heavy: "Heavy rain", drops: "Big drops", hail: "Hail", graupel: "Graupel", wet: "Wet snow", snow: "Dry snow", ice: "Ice crystals", other: "Not weather" },
@@ -23,9 +25,11 @@ export const TEXT = {
   },
   es: {
     tabs: { map: "Mapa", forecast: "Pronóstico", alerts: "Alertas", marcelo: "Marcelo" },
-    quick: { site: "Radar local", us: "Radar EE. UU.", sat: "Satélite" }, layers: "Capas", me: "Mi ubicación", tilt: "Inclinar el mapa", close: "Cerrar",
+    quick: { site: "Local", us: "EE. UU.", sat: "Satélite", sfc: "Superficie" }, quickLong: { site: "Radar local", us: "Radar de EE. UU.", sat: "Satélite", sfc: "Mapa de superficie" }, layers: "Capas", me: "Mi ubicación", tilt: "Inclinar el mapa", close: "Cerrar",
     rain: "Lluvia", velocity: "Velocidad", types: "Lluvia, granizo o nieve", total: "Total de lluvia", mosaic: "Radar de EE. UU.", geo: "Satélite", ir: "Satélite infrarrojo",
     local: "Radar local", national: "Radar EE. UU.", off: "Apagado", radar: "Radar", sat: "Satélite", geoB: "Color real", irB: "Infrarrojo", extras: "En el mapa", warn: "Avisos", bolt: "Rayos", dots: "Radares", counties: "Condados",
+    sfc: "Mapa de superficie", fronts: "Frentes, altas y bajas", stations: "Estaciones", frontKinds: { cold: "Frente frío", warm: "Frente cálido", stationary: "Estacionario", occluded: "Ocluido", trough: "Vaguada", squall: "Línea de turbonada", dry: "Línea seca" }, stT: "Temperatura", stD: "Punto de rocío", stP: "Presión",
+    analysis: "Frentes", ago: (m) => `Reportado hace ${m} minutos`, cover: ["Despejado", "Pocas nubes", "Nubes dispersas", "Mayormente nublado", "Nublado", "Cielo oculto"], gust: "Ráfagas", sfcFail: "El mapa de superficie no está disponible por el momento.",
     live: "En vivo", late: "Atrasado", play: "Reproducir", pause: "Pausar", time: "Hora", latest: "Último", min: "min", map: "Mapa del tiempo",
     toward: "Hacia el radar", away: "Se aleja", tops: "Topes de nubes: más cálidos", colder: "más fríos y altos", inches: "pulg.",
     kinds: { rain: "Lluvia", heavy: "Lluvia fuerte", drops: "Gotas grandes", hail: "Granizo", graupel: "Nieve granulada", wet: "Nieve húmeda", snow: "Nieve seca", ice: "Cristales de hielo", other: "No es lluvia" },
