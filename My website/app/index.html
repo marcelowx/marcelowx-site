@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>MarceloWXTV Weather</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#050505" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MarceloWX" />
+  <link rel="manifest" href="/app/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="/favicon-32.png" />
+  <link rel="preconnect" href="https://opengeo.ncep.noaa.gov" crossorigin />
+  <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
+  <link rel="stylesheet" href="/app/app.css" />
+</head>
+<body>
+<main id="screens">
+  <section id="s-map" class="screen on" aria-labelledby="map-title">
+    <div id="map" role="application"></div>
+    <header class="top">
+      <p class="brand"><i></i><i></i><i></i>MarceloWXTV</p>
+      <h1 id="map-title"></h1>
+      <p class="stamp"><b id="badge" hidden></b><time id="clock"></time></p>
+    </header>
+    <div class="side">
+      <button id="b-layers" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8.5 12 14l9.5-5.5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+      <button id="b-me" type="button"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l8 2.5 2.5 8z"/></svg></button>
+      <button id="b-tilt" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10l4 11H3zM5 12.5h14M12 7v11"/></svg></button>
+    </div>
+    <div class="deck">
+      <button id="hop" class="pill" type="button" hidden></button>
+      <button id="count" class="pill" type="button" hidden></button>
+      <div class="panel">
+        <div id="quick" class="seg" role="group">
+          <button type="button" value="site"></button><button type="button" value="us"></button><button type="button" value="sat"></button>
+        </div>
+        <div id="play" class="play">
+          <button id="go" type="button"><svg viewBox="0 0 24 24"></svg></button>
+          <input id="time" type="range" min="0" max="1" value="1" step="1" />
+          <output id="ago" for="time"></output>
+        </div>
+        <div id="key" class="key"></div>
+      </div>
+    </div>
+    <p id="note" class="note" role="status" hidden></p>
+  </section>
+  <section id="s-forecast" class="screen page"></section>
+  <section id="s-alerts" class="screen page"></section>
+  <section id="s-marcelo" class="screen page"></section>
+</main>
+<nav id="tabs" class="tabs">
+  <button type="button" value="map" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.4 5.6"/></svg><span></span></button>
+  <button type="button" value="forecast"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3.6"/><path d="M8.5 1.8v1.4M1.8 8.5h1.4M3.8 3.8l1 1M13.2 3.8l-1 1M8 20h9.5a3.8 3.8 0 0 0 .4-7.6 5.4 5.4 0 0 0-10.3 1.1A3.3 3.3 0 0 0 8 20z"/></svg><span></span></button>
+  <button type="button" value="alerts"><svg viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2zM12 10v5M12 17.6v.4"/></svg><span></span><b id="n-alerts" hidden></b></button>
+  <button type="button" value="marcelo"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M4 21c.6-4.6 3.7-6.8 8-6.8s7.4 2.2 8 6.8"/></svg><span></span></button>
+</nav>
+<div id="shade" class="shade" hidden></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-top"><h2 id="sheet-title" tabindex="-1"></h2><button id="sheet-x" type="button"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div id="sheet-body"></div>
+</div>
+<noscript>This app needs JavaScript.</noscript>
+<script src="/radar/lib/maplibre-gl.js"></script>
+<script type="module" src="/app/app.js"></script>
+</body>
+</html>

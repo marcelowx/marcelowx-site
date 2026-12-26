@@ -1,0 +1,334 @@
+/* MarceloWXTV weather app: the four screens and the controls. The map is in map.js, the words in words.js. */
+import { TEXT, WARNINGS, EVENTS_ES, ACTIONS, SKY, WET } from "./words.js";
+import { KINDS, colorTable } from "./engine.js";
+import * as W from "./map.js";
+const { view, get } = W;
+
+const $ = (id) => document.getElementById(id);
+const HOME = "https://marcelowx.com"; // where links and pictures live once this runs as a phone app
+const keep = { read(k, d) { try { return JSON.parse(localStorage.getItem("mwx-app-" + k)) ?? d; } catch { return d; } }, write(k, v) { try { localStorage.setItem("mwx-app-" + k, JSON.stringify(v)); } catch { /* storage blocked */ } } };
+function el(tag, more = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(more)) if (v !== undefined && v !== null) k in n && k !== "style" ? (n[k] = v) : n.setAttribute(k, v);
+  n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
+  return n;
+}
+const art = (path) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = `<path d="${path}"/>`; return s; };
+
+/* ---------- Settings that stay on this phone ---------- */
+let lang = keep.read("lang", null) || (/^es/i.test(navigator.language) ? "es" : "en"), T = TEXT[lang], celsius = keep.read("celsius", false);
+const inPR = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/Puerto_Rico";
+let place = keep.read("place", null) || (inPR ? { name: "San Juan", lat: 18.4655, lon: -66.1057 } : { name: "Harlingen", lat: 26.1906, lon: -97.6961 });
+let places = [], tab = "map";
+const deg = (f) => (f === null || f === undefined || Number.isNaN(f) ? "–" : Math.round(celsius ? ((f - 32) * 5) / 9 : f) + "°");
+const loc = () => (lang === "es" ? "es-US" : "en-US");
+const caps = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const clock = (t, tz, zone) => { let s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", ...(zone ? { timeZoneName: "short" } : {}) }).format(t).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
+const day = (t, tz, style = "short") => caps(new Intl.DateTimeFormat(loc(), { timeZone: tz, weekday: style }).format(t).replace(".", ""));
+const eventName = (e) => (lang === "es" ? EVENTS_ES[e] || (WARNINGS[e] || [e])[0] : e);
+async function nws(url) { for (let go = 0; ; go++) { try { return await get(url, "json", 15e3); } catch (e) { if (go > 1 || /^Error: 404/.test(e)) throw e; await new Promise((r) => setTimeout(r, 700 * (go + 1))); } } }
+
+/* ---------- Sheet ---------- */
+let before = null;
+function sheet(title, ...kids) {
+  if ($("sheet").hidden) before = document.activeElement;
+  $("sheet-title").textContent = title; $("sheet-body").replaceChildren(...kids.flat().filter(Boolean));
+  $("sheet").classList.toggle("tall", title === T.pick); // leaves room for the keyboard
+  $("sheet").hidden = $("shade").hidden = false; $("sheet-body").scrollTop = 0; $("sheet-title").focus({ preventScroll: true });
+}
+function shut() { if ($("sheet").hidden) return; $("sheet").hidden = $("shade").hidden = true; before?.focus?.({ preventScroll: true }); }
+$("shade").onclick = $("sheet-x").onclick = shut;
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") shut();
+  if (e.key === "Tab" && !$("sheet").hidden) { const all = [...$("sheet").querySelectorAll("button,a,input")].filter((n) => n.offsetParent), i = all.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0).focus(); } }
+});
+
+/* ---------- Tabs ---------- */
+function open(name) {
+  tab = name; shut();
+  for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === "s-" + name);
+  for (const b of document.querySelectorAll("#tabs button")) b.value === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  view.awake = name === "map" && !!W.map; if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
+  if (name === "forecast") forecast(); if (name === "alerts") alerts(); if (name === "marcelo") marcelo();
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) open(b.value); };
+
+/* ---------- Map screen ---------- */
+function titles() {
+  const s = W.siteOf(view.site), name = s ? s[1] : "";
+  $("map-title").textContent = view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-pressed", b.value === view.mode); }
+  stamp();
+}
+function stamp() {
+  const list = W.frames(), f = list[view.i], last = list.at(-1), b = $("badge");
+  $("clock").textContent = f ? `${day(f.t)} ${clock(f.t, undefined, true)}` : "";
+  const under = W.satTime(); if (f && under) $("clock").textContent += ` · ${T.sat} ${clock(under)}`; // the satellite under the radar has its own time
+  const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
+  b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
+  const s = $("time"); s.max = Math.max(1, list.length - 1); s.value = view.i; s.disabled = list.length < 2;
+  s.style.setProperty("--p", (list.length > 1 ? (view.i / (list.length - 1)) * 100 : 100) + "%"); s.setAttribute("aria-valuetext", $("clock").textContent);
+  $("ago").textContent = !f ? "" : f === last ? T.latest : `−${Math.round((last.t - f.t) / 6e4)} ${T.min}`;
+  $("play").hidden = view.mode === "site" && view.product === "total";
+}
+function playButton() { $("go").setAttribute("aria-label", view.playing ? T.pause : T.play); $("go").firstElementChild.innerHTML = view.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'; }
+function note(text) { $("note").hidden = !text; $("note").textContent = text || ""; }
+function strip(colors) { // [r, g, b] at each of the points, left to right
+  const c = el("canvas", { width: colors.length, height: 1, "aria-hidden": "true" }), g = c.getContext("2d");
+  colors.forEach((k, x) => { g.fillStyle = `rgb(${k})`; g.fillRect(x, 0, 1, 1); });
+  return c;
+}
+function legend() {
+  const kind = view.mode === "us" ? "rain" : view.mode === "sat" ? view.sat : view.product, box = $("key"), ends = (...t) => el("div", { className: "ends" }, t.map((x) => el("span", {}, x)));
+  if (kind === "geo") return box.replaceChildren();
+  if (kind === "types") {
+    const seen = new Set();
+    return box.replaceChildren(el("div", { className: "kinds" }, KINDS.filter((k) => !seen.has(k[2]) && seen.add(k[2])).sort((a) => (a[2] === "other" ? 1 : -1)).map((k) => el("span", {}, el("i", { style: `background:rgb(${k[1]})` }), T.kinds[k[2]]))));
+  }
+  if (kind === "ir") return box.replaceChildren(strip([[60, 60, 60], [120, 120, 120], [185, 185, 185], [120, 215, 235], [20, 90, 170], [0, 60, 130], [0, 200, 60], [90, 230, 0], [240, 240, 0], [255, 110, 0], [225, 0, 0], [60, 0, 0]].flatMap((c) => Array(6).fill(c))), ends(T.tops, T.colder));
+  if (kind === "total") return box.replaceChildren(strip([[180, 180, 180], [150, 150, 150], [0, 255, 255], [0, 180, 180], [0, 255, 0], [30, 140, 30], [255, 0, 255], [170, 40, 160], [0, 0, 255], [80, 40, 130], [255, 255, 0], [255, 200, 0], [255, 160, 0], [255, 80, 0], [255, 0, 0], [170, 0, 0], [220, 130, 130], [255, 255, 255]]), ends("0.1", "1", "2", "3", "6", "9", "12", "15 " + T.inches));
+  const t = colorTable(kind), at = (i) => [...t.subarray(i * 4, i * 4 + 3)], wind = kind === "velocity";
+  box.replaceChildren(strip(Array.from({ length: 240 }, (_, x) => at(wind ? Math.max(2, Math.min(255, Math.round(129 + ((x / 119.5 - 1) * 80) / 1.11847))) : Math.round((15 + (x / 239) * 53 + 10) * 3)))),
+    wind ? ends("80", T.toward, "0 mph", T.away, "80") : ends("15", "25", "35", "45", "55", "65 dBZ"));
+}
+function counts() {
+  const [w, f] = W.inView(), c = $("count");
+  c.hidden = !w && !f; c.textContent = T.count(w, f);
+  const near = view.mode === "site" && W.map && W.nearest([W.map.getCenter().lng, W.map.getCenter().lat]), now = W.siteOf(view.site), at = W.map?.getCenter(), h = $("hop");
+  h.hidden = !(near && near[0] !== view.site && W.km([at.lng, at.lat], [now[3], now[4]]) > 230 && W.km([at.lng, at.lat], [near[3], near[4]]) < 260);
+  if (!h.hidden) { h.textContent = T.hop(near[1]); h.onclick = () => { view.site = near[0]; change(); }; }
+}
+function change() { note(); titles(); legend(); W.apply(); counts(); W.run(); keep.write("view", { mode: view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, dots: view.dots, counties: view.counties }); }
+function heard(what) {
+  if (what === "loading") { note(T.loading); stamp(); }
+  else if (what === "fail") note(T.fail);
+  else if (what === "frames") { if (W.frames().length) note(); titles(); W.run(); counts(); }
+  else if (what === "frame") stamp();
+  else { counts(); if (what === "warnings" && tab === "alerts") alerts(); }
+}
+$("quick").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.value === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
+  const was = view.mode; view.mode = b.value; view.i = 0;
+  if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat") view.sat = "off";
+  if (view.mode === "site") view.site = W.nearest(Object.values(W.map.getCenter()))[0];
+  if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
+  change();
+};
+$("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
+$("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
+$("b-tilt").onclick = (e) => { const up = W.map.getPitch() < 20; e.currentTarget.setAttribute("aria-pressed", up); W.map.easeTo({ pitch: up ? 58 : 0, duration: 800 }); };
+let me = null;
+const locate = () => new Promise((yes, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => yes({ lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4) }), no, { timeout: 12e3, maximumAge: 3e5 }) : no(Error("none")));
+$("b-me").onclick = async () => {
+  try {
+    const at = await locate(); setPlace({ name: "", ...at });
+    if (view.mode === "site") { view.site = W.nearest([at.lon, at.lat])[0]; change(); }
+    W.map.flyTo({ center: [at.lon, at.lat], zoom: 7.6 });
+  } catch { note(T.denied); setTimeout(() => $("note").textContent === T.denied && note(), 3500); }
+};
+function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); }
+
+$("b-layers").onclick = layers;
+function layers() {
+  const group = (title, list) => [el("h3", {}, title), el("div", { className: "opts" }, list.map(([words, on, act]) => el("button", { type: "button", "aria-pressed": String(!!on), onclick: () => { act(); change(); layers(); } }, words)))];
+  const local = (product) => () => { if (view.mode !== "site") { view.site = W.nearest(Object.values(W.map.getCenter()))[0]; if (view.mode === "sat") view.sat = "off"; view.mode = "site"; view.i = 0; if (W.map.getZoom() < 5.6) W.map.easeTo({ zoom: 6.6 }); } view.product = product; };
+  const sat = (kind) => () => { view.sat = kind; if (kind === "off" && view.mode === "sat") { view.mode = "us"; view.i = 0; } };
+  const at = $("sheet").hidden ? 0 : $("sheet-body").scrollTop, focus = [...$("sheet-body").querySelectorAll("button")].indexOf(document.activeElement);
+  sheet(T.layers,
+    group(T.local, ["rain", "velocity", "types", "total"].map((k) => [T[k], view.mode === "site" && view.product === k, local(k)])),
+    group(T.national, [[T.rain, view.mode === "us", () => { if (view.mode === "sat") view.sat = "off"; view.mode = "us"; view.i = 0; }]]),
+    group(T.sat, [[T.geoB, view.sat === "geo", sat("geo")], [T.irB, view.sat === "ir", sat("ir")], [T.off, view.sat === "off", sat("off")]]),
+    group(T.extras, [["bolt", "bolt"], ["warn", "warn"], ["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
+  $("sheet-body").scrollTop = at; if (focus >= 0) $("sheet-body").querySelectorAll("button")[focus]?.focus({ preventScroll: true });
+}
+function tapped(e) {
+  const near = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]];
+  const dot = view.dots && W.map.queryRenderedFeatures(near, { layers: ["dots"] })[0];
+  if (dot) { view.site = dot.properties.id; if (view.mode !== "site") { if (view.mode === "sat") view.sat = "off"; view.mode = "site"; view.i = 0; } return change(); }
+  const { lng, lat } = e.lngLat, v = W.valueAt([lng, lat]), warn = view.warn && W.map.queryRenderedFeatures(e.point, { layers: ["warn-fill"] }).map((f) => f.properties) || [];
+  const town = places.reduce((a, p) => { const k = W.km([p[1], p[2]], [lng, lat]); return k < a[0] ? [k, p] : a; }, [1e9, null]), name = town[0] < 60 ? town[1][0] : `${Math.abs(lat).toFixed(2)}° N, ${Math.abs(lng).toFixed(2)}° W`;
+  const seen = new Set(), cards = warn.filter((p) => !seen.has(p.event + p.ends) && seen.add(p.event + p.ends)).map((p) => alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text }, undefined));
+  const says = v === null ? null : v === 0 ? (view.product === "velocity" ? T.noMotion : T.noEcho) : v.dbz !== undefined ? [T.dbz(v.dbz), `${Math.round(v.dbz)} dBZ`] : v.mph !== undefined ? [T.wind(v.mph)] : [T.kinds[v.kind]];
+  sheet(name, says && (Array.isArray(says) ? [el("p", { className: "read" }, says[0]), says[1] && el("p", { className: "dim" }, says[1])] : el("p", {}, says)), cards,
+    el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
+}
+
+/* ---------- Places ---------- */
+function setPlace(p) { place = p; keep.write("place", p); if (W.map) pinMe(); fc.data = null; al.list = null; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
+const spot = (p) => ({ name: p[0], lat: p[2], lon: p[1] });
+function choosePlace() {
+  const list = el("div"), own = places.filter((p) => p[3] === 1), flat = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const row = (p, small) => el("button", { className: "row", type: "button", onclick: () => { shut(); setPlace(spot(p)); const s = W.nearest([p[1], p[2]])[0]; if (W.map) { W.map.jumpTo({ center: [p[1], p[2]] }); if (view.mode === "site" && s !== view.site) { view.site = s; titles(); W.apply(); } } } }, el("span", {}, p[0], small ? el("small", {}, small) : null));
+  const state = (s) => ({ TX: "Texas", PR: "Puerto Rico" })[s] || s;
+  const fill = (q) => {
+    if (!q) return list.replaceChildren(el("h3", {}, T.valley), ...own.filter((p) => p[5] === "TX").sort((a, b) => a[4] - b[4]).map((p) => row(p)), el("h3", {}, T.pr), ...own.filter((p) => p[5] === "PR").sort((a, b) => a[4] - b[4]).map((p) => row(p)));
+    const hits = own.filter((p) => flat(p[0]).includes(flat(q))).sort((a, b) => flat(b[0]).startsWith(flat(q)) - flat(a[0]).startsWith(flat(q)) || a[4] - b[4]).slice(0, 25);
+    list.replaceChildren(el("h3", {}, T.results), ...(hits.length ? hits.map((p) => row(p, state(p[5]))) : [el("p", {}, T.none)]));
+  };
+  const find = el("input", { className: "find", type: "search", placeholder: T.find, "aria-label": T.find, autocomplete: "off", oninput: (e) => fill(e.target.value.trim()) });
+  const said = el("p", { className: "dim small", role: "status" });
+  fill("");
+  sheet(T.pick, find, el("button", { className: "btn plain", type: "button", onclick: async () => { said.textContent = T.loading; try { const at = await locate(); shut(); setPlace({ name: "", ...at }); if (W.map) W.map.jumpTo({ center: [at.lon, at.lat] }); } catch { said.textContent = T.denied; } } }, T.mine), said, list);
+}
+const placeButton = () => el("button", { className: "where", type: "button", onclick: choosePlace }, el("span", {}, place.name || T.mine), art("M6 9l6 6 6-6"));
+
+/* ---------- Forecast screen ---------- */
+const fc = { data: null, at: 0, turn: 0 };
+function sky(p, night) { // the same rules as the 7-day forecast on the site
+  const codes = (p.icon || "").split("?")[0].split("/").slice(6).map((c) => c.split(",")[0]);
+  const c = codes.find((k) => /^(hurricane|tropical)/.test(k)) || codes.find((k) => /^tsra/.test(k)) || codes.find((k) => WET.test(k)) || codes.find((k) => k !== "fog") || codes[0] || "";
+  const windy = c.startsWith("wind_"), s = SKY[windy ? c.slice(5) : c], pop = p.probabilityOfPrecipitation?.value || 0;
+  if (!s) return ["🌡️", p.shortForecast || ""];
+  if (/^rain_showers/.test(c) && pop <= 20 && p.probabilityOfPrecipitation) return ["🌦️", lang === "es" ? "Aguaceros aislados" : "Isolated showers"];
+  if (windy && !night) return ["💨", lang === "es" ? "Ventoso" : "Windy"];
+  const clear = { "Sunny": ["🌙", "Clear", "Despejado"], "Mostly sunny": ["🌙", "Mostly clear", "Mayormente despejado"] }[s[1]], use = night && clear ? clear : s;
+  return [use[0], use[lang === "es" ? 2 : 1]];
+}
+const F = (q) => (q && q.value !== null ? (q.value * 9) / 5 + 32 : null);
+async function loadForecast() {
+  const mine = ++fc.turn, at = place;
+  const point = await nws(`https://api.weather.gov/points/${at.lat},${at.lon}`), p = point.properties;
+  const [week, hours, near] = await Promise.all([nws(p.forecast), nws(p.forecastHourly).catch(() => null), nws(p.observationStations + "?limit=5").catch(() => null)]);
+  let obs = null;
+  for (const s of (near?.features || []).slice(0, 5)) {
+    const o = await get(`https://api.weather.gov/stations/${s.properties.stationIdentifier}/observations/latest`, "json", 9e3).catch(() => null), q = o?.properties;
+    if (q && q.temperature?.value !== null && Date.now() - Date.parse(q.timestamp) < 2 * 36e5) { obs = { ...q, station: s.properties.name }; break; }
+  }
+  if (mine !== fc.turn) return;
+  if (!at.name) { const r = p.relativeLocation?.properties; if (r) { place = { ...at, name: r.city }; keep.write("place", place); } }
+  fc.data = { week, hours, obs, tz: p.timeZone, state: p.relativeLocation?.properties.state }; fc.at = Date.now();
+}
+const wrote = {}; // Marcelo's own words, from the home page of the site
+async function takes() {
+  if (!wrote[lang]) {
+    const doc = new DOMParser().parseFromString(await get(lang === "es" ? "/es/" : "/", "text"), "text/html"), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+    wrote[lang] = [...doc.querySelectorAll("[data-forecast]")].map((c) => { const t = c.querySelector(".fc-take"); return t && today <= t.dataset.until ? { id: c.dataset.region, name: c.querySelector("h3").textContent, text: [...t.querySelectorAll("p:not(.fc-by)")].map((p) => p.textContent.trim()), by: t.querySelector(".fc-by")?.textContent.trim() } : null; }).filter(Boolean);
+  }
+  return wrote[lang];
+}
+const takeCard = (t, title) => el("div", { className: "card take" }, el("h2", {}, title), t.text.map((p) => el("p", {}, p)), t.by && el("p", { className: "by" }, t.by));
+const areaOf = (state) => (state === "PR" ? "pr" : place.lat > 25.8 && place.lat < 26.8 && place.lon > -99.3 && place.lon < -97 ? "rgv" : "");
+async function forecast() {
+  const page = $("s-forecast");
+  if (!fc.data || Date.now() - fc.at > 15 * 60e3) {
+    if (!fc.data) page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), el("p", { className: "dim", role: "status" }, T.loading));
+    const was = place;
+    try { await loadForecast(); } catch (e) {
+      console.warn("Forecast:", e);
+      if (place !== was || fc.data) { if (!fc.data) return; }
+      else return page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), el("div", { className: "card" }, el("p", {}, /404/.test(e) ? T.abroad : T.down), el("button", { className: "btn", type: "button", onclick: forecast }, T.again)));
+    }
+  }
+  if (!fc.data) return; // another place was chosen meanwhile
+  const { week, hours, obs, tz, state } = fc.data, hour = (hours?.properties.periods || []).filter((p) => Date.parse(p.endTime) > Date.now()).slice(0, 24), first = hour[0] || week.properties.periods[0];
+  const temp = obs ? F(obs.temperature) : first.temperature, night = !first.isDaytime, s = sky(obs?.icon ? { icon: obs.icon } : first, night), feels = obs && (F(obs.heatIndex) ?? F(obs.windChill));
+  const mphOf = (q) => (q && q.value !== null ? Math.round(q.value * 0.621371) : null), DIR = (lang === "es" ? "N NE E SE S SO O NO" : "N NE E SE S SW W NW").split(" ");
+  const facts = [];
+  if (obs) {
+    if (feels !== null && Math.round(feels) !== Math.round(temp)) facts.push([T.feels, deg(feels)]);
+    const w = mphOf(obs.windSpeed), g = mphOf(obs.windGust); if (w !== null) facts.push([T.wnd, w < 1 ? T.calm : `${obs.windDirection?.value !== null ? DIR[Math.round(obs.windDirection.value / 45) % 8] + " " : ""}${w}${g > w ? `–${g}` : ""} mph`]);
+    if (obs.relativeHumidity?.value != null) facts.push([T.hum, Math.round(obs.relativeHumidity.value) + "%"]);
+    if (obs.dewpoint?.value != null) facts.push([T.dew, deg(F(obs.dewpoint))]);
+    if (obs.barometricPressure?.value) facts.push([T.pres, `${(obs.barometricPressure.value / 3386.39).toFixed(2)} inHg`]);
+    if (obs.visibility?.value != null) facts.push([T.vis, `${Math.min(10, obs.visibility.value / 1609.34).toFixed(obs.visibility.value < 4800 ? 1 : 0)} mi`]);
+  }
+  const lows = {}, P = week.properties.periods; P.forEach((p) => { if (!p.isDaytime) lows[p.endTime.slice(0, 10)] = p.temperature; });
+  const days = P.filter((p) => p.isDaytime).slice(0, 7);
+  const mark = page.scrollTop;
+  page.replaceChildren(
+    el("h1", { style: "font-size:inherit" }, placeButton()),
+    el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
+      facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
+    el("div", { id: "take-here" }),
+    ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
+    el("h2", {}, T.seven),
+    el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
+    el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
+  page.scrollTop = mark;
+  const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
+}
+const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
+
+/* ---------- Alerts screen ---------- */
+const al = { list: null, at: 0, bad: false, turn: 0 };
+const RED = /\bWarning$|^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i;
+const rank = (e) => e === "Tornado Warning" ? -1 : (/^(Tornado|Extreme Wind|Flash Flood|Tsunami|Hurricane|Storm Surge) Warning$/i.test(e) ? 0 : RED.test(e) ? 1 : /\bWatch$/i.test(e) ? 2 : 3);
+async function loadAlerts() {
+  const mine = ++al.turn;
+  try {
+    const a = await nws(`https://api.weather.gov/alerts/active?status=actual&point=${place.lat},${place.lon}`);
+    if (mine !== al.turn) return;
+    al.list = a.features.map((f) => f.properties).filter((p) => p.messageType !== "Cancel" && !/\bTest\b/i.test(p.event)).map((p) => {
+      const open = /-000000T0000Z\/?$/.test((p.parameters?.VTEC || [])[0] || "") && !p.ends;
+      return { event: p.event, start: Date.parse(p.onset || p.effective), end: open ? null : Date.parse(p.ends || p.expires), area: p.areaDesc, text: [p.description, p.instruction].filter(Boolean).join("\n\n") };
+    }).filter((a) => a.end === null || a.end > Date.now()).sort((a, b) => rank(a.event) - rank(b.event));
+    al.at = Date.now(); al.bad = false;
+  } catch (e) { console.warn("Alerts:", e); if (mine !== al.turn) return; al.bad = true; if (Date.now() - al.at > 10 * 60e3) al.list = null; }
+  const n = al.list?.length || 0, b = $("n-alerts"); b.hidden = !n; b.textContent = n;
+  if (tab === "alerts") alerts();
+}
+function alertCard(a, tz) {
+  const time = (t) => `${lang === "es" ? "el " : ""}${day(t, tz, "long").replace(/^./, (c) => (lang === "es" ? c.toLowerCase() : c))}, ${clock(t, tz, true)}`, act = ACTIONS[a.event];
+  const when = [a.start > Date.now() ? `${T.from} ${time(a.start)}.` : "", a.end === null ? T.further : `${T.until} ${time(a.end)}`].join(" ").trim();
+  return el("details", { className: "card alert", style: `--c:${WARNINGS[a.event] ? WARNINGS[a.event][1] : RED.test(a.event) ? "#ff3333" : /Watch$/.test(a.event) ? "#ffb020" : "#ffe14d"}` },
+    el("summary", {}, el("h3", {}, eventName(a.event)), el("p", {}, when), act && el("p", { className: "do" }, act[lang === "es" ? 1 : 0]), el("p", { className: "dim small" }, T.full)),
+    el("div", { className: "full", lang: "en" }, [a.area, a.text].filter(Boolean).join("\n\n")));
+}
+function alerts() {
+  const page = $("s-alerts"), list = al.list, now = W.warned.list, by = {};
+  for (const f of now || []) (by[f.properties.event] = by[f.properties.event] || []).push(f);
+  page.replaceChildren(...[el("h1", {}, T.tabs.alerts), placeButton(),
+    ...(list === null ? [el("div", { className: "card" }, al.bad ? [el("h3", {}, T.alertsDown), el("p", {}, T.alertsDownB), el("button", { className: "btn", type: "button", onclick: () => { al.bad = false; alerts(); loadAlerts(); } }, T.again)] : el("p", { role: "status" }, T.loading))]
+      : list.length ? list.map((a) => alertCard(a)) : [el("div", { className: "card" }, el("h3", {}, T.noAlerts), el("p", { className: "dim" }, T.noFor(place.name || T.mine)))]),
+    list && el("p", { className: "dim small", style: "margin-top:10px" }, T.checked(clock(al.at))),
+    el("h2", {}, T.onMap), el("p", { className: "dim small" }, T.onMapB),
+    el("div", { className: "card" }, now === null ? el("p", {}, T.loading) : now === false ? el("p", {}, T.alertsDown + ". " + T.alertsDownB) : !now.length ? el("p", {}, T.noMapWarn)
+      : Object.keys(by).sort((a, b) => rank(a) - rank(b)).map((e) => el("button", { className: "row", type: "button", style: `--c:${WARNINGS[e][1]}`, onclick: () => {
+        const b = new maplibregl.LngLatBounds(); by[e].forEach((f) => W.corners(f.geometry).forEach((c) => b.extend(c)));
+        if (view.mode === "site") { view.mode = "us"; view.i = 0; } view.warn = true; open("map"); change(); W.map.fitBounds(b, { padding: 60, maxZoom: 8 });
+      } }, el("i"), el("span", {}, `${eventName(e)}: ${by[e].length}`, el("small", {}, T.see)))))].filter(Boolean));
+}
+
+/* ---------- Marcelo screen ---------- */
+let videos = null;
+async function loadVideos() {
+  const doc = new DOMParser().parseFromString(await get("/youtube-shorts.xml", "text"), "application/xml"), NS = "http://www.youtube.com/xml/schemas/2015";
+  videos = [...doc.getElementsByTagName("entry")].map((e) => ({ id: e.getElementsByTagNameNS(NS, "videoId")[0]?.textContent.trim(), title: e.getElementsByTagName("title")[0]?.textContent.trim() })).filter((v) => /^[\w-]{11}$/.test(v.id)).slice(0, 8);
+}
+function marcelo() {
+  const row = (words, href) => el("a", { className: "row", href: new URL(href, HOME).href, target: "_blank", rel: "noopener" }, el("span", {}, words));
+  const pick = (list, on, act) => el("div", { className: "seg", role: "group" }, list.map(([v, w]) => el("button", { type: "button", "aria-pressed": String(v === on), onclick: () => act(v) }, w)));
+  const mine = el("div"), reel = el("div");
+  $("s-marcelo").replaceChildren(
+    el("div", { className: "who" }, el("img", { src: "/img/marcelo-portrait-400.webp", alt: "" }), el("div", {}, el("h1", {}, "Marcelo Rivera"), el("p", { className: "dim" }, T.bio))),
+    mine, reel, el("h2", {}, T.more),
+    el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
+    el("h2", {}, T.settings),
+    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); })),
+      el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; keep.write("celsius", v); marcelo(); }))),
+    el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
+  takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});
+  const showVideos = () => reel.replaceChildren(el("h2", {}, T.videos), el("div", { className: "vids" }, videos.map((v) => el("a", { href: "https://www.youtube.com/shorts/" + v.id, target: "_blank", rel: "noopener" }, el("img", { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: "", loading: "lazy" }), el("span", {}, v.title)))));
+  videos ? showVideos() : loadVideos().then(() => videos.length && showVideos()).catch(() => {});
+}
+
+/* ---------- Words that are always on screen, and the start ---------- */
+function words() {
+  document.documentElement.lang = lang;
+  for (const b of document.querySelectorAll("#tabs button")) b.querySelector("span").textContent = T.tabs[b.value];
+  for (const [id, k] of [["b-layers", "layers"], ["b-me", "me"], ["b-tilt", "tilt"], ["sheet-x", "close"], ["time", "time"], ["map", "map"]]) $(id).setAttribute("aria-label", T[k]);
+  playButton(); titles(); legend(); W.wordsOnMap(lang === "es"); if (W.map) counts();
+}
+(async () => {
+  const [p, r] = await Promise.all([get("/app/data/places.json"), get("/app/data/radars.json")]);
+  places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {}));
+  view.site = W.nearest([place.lon, place.lat])[0];
+  note(T.loading); words(); loadAlerts(); setInterval(() => document.hidden || loadAlerts(), 120e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadAlerts(); if (tab === "forecast") forecast(); } });
+  await Promise.race([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
+  try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
+  catch (e) { console.error(e); if (!W.map) return note(T.old); throw e; }
+  view.awake = tab === "map"; pinMe(); W.map.on("click", tapped);
+  window.APP = { map: W.map, view, change };
+})();
