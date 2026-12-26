@@ -162,8 +162,40 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/radar/" />
   </url>
   <url>
+    <loc>https://marcelowx.com/learn/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/learn/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/aprende/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/learn/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/aprende/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/learn/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/aprende/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/learn/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/free-forecast/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/free-forecast/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-gratis/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/free-forecast/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/pronostico-gratis/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/free-forecast/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-gratis/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/free-forecast/" />
+  </url>
+  <url>
     <loc>https://marcelowx.com/terms/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <priority>0.3</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/terms/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/terminos/" />
@@ -171,7 +203,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/terminos/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <priority>0.3</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/terms/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/terminos/" />
@@ -179,7 +211,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/security/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <priority>0.3</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/security/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/seguridad/" />
@@ -187,7 +219,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/seguridad/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <priority>0.3</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/security/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/seguridad/" />

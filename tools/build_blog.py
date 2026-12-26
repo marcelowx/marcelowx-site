@@ -24,6 +24,9 @@ from zoneinfo import ZoneInfo
 
 import climate
 import earthquakes
+import learn
+import storms
+import widget
 import forecast_pages
 import local_maps
 import national_map
@@ -48,9 +51,9 @@ T = {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
         "nav": [("Weather", [*forecast_links("en"), (radar.PATHS["en"], radar.MENU["en"]), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
-                ("Science", [("/#climate", "Climate Change"), ("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
+                ("Science", [("/#climate", "Climate Change"), *([(storms.PATHS["en"], storms.MENU["en"])] if storms.LAUNCHED else []), ("/earthquakes/", "Earthquakes"), (learn.PATHS["en"], learn.MENU["en"]), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
-                ("About", [("/#about", "About Marcelo"), ("/#services", "Services"), ("/#newsletter", "Newsletter"), ("/#contact", "Contact")])],
+                ("About", [("/#about", "About Marcelo"), ("/#services", "Services"), (widget.PATHS["en"], widget.MENU["en"]), ("/#newsletter", "Newsletter"), ("/#contact", "Contact")])],
         "menu": "Menu",
         "nav_label": "Main navigation",
         "tagline": "Bilingual Meteorologist · <span style=\"white-space: nowrap\">Rio Grande Valley &amp; Puerto Rico</span>",
@@ -79,9 +82,9 @@ T = {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
         "nav": [("Tiempo", [*forecast_links("es"), (radar.PATHS["es"], radar.MENU["es"]), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
-                ("Ciencia", [("/es/#climate", "Cambio climático"), ("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
+                ("Ciencia", [("/es/#climate", "Cambio climático"), *([(storms.PATHS["es"], storms.MENU["es"])] if storms.LAUNCHED else []), ("/es/temblores/", "Temblores"), (learn.PATHS["es"], learn.MENU["es"]), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
-                ("Sobre mí", [("/es/#about", "Quién soy"), ("/es/#services", "Servicios"), ("/es/#newsletter", "Boletín"), ("/es/#contact", "Contacto")])],
+                ("Sobre mí", [("/es/#about", "Quién soy"), ("/es/#services", "Servicios"), (widget.PATHS["es"], widget.MENU["es"]), ("/es/#newsletter", "Boletín"), ("/es/#contact", "Contacto")])],
         "menu": "Menú",
         "nav_label": "Navegación principal",
         "tagline": "Meteorólogo bilingüe · <span style=\"white-space: nowrap\">Valle del Río Grande y Puerto Rico</span>",
@@ -556,7 +559,8 @@ def build_sitemap(posts, forecast_dates):
     for area, updated in forecast_dates.items():
         for l in ("en", "es"):
             items.append(entry(forecast_pages.PATHS[area][l], forecast_pages.PATHS[area], updated, "0.9"))
-    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED)):
+    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED),
+                           *([(storms.PATHS, storms.UPDATED)] if storms.LAUNCHED else []), (learn.PATHS, learn.UPDATED), (widget.PATHS, widget.UPDATED)):
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, updated, "0.9"))
     for key, paths in LEGAL_PATHS.items():
@@ -585,11 +589,16 @@ def main():
         update_home_map(lang)
         build_static(emergency, lang, emergency.CHECKED, emergency.body(lang, fmt_date(emergency.CHECKED, lang)))
         build_static(earthquakes, lang, earthquakes.UPDATED, earthquakes.body(lang))
+        for mod in (*([storms] if storms.LAUNCHED else []), learn, widget):
+            build_static(mod, lang, mod.UPDATED, mod.body(lang))
         for key in LEGAL:
             build_legal(key, lang)
     forecast_pages.check()
     forecast_dates = {area: build_forecast(area, lang, posts) for area in forecast_pages.PATHS for lang in ("en", "es")}
     radar.build(SITE)
+    widget.build_box(SITE)
+    if storms.LAUNCHED:
+        storms.copy_data(SITE)
     national_map.write_proxy(SITE)
     climate.write_proxy(SITE)
     forecast_pages.write_proxy(SITE)
