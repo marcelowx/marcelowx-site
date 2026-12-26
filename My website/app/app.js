@@ -283,7 +283,7 @@ async function loadForecast() {
   const point = await nws(`https://api.weather.gov/points/${at.lat},${at.lon}`), p = point.properties;
   const [week, hours, near] = await Promise.all([nws(p.forecast), nws(p.forecastHourly).catch(() => null), nws(p.observationStations + "?limit=5").catch(() => null)]);
   let obs = null;
-  for (const s of (near?.features || []).slice(0, 5)) {
+  for (const s of (near?.features || []).filter((s) => !s.geometry || W.km(s.geometry.coordinates, [at.lon, at.lat]) < 40).slice(0, 5)) { // a station across the island says nothing about this town
     const o = await get(`https://api.weather.gov/stations/${s.properties.stationIdentifier}/observations/latest`, "json", 9e3).catch(() => null), q = o?.properties;
     if (q && q.temperature?.value !== null && Date.now() - Date.parse(q.timestamp) < 2 * 36e5) { obs = { ...q, station: s.properties.name }; break; }
   }
