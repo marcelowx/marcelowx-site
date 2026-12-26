@@ -112,7 +112,8 @@ const FRAG = `precision highp float;varying vec2 v;uniform sampler2D a,z,lut;uni
     float d,s=0.;
     if(raw>.5)d=texture2D(a,(floor(v*size)+.5)/size).r;
     else{
-      d=soft(a,v);if(fade<1.)d=mix(soft(z,v),d,fade);
+      if(raw>.1){vec2 o=1.5/size,h=(floor(v*size)+.5)/size;if(min(min(texture2D(a,h+vec2(o.x,0.)).r,texture2D(a,h-vec2(o.x,0.)).r),min(texture2D(a,h+vec2(0.,o.y)).r,texture2D(a,h-vec2(0.,o.y)).r))<.0037)discard;} // models: 0 = outside the model, so its edge is cut clean
+    d=soft(a,v);if(fade<1.)d=mix(soft(z,v),d,fade);
       vec2 e=2.2/size;
       s=(texture2D(a,v+vec2(e.x,0.)).r-texture2D(a,v-vec2(e.x,0.)).r)+(texture2D(a,v+vec2(0.,e.y)).r-texture2D(a,v-vec2(0.,e.y)).r);
     }

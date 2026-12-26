@@ -3,6 +3,7 @@
    Lightning: /api/flashes/ (netlify/functions/flashes.mjs). Warnings: api.weather.gov. No keys and no accounts. */
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
+import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
 
 const NWS = "https://opengeo.ncep.noaa.gov/geoserver/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -21,7 +22,7 @@ const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.t
 export const km = (a, b) => 111.2 * Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]);
 
 /* What is on: mode "site" (one radar), "us" (all radars) or "sat" (satellite alone). sat: "off", "geo", "ir", also under the radar */
-export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, dots: false, counties: true, fronts: false, stations: false, i: 0, playing: !CALM };
+export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
 export const radars = []; // [id, name, state, lon, lat]
 export const siteOf = (id) => radars.find((r) => r[0] === id);
 export const nearest = (at) => radars.reduce((a, b) => (km([b[3], b[4]], at) < km([a[3], a[4]], at) ? b : a));
@@ -107,23 +108,23 @@ const radarLayer = {
     this.quad = gl.createBuffer(); this.luts = {};
   },
   render(gl, args) {
-    const list = scans(), f = list[view.i], kind = view.product;
-    if (view.mode !== "site" || !f) return;
+    const isModel = view.mode === "model", list = isModel ? forecast.list : scans(), f = list[view.i], kind = isModel ? "model " + view.field : view.product;
+    if ((view.mode !== "site" && !isModel) || !f) return;
     gl.activeTexture(gl.TEXTURE0);
-    if (!this.luts[kind] || kind === "total") fill(gl, (this.luts[kind] = this.luts[kind] || gl.createTexture()), gl.RGBA, 256, 1, kind === "total" ? totals.table : colorTable(kind), gl.NEAREST);
+    if (!this.luts[kind] || kind === "total") fill(gl, (this.luts[kind] = this.luts[kind] || gl.createTexture()), gl.RGBA, 256, 1, kind === "total" ? totals.table : isModel ? modelTable(view.field) : colorTable(kind), gl.NEAREST);
     let sent = 0;
     for (const g of [f, ...list]) { // the scan on screen first, then one more per draw
       if (!g.fresh || !g.data || sent > 1) continue;
       fill(gl, (g.tex = gl.createTexture()), gl.LUMINANCE, g.w, g.h, g.data, gl.LINEAR); g.fresh = false; sent++;
     }
-    const [w, s, e, n] = boxOf(view.site).map((v, k) => (k % 2 ? (M - v) / (2 * M) : (v + M) / (2 * M)));
+    const [w, s, e, n] = (isModel ? modelBox() : boxOf(view.site)).map((v, k) => (k % 2 ? (M - v) / (2 * M) : (v + M) / (2 * M)));
     gl.useProgram(this.p);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([w, n, 0, 0, e, n, 1, 0, w, s, 0, 1, e, s, 1, 1]), gl.DYNAMIC_DRAW);
     this.at.forEach((a, k) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 16, k * 8); });
     gl.uniformMatrix4fv(this.u.m, false, args.defaultProjectionData.mainMatrix);
     [[f.tex, "a"], [f.tex, "z"], [this.luts[kind], "lut"]].forEach(([t, u], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.u[u], k); });
-    gl.uniform2f(this.u.size, f.w, f.h); gl.uniform1f(this.u.fade, 1); gl.uniform1f(this.u.raw, kind === "rain" ? 0 : 1);
+    gl.uniform2f(this.u.size, f.w, f.h); gl.uniform1f(this.u.fade, 1); gl.uniform1f(this.u.raw, isModel ? 0.25 : kind === "rain" ? 0 : 1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.at.forEach((a) => gl.disableVertexAttribArray(a));
@@ -131,6 +132,11 @@ const radarLayer = {
   },
 };
 export function valueAt([lon, lat]) { // what the radar sees at a point: null = outside or not on, 0 = nothing
+  if (view.mode === "model") {
+    const f = forecast.list[view.i], [w, s, e, n] = modelBox(), [x, y] = metres(lon, lat); if (!f || !f.data) return null;
+    const c = Math.floor(((x - w) / (e - w)) * f.w), r = Math.floor(((n - y) / (n - s)) * f.h), v = c < 0 || r < 0 || c >= f.w || r >= f.h ? 0 : f.data[r * f.w + c], F = FIELDS[view.field];
+    if (!v) return null; const x1 = F.code.get(v); return F.none !== undefined && x1 < (F.radar ? FLOOR : F.none) ? 0 : { field: view.field, value: x1 };
+  }
   const f = scans()[view.i];
   if (view.mode !== "site" || !f || !f.data || view.product === "total") return null;
   const [w, s, e, n] = boxOf(view.site), [x, y] = metres(lon, lat), c = Math.floor(((x - w) / (e - w)) * f.w), r = Math.floor(((n - y) / (n - s)) * f.h);
@@ -140,6 +146,58 @@ export function valueAt([lon, lat]) { // what the radar sees at a point: null = 
   if (view.product === "rain") return v < code(FLOOR) ? 0 : { dbz: v / 3 - 10 };
   if (view.product === "types") return { kind: KINDS[v - 1][2] };
   return v === 1 ? 0 : { mph: mph(v) };
+}
+
+/* ---------- Models: each hour is one picture of numbers (netlify/functions/model.mjs), drawn like the radar ---------- */
+export const forecast = { list: [], run: null, start: 0, key: "" };
+const modelBox = () => { const [w, s, e, n] = MODELS[view.model].box; return [...metres(w, s), ...metres(e, n)]; };
+export function modelTable(name) {
+  const f = FIELDS[name]; if (f.radar) return colorTable("rain");
+  const t = new Uint8Array(1024);
+  for (let i = 1; i < 256; i++) { const v = f.code.get(i), a = f.none === undefined ? 0.8 : v < f.none ? 0 : Math.min(0.86, 0.45 + (0.41 * (v - f.none)) / Math.max(f.none, (f.stops[1][0] - f.none) || 1)); t.set([...mixAt(f.stops, v), a * 255], i * 4); }
+  return t;
+}
+async function numbers(url) {
+  const blob = await get(url, "blob"), all = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), cut = all.indexOf(10), info = JSON.parse(new TextDecoder().decode(all.subarray(0, cut))), data = all.slice(cut + 1);
+  for (let y = 0, p = 0; y < info.h; y++) for (let x = 0, was = 0; x < info.w; x++, p++) was = data[p] = (data[p] + was) & 255; // sent as steps from point to point
+  return { ...info, data };
+}
+let modelJob = 0;
+export const covered = (model, [lon, lat]) => { const [w, s, e, n] = MODELS[model].cover; return lon > w && lon < e && lat > s && lat < n; };
+async function loadModel(first) {
+  const mine = ++modelJob, { model, field } = view, key = model + " " + field;
+  if (forecast.key !== key) { forecast.list.forEach(drop); forecast.list = []; forecast.key = key; view.i = 0; }
+  if (!forecast.list.length) { tell("loading"); map.getSource("mlines").setData(none()); map.getSource("mcenters").setData(none()); }
+  try {
+    const { run, start } = await get(`/api/model/${model}/latest`, "json", 20e3); if (mine !== modelJob) return;
+    if (forecast.run !== run) { forecast.list.forEach(drop); forecast.list = []; view.i = 0; }
+    forecast.run = run; forecast.start = start;
+    const missing = hoursOf(model, field).filter((h) => !forecast.list.some((f) => f.hour === h)); let bad = 0;
+    const next = async () => {
+      while (missing.length && mine === modelJob) {
+        const h = missing.shift();
+        const [f, l] = await Promise.all([numbers(`/api/model/${model}/${run}/${field}/${h}`).catch(() => null), FIELDS[field].lines ? get(`/api/model/${model}/${run}/lines-${FIELDS[field].lines}/${h}`, "json").catch(() => null) : null]);
+        if (mine !== modelJob) return;
+        if (!f) { bad++; continue; }
+        const list = forecast.list, was = list[view.i]; list.push({ t: f.valid, hour: h, id: h, w: f.w, h: f.h, data: f.data, fresh: true, lines: l }); list.sort((a, b) => a.t - b.t); view.i = Math.max(0, list.indexOf(was));
+        modelLines(); tell("frames"); map.triggerRepaint();
+      }
+    };
+    await Promise.all([next(), next(), next(), next()]);
+    if (mine === modelJob && !forecast.list.length) throw Error(bad + " maps failed");
+  } catch (e) { console.warn("Model:", key, e); if (mine === modelJob && !forecast.list.length) { tell("fail"); setTimeout(() => mine === modelJob && view.mode === "model" && loadModel(first), 20e3); } }
+}
+const asLines = (l) => ({ type: "FeatureCollection", features: (l?.lines || []).map(([v, c]) => ({ type: "Feature", properties: { v: String(v), bold: v % 20 === 0 ? 1 : 0 }, geometry: { type: "LineString", coordinates: c } })) });
+const asCenters = (l) => ({ type: "FeatureCollection", features: (l?.centers || []).map(([x, y, v, k]) => ({ type: "Feature", properties: { n: k, mb: v, rank: k === "H" ? -v : v - 2030 }, geometry: { type: "Point", coordinates: [x, y] } })) });
+function modelLines() { const f = forecast.list[view.i]; if (f) { map.getSource("mlines").setData(asLines(f.lines)); map.getSource("mcenters").setData(asCenters(f.lines)); } }
+export const isobars = { at: 0, key: "" };
+async function loadIsobars() { // for the surface map: the newest GFS run, at the hour that is closest to now
+  try {
+    const { run, start } = await get("/api/model/gfs/latest", "json", 20e3), h = Math.max(0, Math.min(120, Math.round((Date.now() - start) / 36e5))), key = run + " " + h;
+    if (key === isobars.key && isobars.data) return view.isobars && view.mode !== "model" && map.getSource("mlines").setData(isobars.data);
+    const l = await get(`/api/model/gfs/${run}/lines-mslp/${h}`, "json"); Object.assign(isobars, { key, at: l.valid, data: asLines(l) });
+    if (view.isobars && view.mode !== "model") { map.getSource("mlines").setData(isobars.data); map.getSource("mcenters").setData(none()); tell("surface"); }
+  } catch (e) { console.warn("Isobars:", e); }
 }
 
 /* ---------- All radars together: the NWS mosaics, tile by tile, in the app's colours ---------- */
@@ -232,7 +290,7 @@ const bolts = {
     this.at = gl.getAttribLocation(this.p, "p"); this.spots = gl.createBuffer();
   },
   render(gl, args) {
-    if (!view.bolt) return;
+    if (!view.bolt || view.mode === "model") return; // what is happening now doesn't go on a forecast
     const px = Math.min(25, Math.max(11, 13 + (map.getZoom() - 6.6) * 4)), t = (endOf() - flash.t0) / 1e3;
     pickBolts(t, px * 1.2);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.spots);
@@ -301,8 +359,9 @@ async function loadWarnings() {
   } catch (e) { console.warn("Warnings:", e); if (!warned.list) warned.list = false; }
   drawWarnings(); tell("warnings");
 }
-const drawWarnings = () => map.getSource("warnings")?.setData(view.warn && warned.list ? { type: "FeatureCollection", features: warned.list } : none());
+const drawWarnings = () => map.getSource("warnings")?.setData(view.warn && view.mode !== "model" && warned.list ? { type: "FeatureCollection", features: warned.list } : none());
 export function inView() { // warnings and flashes on the part of the map on screen
+  if (view.mode === "model") return [0, 0];
   const b = map.getBounds(), [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], t = (endOf() - flash.t0) / 1e3;
   const W = !view.warn || !warned.list ? 0 : warned.list.filter((f) => { const c = corners(f.geometry), x = c.map((p) => p[0]), y = c.map((p) => p[1]); return Math.min(...x) < e && Math.max(...x) > w && Math.min(...y) < n && Math.max(...y) > s; }).length;
   let F = 0;
@@ -386,11 +445,11 @@ async function loadSurface() {
 }
 
 /* ---------- The loop, whatever is in it ---------- */
-export const frames = () => (view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : reels.sat.list);
+export const frames = () => (view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : reels.sat.list);
 export function show(i) {
   const list = frames(); if (!list.length) return;
   view.i = (i + list.length) % list.length;
-  if (view.mode === "us") showReel("mosaic", view.i); else if (view.mode === "sat") showReel("sat", view.i);
+  if (view.mode === "us") showReel("mosaic", view.i); else if (view.mode === "sat") showReel("sat", view.i); else if (view.mode === "model") modelLines();
   map.triggerRepaint(); tell("frame");
 }
 let timer = 0;
@@ -408,16 +467,19 @@ export function apply(first = true) { // reads "view" and loads what it asks for
   if (view.mode !== "site") job++;
   if (view.mode === "sat" && view.sat === "off") view.sat = "geo";
   if (first && view.mode === "sat") clearSat();
-  if (view.mode === "site") loadSite(first); else if (view.mode === "us") loadMosaic(first);
+  if (view.mode !== "model") { modelJob++; if (first) { map.getSource("mcenters").setData(none()); map.getSource("mlines").setData((view.isobars && isobars.data) || none()); } }
+  if (view.mode === "model") loadModel(first); else if (view.mode === "site") loadSite(first); else if (view.mode === "us") loadMosaic(first);
   if (first && view.mode !== "sat") view.sat === "off" ? clearSat() : loadSat(first); else if (view.sat !== "off") loadSat(first);
   marks(); map.triggerRepaint();
 }
 export function marks() {
   const on = (id, yes) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", yes ? "visible" : "none");
   on("dots", view.dots); on("dot-names", view.dots); on("county", view.counties);
-  for (const id of ["front-under", "front", "front-stationary", "front-dash", "front-marks", "centers"]) on(id, view.fronts);
-  for (const id of ["st-barb", "st-sky", "st-t", "st-d", "st-p"]) on(id, view.stations);
+  const fronts = view.fronts && view.mode !== "model", stations = view.stations && view.mode !== "model";
+  for (const id of ["front-under", "front", "front-stationary", "front-dash", "front-marks", "centers"]) on(id, fronts);
+  for (const id of ["st-barb", "st-sky", "st-t", "st-d", "st-p"]) on(id, stations);
   if (view.fronts || view.stations) loadSurface();
+  const live = view.mode !== "model"; if (live) { if (view.isobars) loadIsobars(); else map.getSource("mlines").setData(none()); }
   map.setPaintProperty("dots", "circle-color", ["case", ["==", ["get", "id"], view.mode === "site" ? view.site : ""], "#ff3333", "#fff"]);
   drawWarnings(); loadFlashes(); map.triggerRepaint();
 }
@@ -442,6 +504,7 @@ function surfaceLayers(F, halo) {
     { id: "front-dash", type: "line", source: "fronts", filter: ["match", ["get", "kind"], ["trough", "squall"], true, false], layout: { ...off }, paint: { "line-color": color, "line-width": width, "line-dasharray": [3, 2] } },
     { id: "front-marks", type: "symbol", source: "fronts", filter: ["match", ["get", "kind"], ["trough", "squall"], false, true], layout: { ...off, "symbol-placement": "line", "symbol-spacing": 46, "icon-image": ["concat", "front ", ["get", "kind"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.85, 7, 1.25], "icon-rotation-alignment": "map", "icon-keep-upright": false, "icon-allow-overlap": true, "icon-ignore-placement": true } },
     { id: "centers", type: "symbol", source: "centers", layout: { ...off, "text-field": ["format", ["get", "n"], { "text-font": ["literal", ["Inter Display ExtraBold"]], "font-scale": 2.3, "text-color": ["match", ["get", "n"], "H", "#5aa2ff", "#ff5a4f"] }, "\n", {}, ["to-string", ["get", "mb"]], {}], "text-font": F, "text-size": 14, "text-line-height": 1.05, "text-padding": 0, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
+    { id: "mcenters", type: "symbol", source: "mcenters", layout: { "text-field": ["format", ["get", "n"], { "text-font": ["literal", ["Inter Display ExtraBold"]], "font-scale": 2.3, "text-color": ["match", ["get", "n"], "H", "#5aa2ff", "#ff5a4f"] }, "\n", {}, ["to-string", ["get", "mb"]], {}], "text-font": F, "text-size": 14, "text-line-height": 1.05, "text-padding": 0, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
   ];
 }
 export async function start({ el, at, zoom, es, places, on }) {
@@ -457,7 +520,7 @@ export async function start({ el, at, zoom, es, places, on }) {
       sources: {
         base: { type: "raster", tileSize: 256, maxzoom: 8, tiles: [GIBS + "BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"] },
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
-        fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() },
+        mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
         towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
@@ -471,11 +534,13 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "warn-fill", type: "fill", source: "warnings", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } },
         { id: "warn-case", type: "line", source: "warnings", paint: { "line-color": "#000", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 6.5, 5.5], "line-opacity": 0.85 }, layout: { "line-join": "round" } },
         { id: "warn-line", type: "line", source: "warnings", paint: { "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6.5, 2.8] }, layout: { "line-join": "round" } },
+        { id: "iso", type: "line", source: "mlines", layout: { "line-join": "round" }, paint: { "line-color": "rgba(255,255,255,.88)", "line-width": ["interpolate", ["linear"], ["zoom"], 3, ["case", ["==", ["get", "bold"], 1], 1.9, 1.1], 7, ["case", ["==", ["get", "bold"], 1], 2.8, 1.8]] } },
         { id: "seas", type: "symbol", source: "seas", filter: ["all", ["<=", ["get", "z"], ["zoom"]], [">", ["+", ["get", "z"], 3.4], ["zoom"]]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 15, "text-letter-spacing": 0.05 }, paint: { "text-color": "#bfe0f7", "text-halo-color": "rgba(0,20,36,.8)", "text-halo-width": 1.4 } },
         { id: "dots", type: "circle", source: "dots", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 7, 8], "circle-color": "#fff", "circle-stroke-color": "#000", "circle-stroke-width": 2 } },
         { id: "dot-names", type: "symbol", source: "dots", minzoom: 4.6, layout: { visibility: "none", "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-offset": [0, -1.2] }, paint: { "text-color": "#fff", ...halo } },
         { id: "town-dots", type: "circle", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], paint: { "circle-radius": 3, "circle-color": "#b30000", "circle-stroke-color": "#fff", "circle-stroke-width": 1.6 } },
         { id: "towns", type: "symbol", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 15], "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.55, "text-padding": 5, "symbol-sort-key": ["get", "z"] }, paint: { "text-color": "#fff", ...halo } },
+        { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
         ...surfaceLayers(F, halo),
       ],
     },

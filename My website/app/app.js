@@ -1,6 +1,7 @@
 /* MarceloWXTV weather app: the four screens and the controls. The map is in map.js, the words in words.js. */
 import { TEXT, WARNINGS, EVENTS_ES, ACTIONS, SKY, WET } from "./words.js";
 import { KINDS, colorTable } from "./engine.js";
+import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
 const { view, get } = W;
 
@@ -57,20 +58,24 @@ $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) open(b
 const sfc = () => view.mode === "us" && view.fronts && view.stations; // the surface map: fronts and stations over the U.S. radar
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  $("map-title").textContent = view.mode === "model" ? `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
   for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (sfc() ? "sfc" : view.mode))); }
+  $("mrow").hidden = view.mode !== "model"; for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
+  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
 function stamp() {
   const list = W.frames(), f = list[view.i], last = list.at(-1), b = $("badge");
   $("clock").textContent = f ? `${day(f.t)} ${clock(f.t, undefined, true)}` : "";
-  const under = W.satTime(), an = view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`].filter(Boolean).join(" · ");
+  const isModel = view.mode === "model", run = isModel && f && W.forecast.start;
+  const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, !isModel && view.isobars && W.isobars.at && `${T.isobars}: ${clock(W.isobars.at, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${day(run)} ${clock(run, undefined, true)}`].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
+  if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
   const s = $("time"); s.max = Math.max(1, list.length - 1); s.value = view.i; s.disabled = list.length < 2;
   s.style.setProperty("--p", (list.length > 1 ? (view.i / (list.length - 1)) * 100 : 100) + "%"); s.setAttribute("aria-valuetext", $("clock").textContent);
-  $("ago").textContent = !f ? "" : f === last ? T.latest : `−${Math.round((last.t - f.t) / 6e4)} ${T.min}`;
+  $("ago").textContent = !f ? "" : isModel ? (f.hour < 48 ? `+${f.hour} h` : `+${(f.hour / 24).toFixed(f.hour % 24 ? 1 : 0)} d`) : f === last ? T.latest : `−${Math.round((last.t - f.t) / 6e4)} ${T.min}`;
   $("play").hidden = view.mode === "site" && view.product === "total";
 }
 function playButton() { $("go").setAttribute("aria-label", view.playing ? T.pause : T.play); $("go").firstElementChild.innerHTML = view.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'; }
@@ -81,8 +86,13 @@ function strip(colors) { // [r, g, b] at each of the points, left to right
   return c;
 }
 function legend() {
+  if (view.mode === "model" && !FIELDS[view.field].radar) {
+    const f = FIELDS[view.field], t = W.modelTable(view.field), [a, b] = f.scale, c = celsius && f.unit === "°", at = (v) => { const i = Math.max(1, Math.min(255, f.code.put(v))) * 4; return [...t.subarray(i, i + 3)]; };
+    const root = view.field === "rain6" || view.field === "total"; // little rain needs more room on the scale
+    return $("key").replaceChildren(strip(Array.from({ length: 240 }, (_, x) => { const k = x / 239; return at(root ? (Math.sqrt(a) + k * (Math.sqrt(b) - Math.sqrt(a))) ** 2 : a + k * (b - a)); })), el("div", { className: "ends" }, f.ends.map((e) => el("span", {}, c ? deg(+e.replace("−", "-").replace("°", "")).replace("-", "−") : e))));
+  }
   if (sfc()) return $("key").replaceChildren(el("div", { className: "kinds" }, ["cold", "warm", "stationary", "occluded", "trough"].map((k) => el("span", {}, el("i", { className: "line", style: `background:${k === "stationary" ? `linear-gradient(90deg,${W.FRONTS.cold} 50%,${W.FRONTS.warm} 50%)` : W.FRONTS[k]}` }), T.frontKinds[k])), [["stT", "#ff9d8a"], ["stD", "#7dea8f"], ["stP", "#ffe08a"]].map(([k, c]) => el("span", {}, el("b", { style: `color:${c}` }, k === "stP" ? "249" : k === "stT" ? "61" : "45"), T[k]))));
-  const kind = view.mode === "us" ? "rain" : view.mode === "sat" ? view.sat : view.product, box = $("key"), ends = (...t) => el("div", { className: "ends" }, t.map((x) => el("span", {}, x)));
+  const kind = view.mode === "us" || view.mode === "model" ? "rain" : view.mode === "sat" ? view.sat : view.product, box = $("key"), ends = (...t) => el("div", { className: "ends" }, t.map((x) => el("span", {}, x)));
   if (kind === "geo") return box.replaceChildren();
   if (kind === "types") {
     const seen = new Set();
@@ -102,7 +112,7 @@ function counts() {
   if (!h.hidden) { h.textContent = T.hop(near[1]); h.onclick = () => { view.site = near[0]; change(); }; }
 }
 function change() { note(); titles(); legend(); W.apply(); counts(); W.run(); remember(); }
-const remember = () => keep.write("view", { mode: view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations });
+const remember = () => keep.write("view", { mode: view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations, isobars: view.isobars, model: view.model, field: view.field });
 function heard(what) {
   if (what === "loading") { note(T.loading); stamp(); }
   else if (what === "fail") note(T.fail);
@@ -114,14 +124,23 @@ function heard(what) {
 $("quick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const wanted = b.value === "sfc" ? "us" : b.value, wasSfc = sfc();
-  if (b.value === "sfc" || wasSfc) { if (b.value === "sfc" && wasSfc) return; view.fronts = view.stations = b.value === "sfc"; if (wanted === view.mode) { if (b.value === "sfc" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); titles(); legend(); W.marks(); counts(); return remember(); } }
+  if (b.value === "sfc" || wasSfc) { if (b.value === "sfc" && wasSfc) return; view.fronts = view.stations = view.isobars = b.value === "sfc"; if (wanted === view.mode) { if (b.value === "sfc" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); titles(); legend(); W.marks(); counts(); return remember(); } }
   if (wanted === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
   const was = view.mode; view.mode = wanted; view.i = 0;
-  if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat") view.sat = "off";
+  if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat" || view.mode === "model") view.sat = "off";
+  if (view.mode === "model") { if (!W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "gfs" ? 4 : 5 }); return; }
   if (view.mode === "site") view.site = W.nearest(Object.values(W.map.getCenter()))[0];
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
   change();
 };
+function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "gfs" ? "rain6" : "refl"; }
+$("mseg").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b || b.value === view.model) return;
+  if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr) { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
+  pickModel(b.value); change();
+};
+$("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${MODELS[view.model].name}: ${T[view.model + "Is"]}. ${T.modelNote}`),
+  el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, T.about2[k])))));
 $("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
 $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
 $("b-tilt").onclick = (e) => { const up = W.map.getPitch() < 20; e.currentTarget.setAttribute("aria-pressed", up); W.map.easeTo({ pitch: up ? 58 : 0, duration: 800 }); };
@@ -139,14 +158,14 @@ function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div",
 $("b-layers").onclick = layers;
 function layers() {
   const group = (title, list) => [el("h3", {}, title), el("div", { className: "opts" }, list.map(([words, on, act]) => el("button", { type: "button", "aria-pressed": String(!!on), onclick: () => { act(); change(); layers(); } }, words)))];
-  const local = (product) => () => { if (view.mode !== "site") { view.site = W.nearest(Object.values(W.map.getCenter()))[0]; if (view.mode === "sat") view.sat = "off"; view.mode = "site"; view.i = 0; if (W.map.getZoom() < 5.6) W.map.easeTo({ zoom: 6.6 }); } view.product = product; };
-  const sat = (kind) => () => { view.sat = kind; if (kind === "off" && view.mode === "sat") { view.mode = "us"; view.i = 0; } };
+  const local = (product) => () => { if (view.mode !== "site") { view.site = W.nearest(Object.values(W.map.getCenter()))[0]; view.sat = view.mode === "sat" ? "off" : view.sat; view.mode = "site"; view.i = 0; if (W.map.getZoom() < 5.6) W.map.easeTo({ zoom: 6.6 }); } view.product = product; };
+  const sat = (kind) => () => { view.sat = kind; if (view.mode === "model" && kind !== "off") { view.mode = "sat"; view.i = 0; } if (kind === "off" && view.mode === "sat") { view.mode = "us"; view.i = 0; } };
   const at = $("sheet").hidden ? 0 : $("sheet-body").scrollTop, focus = [...$("sheet-body").querySelectorAll("button")].indexOf(document.activeElement);
   sheet(T.layers,
     group(T.local, ["rain", "velocity", "types", "total"].map((k) => [T[k], view.mode === "site" && view.product === k, local(k)])),
     group(T.national, [[T.rain, view.mode === "us", () => { if (view.mode === "sat") view.sat = "off"; view.mode = "us"; view.i = 0; }]]),
     group(T.sat, [[T.geoB, view.sat === "geo", sat("geo")], [T.irB, view.sat === "ir", sat("ir")], [T.off, view.sat === "off", sat("off")]]),
-    group(T.extras, [["fronts"], ["stations"], ["bolt", "bolt"], ["warn", "warn"], ["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
+    group(T.extras, [["fronts"], ["stations"], ["isobars"], ["bolt", "bolt"], ["warn", "warn"], ["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
   $("sheet-body").scrollTop = at; if (focus >= 0) $("sheet-body").querySelectorAll("button")[focus]?.focus({ preventScroll: true });
 }
 const DIRS = () => (lang === "es" ? "N NE E SE S SO O NO" : "N NE E SE S SW W NW").split(" ");
@@ -163,15 +182,17 @@ function stationCard(id) {
     el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))),
     el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: near[0] < 12 ? near[1][0] : "", lat, lon }); open("forecast"); } }, T.here));
 }
+const modelSays = ({ field, value }) => field === "refl" ? `${Math.round(value)} dBZ` : field === "temp" || field === "dew" ? deg(value) : field === "gust" ? `${Math.round(value)} mph` : field === "cape" ? `${Math.round(value / 50) * 50} J/kg` : field === "upper" ? `${Math.round(value)} × 10⁻⁵ /s` : `${value < 0.095 ? value.toFixed(2) : value.toFixed(1)} ${T.inches}`;
 function tapped(e) {
   const near = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]];
-  const dot = view.dots && W.map.queryRenderedFeatures(near, { layers: ["dots"] })[0];
+  const dot = view.dots && view.mode !== "model" && W.map.queryRenderedFeatures(near, { layers: ["dots"] })[0];
   if (dot) { view.site = dot.properties.id; if (view.mode !== "site") { if (view.mode === "sat") view.sat = "off"; view.mode = "site"; view.i = 0; } return change(); }
-  const st = view.stations && W.map.queryRenderedFeatures([[e.point.x - 20, e.point.y - 20], [e.point.x + 20, e.point.y + 20]], { layers: ["st-sky"] }).sort((a, b) => W.km(a.geometry.coordinates, e.lngLat.toArray()) - W.km(b.geometry.coordinates, e.lngLat.toArray()))[0];
+  const st = view.stations && view.mode !== "model" && W.map.queryRenderedFeatures([[e.point.x - 20, e.point.y - 20], [e.point.x + 20, e.point.y + 20]], { layers: ["st-sky"] }).sort((a, b) => W.km(a.geometry.coordinates, e.lngLat.toArray()) - W.km(b.geometry.coordinates, e.lngLat.toArray()))[0];
   if (st) return stationCard(st.properties.id);
   const { lng, lat } = e.lngLat, v = W.valueAt([lng, lat]), warn = view.warn && W.map.queryRenderedFeatures(e.point, { layers: ["warn-fill"] }).map((f) => f.properties) || [];
   const town = places.reduce((a, p) => { const k = W.km([p[1], p[2]], [lng, lat]); return k < a[0] ? [k, p] : a; }, [1e9, null]), name = town[0] < 60 ? town[1][0] : `${Math.abs(lat).toFixed(2)}° N, ${Math.abs(lng).toFixed(2)}° W`;
   const seen = new Set(), cards = warn.filter((p) => !seen.has(p.event + p.ends) && seen.add(p.event + p.ends)).map((p) => alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text }, undefined));
+  if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (/^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
   const says = v === null ? null : v === 0 ? (view.product === "velocity" ? T.noMotion : T.noEcho) : v.dbz !== undefined ? [T.dbz(v.dbz), `${Math.round(v.dbz)} dBZ`] : v.mph !== undefined ? [T.wind(v.mph)] : [T.kinds[v.kind]];
   sheet(name, says && (Array.isArray(says) ? [el("p", { className: "read" }, says[0]), says[1] && el("p", { className: "dim" }, says[1])] : el("p", {}, says)), cards,
     el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
@@ -329,7 +350,7 @@ function marcelo() {
     el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
     el("h2", {}, T.settings),
     el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); })),
-      el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) W.drawSurface(); marcelo(); }))),
+      el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) W.drawSurface(); legend(); marcelo(); }))),
     el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
   takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});
   const showVideos = () => reel.replaceChildren(el("h2", {}, T.videos), el("div", { className: "vids" }, videos.map((v) => el("a", { href: "https://www.youtube.com/shorts/" + v.id, target: "_blank", rel: "noopener" }, el("img", { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: "", loading: "lazy" }), el("span", {}, v.title)))));
@@ -347,10 +368,11 @@ function words() {
   const [p, r] = await Promise.all([get("/app/data/places.json"), get("/app/data/radars.json")]);
   places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); W.surface.celsius = celsius;
   view.site = W.nearest([place.lon, place.lat])[0];
+  if (view.mode === "model" && !W.covered(view.model, [place.lon, place.lat])) pickModel("gfs");
   note(T.loading); words(); loadAlerts(); setInterval(() => document.hidden || loadAlerts(), 120e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadAlerts(); if (tab === "forecast") forecast(); } });
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
-  try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
+  try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
   catch (e) { console.error(e); if (!W.map) return note(T.old); throw e; }
   view.awake = tab === "map"; pinMe(); W.map.on("click", tapped);
   window.APP = { map: W.map, view, change };
