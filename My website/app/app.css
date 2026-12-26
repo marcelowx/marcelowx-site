@@ -130,3 +130,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #badge.fcst{background:#1f5fbf}
 .opts small{display:block;margin-top:2px;font-weight:400;font-size:13px;color:var(--dim)}
 @media(max-width:350px){#quick{gap:0}#quick button{padding:0 5px;font-size:12.5px;letter-spacing:-.02em}}
+.mrow .seg{grid-auto-columns:auto}.mrow .seg button{padding:0 10px}
+@media(max-width:350px){.mrow{gap:6px}.mrow .seg button{padding:0 7px;font-size:13.5px}#mfield{padding:4px 9px;font-size:13.5px}}

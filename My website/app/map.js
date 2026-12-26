@@ -166,20 +166,22 @@ let modelJob = 0;
 export const covered = (model, [lon, lat]) => { const [w, s, e, n] = MODELS[model].cover; return lon > w && lon < e && lat > s && lat < n; };
 async function loadModel(first) {
   const mine = ++modelJob, { model, field } = view, key = model + " " + field;
-  if (forecast.key !== key) { forecast.list.forEach(drop); forecast.list = []; forecast.key = key; view.i = 0; }
+  if (forecast.key !== key) { const f = forecast.list[view.i]; forecast.hold = f && !view.playing ? f.t : null; forecast.list.forEach(drop); // the same moment stays on screen, to compare two models or maps
+    forecast.list = []; forecast.key = key; view.i = 0; }
   if (!forecast.list.length) { tell("loading"); map.getSource("mlines").setData(none()); map.getSource("mcenters").setData(none()); }
   try {
     const { run, start } = await get(`/api/model/${model}/latest`, "json", 20e3); if (mine !== modelJob) return;
     if (forecast.run !== run) { forecast.list.forEach(drop); forecast.list = []; view.i = 0; }
     forecast.run = run; forecast.start = start;
     const missing = hoursOf(model, field).filter((h) => !forecast.list.some((f) => f.hour === h)); let bad = 0;
+    const off = (t) => Math.abs(t - forecast.hold); if (forecast.hold) missing.sort((a, b) => off(start + a * 36e5) - off(start + b * 36e5));
     const next = async () => {
       while (missing.length && mine === modelJob) {
         const h = missing.shift();
         const [f, l] = await Promise.all([numbers(`/api/model/${model}/${run}/${field}/${h}`).catch(() => null), FIELDS[field].lines ? get(`/api/model/${model}/${run}/lines-${FIELDS[field].lines}/${h}`, "json").catch(() => null) : null]);
         if (mine !== modelJob) return;
         if (!f) { bad++; continue; }
-        const list = forecast.list, was = list[view.i]; list.push({ t: f.valid, hour: h, id: h, w: f.w, h: f.h, data: f.data, fresh: true, lines: l }); list.sort((a, b) => a.t - b.t); view.i = Math.max(0, list.indexOf(was));
+        const list = forecast.list, was = list[view.i]; list.push({ t: f.valid, hour: h, id: h, w: f.w, h: f.h, data: f.data, fresh: true, lines: l }); list.sort((a, b) => a.t - b.t); view.i = forecast.hold ? list.reduce((a, f, i) => (off(f.t) < off(list[a].t) ? i : a), 0) : Math.max(0, list.indexOf(was));
         modelLines(); tell("frames"); map.triggerRepaint();
       }
     };
@@ -448,7 +450,7 @@ async function loadSurface() {
 export const frames = () => (view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : reels.sat.list);
 export function show(i) {
   const list = frames(); if (!list.length) return;
-  view.i = (i + list.length) % list.length;
+  forecast.hold = null; view.i = (i + list.length) % list.length;
   if (view.mode === "us") showReel("mosaic", view.i); else if (view.mode === "sat") showReel("sat", view.i); else if (view.mode === "model") modelLines();
   map.triggerRepaint(); tell("frame");
 }

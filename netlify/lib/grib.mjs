@@ -1,4 +1,4 @@
-/* Reads one GRIB2 field: the packing that NOAA uses for HRRR and GFS (templates 5.0, 5.2 and 5.3). Checked against ECMWF's ecCodes. */
+/* Reads one GRIB2 field: the packing that NOAA uses for HRRR and GFS (templates 5.0, 5.2 and 5.3) and the one ECMWF uses (5.42, CCSDS). Checked against ECMWF's ecCodes. */
 export function readGrib(buf) { // -> { grid, nx, ny, values: Float32Array } in the file's own order, NaN = missing
   const v = new DataView(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength), b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   if (v.getUint32(0) !== 0x47524942) throw Error("not GRIB");
@@ -26,8 +26,36 @@ export function readGrib(buf) { // -> { grid, nx, ny, values: Float32Array } in 
       for (let k = 0; k < n; k++) { if (none[k]) continue; if (seen < order) X[k] = first[seen]; else X[k] += low + (order === 1 ? c : 2 * c - a); seen++; a = c; c = X[k]; }
     }
     for (let k = 0; k < n; k++) out[k] = none[k] ? NaN : (R + X[k] * E) * D;
-  } else throw Error("packing " + kind);
+  } else if (kind === 42) { const X = aec(take, () => { at = Math.ceil(at / 8) * 8; }, n, bits, b[q + 21], b[q + 22], v.getUint16(q + 23)); for (let k = 0; k < n; k++) out[k] = (R + X[k] * E) * D; }
+  else throw Error("packing " + kind);
   let values = out;
   if (map !== null) { values = new Float32Array(total).fill(NaN); for (let i = 0, j = 0; i < total; i++) if ((b[map + (i >> 3)] >> (7 - (i & 7))) & 1) values[i] = out[j++]; }
-  return { grid: v.getUint16(g + 12), nx: v.getUint32(g + 30), ny: v.getUint32(g + 34), scan: b[g + (v.getUint16(g + 12) === 30 ? 64 : 71)], values };
+  return { grid: v.getUint16(g + 12), nx: v.getUint32(g + 30), ny: v.getUint32(g + 34), lon0: v.getUint32(g + 50) / 1e6, scan: b[g + (v.getUint16(g + 12) === 30 ? 64 : 71)], values };
+}
+
+function aec(take, align, n, bits, flags, J, rsi) { // CCSDS 121.0-B lossless code: blocks of J numbers, "rsi" blocks after each full reference
+  const out = new Float64Array(n), idLen = bits > 16 ? 5 : bits > 8 ? 4 : flags & 16 && bits <= 4 ? (bits <= 2 ? 1 : 2) : 3, top = 2 ** idLen - 1, step = !!(flags & 8), max = 2 ** bits - 1, mid = 2 ** (bits - 1);
+  const zeros = () => { let c = 0; while (!take(1)) c++; return c; }, d = new Float64Array(J * rsi);
+  for (let done = 0; done < n; ) {
+    const from = done; let i = 0, block = 0; const need = Math.min(J * rsi, n - from);
+    while (i < need) {
+      const first = step && block === 0 ? 1 : 0, id = take(idLen);
+      if (id === 0) {
+        const pairs = take(1); if (first) d[i++] = take(bits);
+        if (pairs) for (let k = first; k < J; ) { const m = zeros(); let g = Math.floor((Math.sqrt(8 * m + 1) - 1) / 2); while (((g + 1) * (g + 2)) / 2 <= m) g++; while ((g * (g + 1)) / 2 > m) g--; const y = m - (g * (g + 1)) / 2; if (!(k & 1)) { d[i++] = g - y; k++; } d[i++] = y; k++; }
+        else { let z = zeros() + 1; if (z === 5) z = Math.min(rsi - block, 64 - (block % 64)); else if (z > 5) z--; for (let k = z * J - first; k > 0; k--) d[i++] = 0; block += z - 1; }
+      } else if (id === top) for (let k = 0; k < J; k++) d[i++] = take(bits);
+      else { const w = id - 1; if (first) d[i++] = take(bits); const s = i; for (let k = first; k < J; k++) d[i++] = zeros(); if (w) for (let k = s; k < i; k++) d[k] = d[k] * 2 ** w + take(w); }
+      block++;
+    }
+    if (flags & 32) align();
+    let x = 0;
+    for (let k = 0; k < need; k++) { // from steps back to numbers
+      if (!step || k === 0) x = d[k];
+      else { const e = d[k], far = x < mid ? x : max - x; if (Math.ceil(e / 2) <= far) x += e % 2 ? -(e + 1) / 2 : e / 2; else x = x < mid ? e : max - e; }
+      out[from + k] = x;
+    }
+    done += need;
+  }
+  return out;
 }

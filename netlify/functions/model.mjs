@@ -1,4 +1,5 @@
-/* Model maps for the weather app, from NOAA's free HRRR and GFS files (Amazon's open data program).
+/* Model maps for the weather app, from NOAA's free HRRR and GFS files (Amazon's open data program) and ECMWF's open data,
+   the "Euro" (CC BY 4.0: ECMWF has to be named in the app).
    /api/model/hrrr/latest                      the newest complete run
    /api/model/hrrr/2026122600/temp/6           one field at one hour: a gzip of one line of JSON and then one number (0 to 255) per point
    /api/model/gfs/2026122600/lines-mslp/24     isobars (or lines-hgt, 500 mb heights) with their highs and lows, as JSON
@@ -15,6 +16,24 @@ const FILE = {
   gfs: (run, h) => `https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.${run.slice(0, 8)}/${run.slice(8)}/atmos/gfs.t${run.slice(8)}z.pgrb2.0p25.f${pad(h, 3)}`,
 };
 const fetchIt = async (u, headers) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(8e3) }); if (!r.ok) throw Object.assign(Error(`${r.status} ${u}`), { status: r.status }); return r; };
+const EURO = ["https://storage.googleapis.com/ecmwf-open-data/", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", "https://data.ecmwf.int/forecasts/"]; // the same files in three places
+const euroPath = (run, h) => `${run.slice(0, 8)}/${run.slice(8)}z/ifs/0p25/oper/${run}0000-${h}h-oper-fc`;
+async function euro(run, h, [param, level]) {
+  let last;
+  for (const home of EURO) try {
+    const list = (await (await fetchIt(home + euroPath(run, h) + ".index")).text()).trim().split("\n").map((l) => JSON.parse(l)), m = list.find((x) => x.param === param && (level ? x.levtype === "pl" && x.levelist === level : x.levtype !== "pl"));
+    if (!m) throw Object.assign(Error(`no ${param} at ${h}`), { status: 404 });
+    const g = readGrib(new Uint8Array(await (await fetchIt(home + euroPath(run, h) + ".grib2", { Range: `bytes=${m._offset}-${m._offset + m._length - 1}` })).arrayBuffer()));
+    if (g.lon0 !== 180) throw Error("grid starts at " + g.lon0);
+    return g;
+  } catch (e) { last = e; if (e.status === 404 && !/^404/.test(e.message)) throw e; }
+  throw last;
+}
+async function euroField(run, h, f) {
+  const [g, was] = await Promise.all([euro(run, h, f.euro), f.since && h > f.since ? euro(run, h - f.since, f.euro) : null]), a = g.values;
+  for (let i = 0; i < a.length; i++) a[i] = (was ? Math.max(0, a[i] - was.values[i]) : a[i]) * (f.euro[2] || 1) + (f.turn ? 1.4584e-4 * Math.sin((90 - Math.floor(i / 1440) / 4) * RAD) : 0);
+  return g;
+}
 async function field(model, run, h, want) {
   const url = FILE[model](run, h), list = (await (await fetchIt(url + ".idx")).text()).trim().split("\n"), i = list.findIndex((l) => l.includes(want));
   if (i < 0) throw Object.assign(Error(`no ${want} at ${h}`), { status: 404 });
@@ -24,8 +43,8 @@ async function field(model, run, h, want) {
 
 /* From the model's own grid to the map's (Web Mercator). Each point keeps the place it reads from */
 const LCC = (() => { const f = 38.5 * RAD, n = Math.sin(f), R = 6371229, c = (R * Math.cos(f) * Math.tan(Math.PI / 4 + f / 2) ** n) / n; const xy = (lon, lat) => { const r = c / Math.tan(Math.PI / 4 + (lat * RAD) / 2) ** n, t = n * (lon + 97.5) * RAD; return [r * Math.sin(t), -r * Math.cos(t)]; }; const [x0, y0] = xy(-122.719528, 21.138123); return (lon, lat) => { const [x, y] = xy(lon, lat); return [(x - x0) / 3000, (y - y0) / 3000]; }; })();
-export const PLACE = { hrrr: LCC, gfs: (lon, lat) => [(((lon % 360) + 360) % 360) * 4, (90 - lat) * 4] };
-const GRID = { hrrr: [1799, 1059], gfs: [1440, 721] }, mapped = {};
+export const PLACE = { hrrr: LCC, gfs: (lon, lat) => [(((lon % 360) + 360) % 360) * 4, (90 - lat) * 4], ecmwf: (lon, lat) => [(((lon + 180) % 360 + 360) % 360) * 4, (90 - lat) * 4] };
+const GRID = { hrrr: [1799, 1059], gfs: [1440, 721], ecmwf: [1440, 721] }, mapped = {};
 const mercY = (lat) => Math.asinh(Math.tan(lat * RAD)), latOf = (y) => Math.atan(Math.sinh(y)) / RAD;
 export function toMap(model, g) {
   const { box: [w, s, e, n], width, height } = MODELS[model], [nx, ny] = GRID[model];
@@ -45,9 +64,11 @@ export function toMap(model, g) {
 const timeOf = (run, h) => Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8), +run.slice(8, 10) + h);
 
 async function latest(model) {
-  const now = new Date(), step = model === "gfs" ? 6 : 1, last = MODELS[model].hours.at(-1), t0 = Math.floor(now / 36e5 / step) * step, tries = [];
-  for (let k = 0; k < (step === 6 ? 4 : 6); k++) tries.push(new Date((t0 - k * step) * 36e5).toISOString().slice(0, 13).replace(/\D/g, ""));
-  const ok = await Promise.all(tries.map((run) => fetch(FILE[model](run, last) + ".idx", { method: "HEAD", signal: AbortSignal.timeout(8e3) }).then((r) => r.ok, () => false)));
+  const now = new Date(), step = { hrrr: 1, gfs: 6, ecmwf: 12 }[model], last = MODELS[model].hours.at(-1), t0 = Math.floor(now / 36e5 / step) * step, tries = [];
+  for (let k = 0; k < { 1: 6, 6: 4, 12: 3 }[step]; k++) tries.push(new Date((t0 - k * step) * 36e5).toISOString().slice(0, 13).replace(/\D/g, ""));
+  const there = (url) => fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8e3) }).then((r) => r.ok, () => false);
+  if (model === "ecmwf") for (const home of EURO) { const ok = await Promise.all(tries.map((run) => there(home + euroPath(run, last) + ".index"))), run = tries[ok.indexOf(true)]; if (run) return { model, run, start: timeOf(run, 0) }; }
+  const ok = model === "ecmwf" ? [] : await Promise.all(tries.map((run) => fetch(FILE[model](run, last) + ".idx", { method: "HEAD", signal: AbortSignal.timeout(8e3) }).then((r) => r.ok, () => false)));
   const run = tries[ok.indexOf(true)]; if (!run) throw Error("no complete run");
   return { model, run, start: timeOf(run, 0) };
 }
@@ -78,10 +99,10 @@ export default async (req, context) => {
     const kind = /^lines-(\w+)$/.exec(name)?.[1];
     if (kind) {
       if (!LINES[kind]?.[model] || h > 384) return no("Not here");
-      return cdn(JSON.stringify({ valid: timeOf(run, h), ...draw(model, kind, await field(model, run, h, LINES[kind][model])) }), "application/json", 172800);
+      return cdn(JSON.stringify({ valid: timeOf(run, h), ...draw(model, kind, model === "ecmwf" ? await euro(run, h, LINES[kind].ecmwf) : await field(model, run, h, LINES[kind][model])) }), "application/json", 172800);
     }
     if (!FIELDS[name]?.models.includes(model) || !hoursOf(model, name).includes(h)) return no("Not here");
-    return cdn(pack(model, name, await field(model, run, h, FIELDS[name].idx(h)), { valid: timeOf(run, h) }).bytes, "application/octet-stream", 172800);
+    return cdn(pack(model, name, model === "ecmwf" ? await euroField(run, h, FIELDS[name]) : await field(model, run, h, FIELDS[name].idx(h)), { valid: timeOf(run, h) }).bytes, "application/octet-stream", 172800);
   } catch (e) {
     console.error("model", model, run, name, hour, e);
     return no("This isn't available right now.", e.status === 404 || e.status === 403 ? 404 : 502);

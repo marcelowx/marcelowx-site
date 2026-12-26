@@ -3,6 +3,7 @@
 export const MODELS = {
   hrrr: { name: "HRRR", hours: Array.from({ length: 19 }, (_, i) => i), box: [-134.2, 20.9, -60.7, 53], width: 1500, height: 844, cover: [-125, 23, -66, 50] },
   gfs: { name: "GFS", hours: Array.from({ length: 41 }, (_, i) => i * 6), box: [-170, 0, -40, 66], width: 780, height: 532, cover: [-170, 0, -40, 66] },
+  ecmwf: { name: "Euro", hours: Array.from({ length: 41 }, (_, i) => i * 6), box: [-170, 0, -40, 66], width: 780, height: 532, cover: [-170, 0, -40, 66] },
 };
 const F = (k) => (k - 273.15) * 1.8 + 32;
 const line = (lo, hi) => ({ put: (v) => 1 + Math.round((Math.min(hi, Math.max(lo, v)) - lo) * 254 / (hi - lo)), get: (n) => lo + ((n - 1) * (hi - lo)) / 254 });
@@ -11,19 +12,21 @@ const RAIN = { put: (v) => 1 + Math.round(254 * Math.sqrt(Math.min(20, Math.max(
 const TEMPS = [[-40, 236, 220, 255], [-20, 176, 130, 235], [0, 110, 80, 215], [15, 60, 90, 225], [32, 90, 190, 255], [33, 40, 165, 190], [45, 40, 175, 120], [55, 120, 200, 70], [65, 220, 220, 60], [75, 255, 180, 40], [85, 250, 110, 30], [95, 220, 40, 30], [105, 150, 10, 40], [120, 235, 90, 200]];
 const RAINS = [[0.01, 130, 210, 150], [0.1, 60, 190, 80], [0.25, 20, 140, 50], [0.5, 250, 235, 60], [1, 255, 175, 30], [2, 250, 90, 25], [3, 215, 20, 30], [5, 150, 0, 60], [8, 225, 70, 215], [12, 255, 205, 255]];
 // idx: what the NWS calls it in the list of the file. to: from its units to ours. ends: numbers under the colour bar
+// euro: ECMWF's name for it, its level, and a factor that puts it in NOAA's units. since: rain is counted from the start, so take away the map from 6 hours before
+// turn: ECMWF gives relative vorticity, and the Earth's own turn is added to match NOAA's
 export const FIELDS = {
   refl: { models: ["hrrr"], idx: () => ":REFC:entire atmosphere:", to: (v) => v, code: Z, radar: true, none: 5, ends: ["15", "25", "35", "45", "55", "65 dBZ"] },
-  rain6: { models: ["gfs"], from: 6, idx: (h) => `:APCP:surface:${h - 6}-${h} hour acc`, to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, lines: "mslp", unit: "in", scale: [0.01, 5], ends: ["0.01", "0.25", "1", "2.5", "5 in"] },
-  total: { models: ["hrrr", "gfs"], from: { hrrr: 1, gfs: 6 }, idx: (h) => (h % 24 ? `:APCP:surface:0-${h} hour acc` : `:APCP:surface:0-${h / 24} day acc`), to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, unit: "in", scale: [0.01, 12], ends: ["0.01", "0.75", "3", "6.5", "12 in"] },
-  temp: { models: ["hrrr", "gfs"], idx: () => ":TMP:2 m above ground:", to: F, code: T, stops: TEMPS, unit: "°", scale: [-20, 120], ends: ["−20°", "15°", "50°", "85°", "120°"] },
-  dew: { models: ["hrrr", "gfs"], idx: () => ":DPT:2 m above ground:", to: F, code: T, stops: [[-20, 110, 80, 60], [20, 170, 135, 95], [40, 215, 200, 160], [50, 150, 200, 150], [60, 40, 160, 90], [70, 0, 110, 140], [80, 90, 40, 170]], unit: "°", scale: [-10, 85], ends: ["−10°", "14°", "38°", "61°", "85°"] },
-  gust: { models: ["hrrr", "gfs"], idx: () => ":GUST:surface:", to: (v) => v * 2.23694, code: G, stops: [[0, 40, 60, 90], [15, 60, 130, 170], [25, 80, 190, 130], [35, 235, 220, 70], [45, 250, 150, 40], [58, 225, 45, 40], [74, 170, 30, 140], [100, 245, 200, 255]], none: 8, unit: "mph", scale: [10, 90], ends: ["10", "30", "50", "70", "90 mph"] },
-  cape: { models: ["hrrr", "gfs"], idx: () => ":CAPE:surface:", to: (v) => v, code: C, stops: [[100, 90, 120, 140], [500, 80, 180, 110], [1000, 235, 225, 70], [2000, 250, 150, 40], [3000, 225, 45, 40], [4000, 190, 30, 150], [5500, 245, 190, 255]], none: 100, unit: "J/kg", scale: [100, 5000], ends: ["100", "1300", "2500", "3800", "5000 J/kg"] },
-  upper: { models: ["gfs"], idx: () => ":ABSV:500 mb:", to: (v) => v * 1e5, code: V, stops: [[12, 90, 110, 80], [16, 235, 225, 80], [22, 250, 150, 40], [30, 220, 40, 40], [40, 170, 40, 170]], none: 12, lines: "hgt", unit: "", scale: [12, 45], ends: ["12", "20", "29", "37", "45"] },
+  rain6: { models: ["gfs", "ecmwf"], from: 6, euro: ["tp", null, 1000], since: 6, idx: (h) => `:APCP:surface:${h - 6}-${h} hour acc`, to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, lines: "mslp", unit: "in", scale: [0.01, 5], ends: ["0.01", "0.25", "1", "2.5", "5 in"] },
+  total: { models: ["hrrr", "gfs", "ecmwf"], from: { hrrr: 1, gfs: 6, ecmwf: 6 }, euro: ["tp", null, 1000], idx: (h) => (h % 24 ? `:APCP:surface:0-${h} hour acc` : `:APCP:surface:0-${h / 24} day acc`), to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, unit: "in", scale: [0.01, 12], ends: ["0.01", "0.75", "3", "6.5", "12 in"] },
+  temp: { models: ["hrrr", "gfs", "ecmwf"], euro: ["2t"], idx: () => ":TMP:2 m above ground:", to: F, code: T, stops: TEMPS, unit: "°", scale: [-20, 120], ends: ["−20°", "15°", "50°", "85°", "120°"] },
+  dew: { models: ["hrrr", "gfs", "ecmwf"], euro: ["2d"], idx: () => ":DPT:2 m above ground:", to: F, code: T, stops: [[-20, 110, 80, 60], [20, 170, 135, 95], [40, 215, 200, 160], [50, 150, 200, 150], [60, 40, 160, 90], [70, 0, 110, 140], [80, 90, 40, 170]], unit: "°", scale: [-10, 85], ends: ["−10°", "14°", "38°", "61°", "85°"] },
+  gust: { models: ["hrrr", "gfs", "ecmwf"], from: { hrrr: 0, gfs: 0, ecmwf: 6 }, euro: ["10fg"], idx: () => ":GUST:surface:", to: (v) => v * 2.23694, code: G, stops: [[0, 40, 60, 90], [15, 60, 130, 170], [25, 80, 190, 130], [35, 235, 220, 70], [45, 250, 150, 40], [58, 225, 45, 40], [74, 170, 30, 140], [100, 245, 200, 255]], none: 8, unit: "mph", scale: [10, 90], ends: ["10", "30", "50", "70", "90 mph"] },
+  cape: { models: ["hrrr", "gfs", "ecmwf"], euro: ["mucape"], idx: () => ":CAPE:surface:", to: (v) => v, code: C, stops: [[100, 90, 120, 140], [500, 80, 180, 110], [1000, 235, 225, 70], [2000, 250, 150, 40], [3000, 225, 45, 40], [4000, 190, 30, 150], [5500, 245, 190, 255]], none: 100, unit: "J/kg", scale: [100, 5000], ends: ["100", "1300", "2500", "3800", "5000 J/kg"] },
+  upper: { models: ["gfs", "ecmwf"], euro: ["vo", "500"], turn: true, idx: () => ":ABSV:500 mb:", to: (v) => v * 1e5, code: V, stops: [[12, 90, 110, 80], [16, 235, 225, 80], [22, 250, 150, 40], [30, 220, 40, 40], [40, 170, 40, 170]], none: 12, lines: "hgt", unit: "", scale: [12, 45], ends: ["12", "20", "29", "37", "45"] },
 };
 export const hoursOf = (model, field) => { const f = FIELDS[field].from, from = typeof f === "object" ? f[model] : f || 0; return MODELS[model].hours.filter((h) => h >= from); };
 export const LINES = { // isobars every 4 mb, 500 mb heights every 6 dam
-  mslp: { gfs: ":PRMSL:mean sea level:", hrrr: ":MSLMA:mean sea level:", to: (v) => v / 100, step: 4, blur: { gfs: 4, hrrr: 30 }, reach: 12, least: 2 },
-  hgt: { gfs: ":HGT:500 mb:", to: (v) => v / 10, step: 6, blur: { gfs: 3 }, reach: 12, least: 3 },
+  mslp: { ecmwf: ["msl"], gfs: ":PRMSL:mean sea level:", hrrr: ":MSLMA:mean sea level:", to: (v) => v / 100, step: 4, blur: { gfs: 4, ecmwf: 4, hrrr: 30 }, reach: 12, least: 2 },
+  hgt: { ecmwf: ["gh", "500"], gfs: ":HGT:500 mb:", to: (v) => v / 10, step: 6, blur: { gfs: 3, ecmwf: 3 }, reach: 12, least: 3 },
 };
 export const mixAt = (stops, v) => { let i = 1; while (i < stops.length - 1 && stops[i][0] < v) i++; const a = stops[i - 1], b = stops[i], f = Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f); };

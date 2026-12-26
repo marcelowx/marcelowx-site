@@ -128,12 +128,12 @@ $("quick").onclick = (e) => {
   if (wanted === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
   const was = view.mode; view.mode = wanted; view.i = 0;
   if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat" || view.mode === "model") view.sat = "off";
-  if (view.mode === "model") { if (!W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "gfs" ? 4 : 5 }); return; }
+  if (view.mode === "model") { if (!W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "hrrr" ? 5 : 4 }); return; }
   if (view.mode === "site") view.site = W.nearest(Object.values(W.map.getCenter()))[0];
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
   change();
 };
-function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "gfs" ? "rain6" : "refl"; }
+function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : "rain6"; }
 $("mseg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b || b.value === view.model) return;
   if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr) { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
