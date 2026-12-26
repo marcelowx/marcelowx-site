@@ -3,6 +3,8 @@ The printable activities are PDF files made by tools/activity_pack.py.
 Edit here, then run: python3 tools/build_blog.py"""
 import html
 
+import storms
+
 UPDATED = "2026-12-25"
 PATHS = {"en": "/learn/", "es": "/es/aprende/"}
 MENU = {"en": "For Teachers & Kids", "es": "Para maestros y niños"}
@@ -86,17 +88,26 @@ TEACH = [
      (["Print the weather journal, one for each student.", "Each morning, look outside together. What do you see, feel and hear?", "Students draw the sky and write the temperature from the {maps}.", "Two students give a short forecast to the class. Real meteorologists point at a map!", "On Friday, count the sunny, cloudy and rainy days and make a bar graph."],
       ["Imprime el diario del tiempo, uno por estudiante.", "Cada mañana, miren afuera juntos. ¿Qué ven, sienten y oyen?", "Los estudiantes dibujan el cielo y escriben la temperatura del {maps}.", "Dos estudiantes le dan un pronóstico corto a la clase. ¡Los meteorólogos de verdad señalan un mapa!", "El viernes, cuenten los días soleados, nublados y lluviosos y hagan una gráfica de barras."]),
      ("Was every day the same? What clothes did you need?", "¿Todos los días fueron iguales? ¿Qué ropa necesitaron?")),
-    (("Grades 3–5", "3.º a 5.º"), ("Hurricanes in our town", "Huracanes en nuestro pueblo"), ("45 minutes", "45 minutos"),
+    (("Grades 3–5", "3.º a 5.º"), ("Hot spots and cold spots", "Lugares calientes y lugares fríos"), ("45 minutes", "45 minutos"),
      ("Read a map and a list of data, and use them to answer questions.", "Leer un mapa y una lista de datos, y usarlos para contestar preguntas."),
-     (["Open {storms} and choose your town.", "Find the most recent storm, the strongest and the closest.", "Change the distance from 30 to 60 to 100 miles. What happens to the number of storms, and why?", "Each group picks one storm, follows its path on the map and tells its story to the class.", "Finish with the family emergency kit list, to take home."],
-      ["Abran {storms} y escojan su pueblo.", "Busquen la tormenta más reciente, la más fuerte y la más cercana.", "Cambien la distancia de 30 a 60 y a 100 millas. ¿Qué pasa con la cantidad de tormentas y por qué?", "Cada grupo escoge una tormenta, sigue su trayectoria en el mapa y le cuenta su historia a la clase.", "Terminen con la lista del kit de emergencia, para llevar a casa."]),
-     ("In which months did most storms pass? Why do you think that is? Ask a grandparent which storm they remember.", "¿En qué meses pasaron más tormentas? ¿Por qué será? Pregúntale a tus abuelos qué tormenta recuerdan.")),
+     (["Open the {national} and pause it on tomorrow's highs.", "In the list, find the warmest place and the coldest. Subtract: how many degrees apart are they?", "Find our area on the map. Is it warmer or cooler than most of the country?", "Print or draw a blank map of the United States, choose a color for every 20 degrees, and color ten states.", "Compare with tomorrow's lows. Which state changes the most from day to night?"],
+      ["Abran el {national} y pónganlo en pausa en las máximas de mañana.", "En la lista, busquen el lugar más caliente y el más frío. Resten: ¿cuántos grados de diferencia hay?", "Busquen nuestra área en el mapa. ¿Está más caliente o más fresca que la mayor parte del país?", "Impriman o dibujen un mapa de Estados Unidos en blanco, escojan un color por cada 20 grados y coloreen diez estados.", "Comparen con las mínimas de mañana. ¿Qué estado cambia más del día a la noche?"]),
+     ("Why is the north usually colder than the south? What do you think the ocean does to the temperature in Puerto Rico?", "¿Por qué el norte casi siempre está más frío que el sur? ¿Qué creen que hace el mar con la temperatura en Puerto Rico?")),
     (("Grades 6–8", "6.º a 8.º"), ("Can we trust the forecast?", "¿Podemos confiar en el pronóstico?"), ("20 minutes, then 5 minutes a day for a week", "20 minutos y luego 5 minutos al día por una semana"),
      ("Collect data, calculate error and draw a conclusion.", "Recoger datos, calcular el error y llegar a una conclusión."),
      (["On Monday, copy the high temperatures for the next 5 days from the {forecast}.", "Each day after that, write down the high that was really measured. Search for your town at {nws} and open \"3 Day History\".", "Subtract to find each day's error, without the minus sign.", "Average the errors for the first two days, and then for the last two. Which is smaller?", "Graph the forecast and the real highs on the same chart."],
       ["El lunes, copien las máximas de los próximos 5 días del {forecast}.", "Cada día, anoten la máxima que se midió de verdad. Busquen su pueblo en {nws} y abran \"3 Day History\".", "Resten para hallar el error de cada día, sin el signo de menos.", "Saquen el promedio del error de los primeros dos días y luego el de los últimos dos. ¿Cuál es menor?", "Pongan el pronóstico y las máximas reales en la misma gráfica."]),
      ("Why is tomorrow usually easier to forecast than next week? Is a week enough data to be sure?", "¿Por qué casi siempre es más fácil pronosticar mañana que la próxima semana? ¿Basta una semana de datos para estar seguros?")),
 ]
+
+# Takes the place of the lesson for grades 3 to 5 when the hurricane page is launched (tools/storms.py)
+HURRICANES = (
+    (("Grades 3–5", "3.º a 5.º"), ("Hurricanes in our town", "Huracanes en nuestro pueblo"), ("45 minutes", "45 minutos"),
+     ("Read a map and a list of data, and use them to answer questions.", "Leer un mapa y una lista de datos, y usarlos para contestar preguntas."),
+     (["Open {storms} and choose your town.", "Find the most recent storm, the strongest and the closest.", "Change the distance from 30 to 60 to 100 miles. What happens to the number of storms, and why?", "Each group picks one storm, follows its path on the map and tells its story to the class.", "Finish with the family emergency kit list, to take home."],
+      ["Abran {storms} y escojan su pueblo.", "Busquen la tormenta más reciente, la más fuerte y la más cercana.", "Cambien la distancia de 30 a 60 y a 100 millas. ¿Qué pasa con la cantidad de tormentas y por qué?", "Cada grupo escoge una tormenta, sigue su trayectoria en el mapa y le cuenta su historia a la clase.", "Terminen con la lista del kit de emergencia, para llevar a casa."]),
+     ("In which months did most storms pass? Why do you think that is? Ask a grandparent which storm they remember.", "¿En qué meses pasaron más tormentas? ¿Por qué será? Pregúntale a tus abuelos qué tormenta recuerdan."))
+)
 
 
 def body(lang):
@@ -105,6 +116,7 @@ def body(lang):
     home = "/" if lang == "en" else "/es/"
     links = {
         "maps": f'<a href="{home}#current-weather">{"temperature maps" if i == 0 else "mapa de temperaturas"}</a>',
+        "national": f'<a href="{home}#national">{"national map" if i == 0 else "mapa nacional"}</a>',
         "storms": f'<a href="{"/hurricanes-near-you/" if i == 0 else "/es/huracanes-cerca/"}">{"Hurricanes Near Your Town" if i == 0 else "Huracanes cerca de tu pueblo"}</a>',
         "forecast": f'<a href="{home}#forecast">{"7-day forecast" if i == 0 else "pronóstico de 7 días"}</a>',
         "nws": '<a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a>'}
@@ -126,7 +138,7 @@ def body(lang):
           <p><strong>{t('goal')}:</strong> {goal[i]}</p>
           {steps(do)}
           <p><strong>{t('talk')}:</strong> {talk[i]}</p>
-        </article>""" for g, n, m, goal, do, talk in TEACH)
+        </article>""" for g, n, m, goal, do, talk in (TEACH[0], HURRICANES if storms.LAUNCHED else TEACH[1], TEACH[2]))
     other = "es" if lang == "en" else "en"
     return f"""    <section id="learn" class="learn">
       <h1>{t('h1')}</h1>

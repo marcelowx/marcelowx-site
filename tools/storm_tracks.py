@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes "My website/data/storms.json" for the page of hurricanes near your town (tools/storms.py).
+"""Makes tools/storms_data.json for the page of hurricanes near your town (tools/storms.py).
 
 Once a year, usually in spring, the National Hurricane Center adds the past season to its track file (HURDAT2):
   1. Download the newest Atlantic file from https://www.nhc.noaa.gov/data/ (section "Best Track Data").
@@ -101,8 +101,7 @@ def main(path):
         out["areas"][area] = {"box": a["box"], "towns": towns, "storms": paths}
         print(area, len(paths), "storms;", *(f"{t['name']} {len(t['near'])}" for t in towns))
         print("  saints:", [(i, p["saint"]) for i, p in paths.items() if "saint" in p])
-    dest = pathlib.Path(__file__).resolve().parent.parent / "My website" / "data" / "storms.json"
-    dest.parent.mkdir(exist_ok=True)
+    dest = pathlib.Path(__file__).resolve().parent / "storms_data.json"
     dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(dest.stat().st_size, "bytes")
 

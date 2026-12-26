@@ -1,12 +1,17 @@
 """Hurricanes near your town (/hurricanes-near-you/ and /es/huracanes-cerca/): text and map outline, EN + ES.
-js/storms.js draws the cards, the paths and the list from data/storms.json (made by tools/storm_tracks.py).
+js/storms.js draws the cards, the paths and the list from data/storms.json (a copy of tools/storms_data.json, made by tools/storm_tracks.py).
 Edit here, then run: python3 tools/build_blog.py
+
+WAITING: Marcelo wants to launch this page at the start of hurricane season (June 1). Until then LAUNCHED is False:
+the page, its data, its menu link and its classroom lesson are not built. To launch: update the tracks
+(tools/storm_tracks.py, and LAST below), set LAUNCHED and UPDATED, build, and show him a test link first.
 Outlines (tools/storms_map.json): Natural Earth and U.S. Census Bureau, public domain."""
 import html
 import json
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
+LAUNCHED = False
 UPDATED = "2026-12-25"
 PATHS = {"en": "/hurricanes-near-you/", "es": "/es/huracanes-cerca/"}
 MENU = {"en": "Hurricanes Near You", "es": "Huracanes cerca de ti"}
@@ -45,7 +50,7 @@ def body(lang):
     i = 0 if lang == "en" else 1
     t = lambda k: html.escape(TEXT[k][i], quote=True)
     maps = json.loads((HERE / "storms_map.json").read_text(encoding="utf-8"))
-    data = json.loads((HERE.parent / "My website" / "data" / "storms.json").read_text(encoding="utf-8"))
+    data = json.loads((HERE / "storms_data.json").read_text(encoding="utf-8"))
     names = {"rgv": ("Rio Grande Valley", "Valle del Río Grande"), "pr": ("Puerto Rico", "Puerto Rico")}
     order = ["rgv", "pr"] if lang == "en" else ["pr", "rgv"]
     first = "Brownsville" if lang == "en" else "San Juan"
@@ -88,3 +93,9 @@ def body(lang):
       <p class="fc-stamp">{src}</p>
       <script src="/js/storms.js" defer></script>
     </section>"""
+
+
+def copy_data(site):
+    dest = pathlib.Path(site) / "data" / "storms.json"
+    dest.parent.mkdir(exist_ok=True)
+    dest.write_bytes((HERE / "storms_data.json").read_bytes())

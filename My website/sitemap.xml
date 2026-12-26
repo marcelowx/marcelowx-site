@@ -162,22 +162,6 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/radar/" />
   </url>
   <url>
-    <loc>https://marcelowx.com/hurricanes-near-you/</loc>
-    <lastmod>2026-12-25</lastmod>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/hurricanes-near-you/" />
-    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/huracanes-cerca/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/hurricanes-near-you/" />
-  </url>
-  <url>
-    <loc>https://marcelowx.com/es/huracanes-cerca/</loc>
-    <lastmod>2026-12-25</lastmod>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/hurricanes-near-you/" />
-    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/huracanes-cerca/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/hurricanes-near-you/" />
-  </url>
-  <url>
     <loc>https://marcelowx.com/learn/</loc>
     <lastmod>2026-12-25</lastmod>
     <priority>0.9</priority>
