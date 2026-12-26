@@ -1,8 +1,9 @@
 /* "Rain near me" and "lightning distance": the arithmetic only, no pictures and no screen, so it can be tested by itself.
    Rain: three radar pictures (about 20, 10 and 0 minutes old) show how the rain is moving. The newest one is then slid forward
-   for an hour over one place. It can't know about storms that form or fall apart meanwhile, so the app says "about". */
+   for 40 minutes over one place: on real radar (Dec 25, 2026) that beat 'it stays as it is' up to then, and at an hour it didn't. It can't know about storms that form or fall apart meanwhile, so the app says "about". */
 export const N = 256, KM = 1; // each picture is 256 by 256 points of 1 km, with the place in the middle
 export const WET = 20; // dBZ. Weaker echoes often don't reach the ground
+export const AHEAD = 40; // minutes
 const H = N / 2, CELL = 2;
 function coarse(f) { // 2 km cells; only what may be rain counts
   const out = new Float32Array(H * H);
@@ -48,7 +49,7 @@ export function rain(frames, now) { // -> { state: "now"|"soon"|"none"|"near"|"c
   Object.assign(out, { km: near, bearing: ((side * 180) / Math.PI + 360) % 360 });
   if (!v) { const w = wetness(f, c, c, 2); return w.share > 0.4 ? { ...out, state: "now", dbz: w.dbz } : { ...out, state: near < 80 ? "near" : "clear" }; }
   const line = [];
-  for (let m = 0; m <= 60; m += 2) { const k = m + old, w = wetness(f, c - (v.x * k) / KM, c - (v.y * k) / KM, 2 + 0.09 * k); if (!w) break; line.push({ m, ...w, on: w.share > 0.4 }); }
+  for (let m = 0; m <= AHEAD; m += 2) { const k = m + old, w = wetness(f, c - (v.x * k) / KM, c - (v.y * k) / KM, 2 + 0.09 * k); if (!w) break; line.push({ m, ...w, on: w.share > 0.4 }); }
   for (let i = 1; i < line.length - 1; i++) if (line[i].on !== line[i - 1].on && line[i].on !== line[i + 1].on) line[i].on = line[i - 1].on; // two minutes alone don't count
   const i = line.findIndex((p) => p.on);
   if (i < 0) return { ...out, state: near < 80 ? "near" : "clear", until: line.at(-1)?.m ?? 0 };
