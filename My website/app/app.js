@@ -250,9 +250,10 @@ function tapped(e) {
 /* ---------- Places ---------- */
 function setPlace(p) { place = p; keep.write("place", p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
 const spot = (p) => ({ name: p[0], lat: p[2], lon: p[1] });
-function choosePlace() {
+function choosePlace(taker) { // taker: who gets the town; without one it becomes the forecast's place
+  const give = typeof taker === "function" ? taker : null;
   const list = el("div"), own = places.filter((p) => p[3] === 1), flat = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const row = (p, small) => el("button", { className: "row", type: "button", onclick: () => { shut(); setPlace(spot(p)); const s = W.nearest([p[1], p[2]])[0]; if (W.map) { W.map.jumpTo({ center: [p[1], p[2]] }); if (view.mode === "site" && s !== view.site) { view.site = s; titles(); W.apply(); } } } }, el("span", {}, p[0], small ? el("small", {}, small) : null));
+  const row = (p, small) => el("button", { className: "row", type: "button", onclick: () => { if (give) return give(spot(p)); shut(); setPlace(spot(p)); const s = W.nearest([p[1], p[2]])[0]; if (W.map) { W.map.jumpTo({ center: [p[1], p[2]] }); if (view.mode === "site" && s !== view.site) { view.site = s; titles(); W.apply(); } } } }, el("span", {}, p[0], small ? el("small", {}, small) : null));
   const state = (s) => ({ TX: "Texas", PR: "Puerto Rico" })[s] || s;
   const fill = (q) => {
     if (!q) return list.replaceChildren(el("h3", {}, T.valley), ...own.filter((p) => p[5] === "TX").sort((a, b) => a[4] - b[4]).map((p) => row(p)), el("h3", {}, T.pr), ...own.filter((p) => p[5] === "PR").sort((a, b) => a[4] - b[4]).map((p) => row(p)));
@@ -262,7 +263,7 @@ function choosePlace() {
   const find = el("input", { className: "find", type: "search", placeholder: T.find, "aria-label": T.find, autocomplete: "off", oninput: (e) => fill(e.target.value.trim()) });
   const said = el("p", { className: "dim small", role: "status" });
   fill("");
-  sheet(T.pick, find, el("button", { className: "btn plain", type: "button", onclick: async () => { said.textContent = T.loading; try { const at = await locate(); shut(); setPlace({ name: "", ...at }); if (W.map) W.map.jumpTo({ center: [at.lon, at.lat] }); } catch { said.textContent = T.denied; } } }, T.mine), said, list);
+  sheet(T.pick, give && el("button", { className: "row", type: "button", onclick: () => give({ ...place }) }, el("span", {}, place.name || T.mine, el("small", {}, T.thisPlace))), find, el("button", { className: "btn plain", type: "button", onclick: async () => { said.textContent = T.loading; try { const at = await locate(); if (give) return give({ name: "", ...at }); shut(); setPlace({ name: "", ...at }); if (W.map) W.map.jumpTo({ center: [at.lon, at.lat] }); } catch { said.textContent = T.denied; } } }, T.mine), said, list);
 }
 const placeButton = () => el("button", { className: "where", type: "button", onclick: choosePlace }, el("span", {}, place.name || T.mine), art("M6 9l6 6 6-6"));
 
@@ -333,12 +334,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "beach" }),
+    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  around(); myDay(); beachDay(); page.scrollTop = mark;
+  family(); around(); myDay(); beachDay(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -379,7 +380,7 @@ function myDay() {
     el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
     el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { around(); beachDay(); } }, 60e3);
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); beachDay(); } }, 60e3);
 
 /* Beach day (the reading is in beach.js) */
 const sea = { office: "", at: 0, surf: null, alerts: null, pick: null, where: "" }; // surf, alerts: null = still loading, false = no answer
@@ -435,19 +436,72 @@ function pickCoast(coast, tz) {
     el("i", { style: `--c:${RISK[d.level]}` }), el("span", {}, c[lang === "es" ? 4 : 3], el("small", {}, `${beachDayName(d)}: ${T.riskWord[d.level].toLowerCase()}${d.day?.surf ? `, ${T.surf.toLowerCase()} ${feet(d.day.surf)}` : ""}`), c[5] && el("small", {}, c[5]))))));
 }
 
+/* ---------- Family places: the weather and the alerts of the people you care about, on one card ---------- */
+const FACES = { home: "🏠", mom: "💐", dad: "🏡", grand: "👵", work: "💼", school: "🎒" }, MOST = 8;
+let kin = (keep.read("family", []) || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon)).slice(0, MOST); // [{ id, kind or label, name, lat, lon }], only on this phone
+const kinNow = {}; // by id: { at, hours, tz, alerts, seen, abroad }. hours, alerts: null = loading, false = no answer
+const called = (p) => (p.kind ? T.kin[p.kind] : p.label), save = () => keep.write("family", kin);
+function family() {
+  drawFamily();
+  for (const p of kin) {
+    const k = kinNow[p.id] ||= { at: 0, hours: null, alerts: null, seen: 0 }; if (Date.now() - k.at < 3 * 6e4) continue;
+    k.at = Date.now(); const show = () => { if (kinNow[p.id] === k) drawFamily(); };
+    nws(`https://api.weather.gov/alerts/active?status=actual&point=${p.lat},${p.lon}`).then((a) => { k.alerts = readAlerts(a); k.seen = Date.now(); }).catch((e) => { console.warn("Family alerts:", e); if (Date.now() - k.seen > 10 * 6e4) k.alerts = false; }).then(show);
+    if (k.hours && Date.now() - k.got < 20 * 6e4) continue;
+    (k.url ? Promise.resolve() : nws(`https://api.weather.gov/points/${p.lat},${p.lon}`).then(({ properties: q }) => { k.url = q.forecastHourly; k.tz = q.timeZone; if (!p.name && q.relativeLocation) { p.name = q.relativeLocation.properties.city; save(); } }))
+      .then(() => nws(k.url)).then((h) => { k.hours = h.properties.periods; k.got = Date.now(); }).catch((e) => { console.warn("Family weather:", e); k.abroad = /404/.test(e) && !k.url; if (!k.hours || Date.now() - k.got > 3 * 36e5) k.hours = false; }).then(show);
+  }
+}
+function glance(p) { // what the hours ahead bring to one place
+  const k = kinNow[p.id] || { hours: null, alerts: null }, now = Date.now(), H = (k.hours || []).filter((h) => Date.parse(h.endTime) > now), n = H[0], six = H.slice(0, 6), half = H.slice(0, 12).map((h) => h.temperature);
+  return { k, n, sky: n && sky(n, !n.isDaytime), wet: Math.max(0, ...six.map((h) => h.probabilityOfPrecipitation?.value || 0)), lo: Math.min(...half), hi: Math.max(...half), alerts: k.alerts && k.alerts.filter((a) => a.end === null || a.end > now) };
+}
+function drawFamily() {
+  const box = $("family"); if (!box) return;
+  if (!kin.length) return box.replaceChildren(el("div", { className: "card slim" }, el("button", { className: "row", type: "button", onclick: addKin }, el("span", { className: "face", "aria-hidden": "true" }, "🏘️"), el("span", {}, T.family, el("small", {}, T.familyWhy)))));
+  const all = kin.map((p) => [p, glance(p)]), hit = all.filter(([, g]) => g.alerts?.length).length, blind = all.some(([, g]) => g.k.alerts === false), wait = all.some(([, g]) => g.k.alerts === null), had = box.contains(document.activeElement) && document.activeElement.dataset.id;
+  box.replaceChildren(el("div", { className: "headrow" }, el("h2", {}, T.family), el("button", { type: "button", "data-id": "edit", onclick: editKin }, T.edit)),
+    el("div", { className: "card kin" }, el("p", { className: "sum" + (hit ? " hot" : ""), role: "status" }, hit ? T.kinHit(hit, kin.length) : wait ? T.loading : blind ? T.kinBlind : T.kinCalm),
+      all.map(([p, g]) => el("button", { className: "row", type: "button", "data-id": p.id, onclick: () => kinSheet(p) }, el("span", { className: "face", "aria-hidden": "true" }, FACES[p.kind] || "📍"),
+        el("span", {}, called(p), el("small", {}, [p.name, g.k.hours === false && (g.k.abroad ? T.kinAbroad : T.kinDown), g.wet >= 20 && T.kinRain(g.wet)].filter(Boolean).join(" · ")),
+          g.alerts?.length ? el("small", { className: "hot" }, "⚠️ " + eventName(g.alerts[0].event) + (g.alerts.length > 1 ? ` +${g.alerts.length - 1}` : "")) : g.k.alerts === false && el("small", { className: "hot" }, T.alertsDown)),
+        el("span", { className: "deg" }, g.n ? deg(g.n.temperature) : "–", g.sky && el("span", { role: "img", "aria-label": g.sky[1] }, g.sky[0]))))));
+  if (had) box.querySelector(`[data-id="${had}"]`)?.focus({ preventScroll: true });
+}
+function kinSheet(p) {
+  const g = glance(p);
+  sheet(`${FACES[p.kind] || "📍"} ${called(p)}`, el("p", { className: "dim" }, p.name), g.n ? [el("p", { className: "read" }, `${deg(g.n.temperature)}, ${g.sky[1]}`), el("p", {}, `${T.kinHalf}: ${g.lo === g.hi ? deg(g.hi) : T.to(deg(g.lo), deg(g.hi))}`), el("p", {}, g.wet >= 10 ? T.kinRainLong(g.wet) : T.kinDry)] : el("p", {}, g.k.hours === false ? (g.k.abroad ? T.abroad : T.down) : T.loading),
+    el("h3", {}, T.tabs.alerts), g.alerts ? (g.alerts.length ? g.alerts.map((a) => alertCard(a, g.k.tz)) : el("p", {}, T.noAlerts)) : el("p", {}, g.k.alerts === false ? `${T.alertsDown}. ${T.alertsDownB}` : T.loading),
+    el("button", { className: "btn", type: "button", onclick: () => { shut(); setPlace({ name: p.name, lat: p.lat, lon: p.lon }); $("s-forecast").scrollTop = 0; if (W.map) W.map.jumpTo({ center: [p.lon, p.lat] }); } }, T.fullForecast));
+}
+const addKin = () => choosePlace((town) => nameKin({ id: Date.now().toString(36), name: town.name, lat: +(+town.lat).toFixed(4), lon: +(+town.lon).toFixed(4) }, true));
+function nameKin(p, fresh) {
+  let kind = p.kind || ""; const said = el("p", { className: "small", role: "status" });
+  const own = el("input", { className: "find", type: "text", maxLength: 24, value: p.label || "", placeholder: T.kinOther, "aria-label": T.kinOther, autocomplete: "off", oninput: () => { if (own.value.trim()) { kind = ""; mark(); } }, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } } });
+  const opts = Object.keys(FACES).map((k) => el("button", { type: "button", value: k, onclick: () => { kind = k; own.value = ""; mark(); } }, `${FACES[k]} ${T.kin[k]}`)), mark = () => { said.textContent = ""; opts.forEach((b) => b.setAttribute("aria-pressed", String(b.value === kind))); };
+  const done = () => { const label = own.value.trim(); if (!kind && !label) { said.textContent = T.kinNeed; return; } delete p.kind; delete p.label; if (kind) p.kind = kind; else p.label = label; if (fresh) kin.push(p); save(); shut(); family(); (document.querySelector(`#family [data-id="${p.id}"]`) || $("tabs").children[1]).focus({ preventScroll: true }); };
+  mark(); sheet(fresh ? T.kinWho : T.edit, el("p", { className: "dim" }, p.name || T.mine), el("div", { className: "opts", role: "group", "aria-label": T.kinWho, style: "margin-top:12px" }, opts), el("div", { style: "margin-top:10px" }, own), said,
+    el("button", { className: "btn", type: "button", onclick: done }, T.save), !fresh && el("button", { className: "btn plain", type: "button", onclick: () => { kin = kin.filter((x) => x !== p); delete kinNow[p.id]; save(); drawFamily(); kin.length ? editKin() : shut(); } }, T.kinDrop(called(p))));
+}
+function editKin() {
+  sheet(T.family, el("p", { className: "dim small" }, T.kinKept), el("div", {}, kin.map((p) => el("button", { className: "row", type: "button", onclick: () => nameKin(p, false) }, el("span", { className: "face", "aria-hidden": "true" }, FACES[p.kind] || "📍"), el("span", {}, called(p), el("small", {}, p.name))))),
+    kin.length < MOST ? el("button", { className: "btn", type: "button", onclick: addKin }, T.kinAdd) : el("p", { className: "dim" }, T.kinFull(MOST)));
+}
+
 /* ---------- Alerts screen ---------- */
 const al = { list: null, at: 0, bad: false, turn: 0 };
 const RED = /\bWarning$|^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i;
 const rank = (e) => e === "Tornado Warning" ? -1 : (/^(Tornado|Extreme Wind|Flash Flood|Tsunami|Hurricane|Storm Surge) Warning$/i.test(e) ? 0 : RED.test(e) ? 1 : /\bWatch$/i.test(e) ? 2 : 3);
+const readAlerts = (a) => a.features.map((f) => f.properties).filter((p) => p.messageType !== "Cancel" && !/\bTest\b/i.test(p.event)).map((p) => {
+    const open = /-000000T0000Z\/?$/.test((p.parameters?.VTEC || [])[0] || "") && !p.ends;
+    return { event: p.event, start: Date.parse(p.onset || p.effective), end: open ? null : Date.parse(p.ends || p.expires), area: p.areaDesc, text: [p.description, p.instruction].filter(Boolean).join("\n\n") };
+  }).filter((a) => a.end === null || a.end > Date.now()).sort((a, b) => rank(a.event) - rank(b.event));
 async function loadAlerts() {
   const mine = ++al.turn;
   try {
     const a = await nws(`https://api.weather.gov/alerts/active?status=actual&point=${place.lat},${place.lon}`);
     if (mine !== al.turn) return;
-    al.list = a.features.map((f) => f.properties).filter((p) => p.messageType !== "Cancel" && !/\bTest\b/i.test(p.event)).map((p) => {
-      const open = /-000000T0000Z\/?$/.test((p.parameters?.VTEC || [])[0] || "") && !p.ends;
-      return { event: p.event, start: Date.parse(p.onset || p.effective), end: open ? null : Date.parse(p.ends || p.expires), area: p.areaDesc, text: [p.description, p.instruction].filter(Boolean).join("\n\n") };
-    }).filter((a) => a.end === null || a.end > Date.now()).sort((a, b) => rank(a.event) - rank(b.event));
+    al.list = readAlerts(a);
     al.at = Date.now(); al.bad = false;
   } catch (e) { console.warn("Alerts:", e); if (mine !== al.turn) return; al.bad = true; if (Date.now() - al.at > 10 * 60e3) al.list = null; }
   const n = al.list?.length || 0, b = $("n-alerts"); b.hidden = !n; b.textContent = n;
