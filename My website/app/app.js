@@ -423,7 +423,7 @@ function riskDays() { // -> [{ k, flood, storm }]. A level of null can't be told
   else for (let n = 1; n <= (rk.more ? 7 : 3); n++) for (const [h, what] of [["rain", "flood"], ["lightning", "storm"]]) { const p = rk.pics[h + n], any = Object.values(rk.pics).find((x) => x?.t), t = p?.t || any?.t; if (!t) continue; if (Date.now() - t > 40 * 36e5) continue; put(new Date(Date.parse(dayKey(t, tz)) + (n - 1) * 864e5).toISOString().slice(0, 10), what, p === undefined ? undefined : p ? p.level : null); }
   return Object.values(out).sort((a, b) => (a.k < b.k ? -1 : 1));
 }
-const riskName = (k) => { const i = Math.round((Date.parse(k) - Date.parse(dayKey(Date.now(), fc.data.tz))) / 864e5); return i < 2 ? T.dayNames[i] : day(Date.parse(k + "T12:00:00Z"), "UTC", "long"); };
+const riskName = (k, tz = fc.data.tz) => { const i = Math.round((Date.parse(k) - Date.parse(dayKey(Date.now(), tz))) / 864e5); return i < 2 ? T.dayNames[i] : day(Date.parse(k + "T12:00:00Z"), "UTC", "long"); };
 function drawRisk() {
   const box = $("risk"), zone = riskZone(); if (!box || !zone) return;
   const isle = zone === "isle", days = riskDays(), had = document.activeElement?.closest?.("#risk") && document.activeElement.id, R = T.risk, set = { flood: isle ? RISKS.isle : RISKS.flood, storm: isle ? RISKS.isle : RISKS.storm }, title = el("h2", {}, R.title);
@@ -439,17 +439,24 @@ function drawRisk() {
     el("table", {}, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, R.day), el("th", { scope: "col" }, R.floodCol), el("th", { scope: "col" }, isle ? R.boltCol : R.stormCol))),
       el("tbody", {}, days.map((d, i) => el("tr", {}, el("th", { scope: "row" }, riskName(d.k)), ["flood", "storm"].map((w) => el("td", {}, el("i", { style: `--c:${tint(w, d[w])}`, "aria-hidden": "true" }), el("span", {}, word(w, d[w], i)))))))),
     isle && !rk.more && el("button", { id: "b-riskmore", className: "btn plain", type: "button", onclick: () => { rk.more = true; loadPics(7, () => tab === "forecast" && drawRisk()); drawRisk(); } }, R.more),
-    el("button", { id: "b-riskmap", className: "btn plain", type: "button", onclick: () => riskMap("flood", 0) }, R.map), el("p", { className: "dim small", style: "margin-top:12px" }, isle ? R.srcIsle : R.src)));
+    el("button", { id: "b-riskmap", className: "btn plain", type: "button", onclick: () => riskMap("flood", 0) }, R.map),
+    el("button", { id: "b-riskother", className: "btn plain", type: "button", onclick: () => riskMap("flood", 0, true, isle ? "main" : "isle") }, isle ? R.mapMain : R.mapIsle), el("p", { className: "dim small", style: "margin-top:12px" }, isle ? R.srcIsle : R.src)));
   if (had) ($(had) || $("b-riskmap"))?.focus({ preventScroll: true });
 }
 let borders = null; // state lines, for the small map
-async function riskMap(what, n, wide = false) {
-  const R = T.risk, isle = riskZone() === "isle", list = isle ? Array.from({ length: 7 }, (_, i) => { const t = Object.values(rk.pics).find((p) => p?.t)?.t; return t ? new Date(Date.parse(dayKey(t, fc.data.tz)) + i * 864e5).toISOString().slice(0, 10) : null; }) : (rk.data?.[what] || []).map((d) => d?.date || null), today = dayKey(Date.now(), fc.data.tz);
+async function riskMap(what, n, wide = false, zone = riskZone()) { // zone: the other one can be opened from the card too
+  const R = T.risk, isle = zone === "isle", here = zone === riskZone(), tz = here ? fc.data.tz : isle ? "America/Puerto_Rico" : "America/Chicago", title = here ? R.mapTitle : `${R.mapTitle}: ${isle ? "Puerto Rico" : R.mainland}`;
+  if (isle ? !Object.values(rk.pics).some((p) => p?.t) && !rk.made : !rk.data) { // not loaded for the card, so ask now
+    const wait = el("p", { className: "dim", role: "status" }, T.loading); sheet(title, wait);
+    try { if (isle) { const r = await fetch("/api/ghwo/rain/1", { signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw Error(r.status); rk.made = +r.headers.get("X-Made") || null; if (!rk.made) throw Error("no date"); } else rk.data = await get("/api/risk", "json", 20e3); } catch (e) { console.warn("Risk:", e); if (wait.isConnected) wait.textContent = R.off; return; }
+    if (!wait.isConnected) return;
+  }
+  const list = isle ? Array.from({ length: 7 }, (_, i) => { const t = Object.values(rk.pics).find((p) => p?.t)?.t || rk.made; return t ? new Date(Date.parse(dayKey(t, tz)) + i * 864e5).toISOString().slice(0, 10) : null; }) : (rk.data?.[what] || []).map((d) => d?.date || null), today = dayKey(Date.now(), tz);
   if (list[n] && list[n] < today) n++;
   const pick = (attrs, label, on, go) => el("button", { type: "button", "aria-pressed": String(on), ...attrs, onclick: go }, label), slot = el("div", { className: "riskpic" }, el("p", { className: "dim", role: "status" }, T.loading));
-  sheet(R.mapTitle, el("div", { className: "opts" }, pick({ value: "flood" }, R.floodCol, what === "flood", () => riskMap("flood", n, wide)), pick({ value: "storm" }, isle ? R.boltCol : R.stormCol, what === "storm", () => riskMap("storm", n, wide))),
-    el("div", { className: "opts days", role: "group", "aria-label": R.day }, list.map((k, i) => k && k >= today && pick({ value: i }, riskName(k), i === n, () => riskMap(what, i, wide)))), slot);
-  if (isle) { const img = el("img", { src: `/api/ghwo/${what === "flood" ? "rain" : "lightning"}/${n + 1}`, width: 1024, height: 768, alt: R.alt(what === "flood" ? R.floodCol : R.boltCol, list[n] ? riskName(list[n]) : ""), onload: () => slot.replaceChildren(img, el("ul", { className: "tides key" }, [1, 2, 3, 4].map((l) => el("li", {}, el("i", { style: `--c:${RISKS.isle[l]}`, "aria-hidden": "true" }), el("span", {}, `${R.levels[l]}: ${R[what === "flood" ? "isleFlood" : "isleStorm"][l]}`))))), onerror: () => slot.replaceChildren(el("p", {}, R.off)) }); return; }
+  sheet(title, el("div", { className: "opts" }, pick({ value: "flood" }, R.floodCol, what === "flood", () => riskMap("flood", n, wide, zone)), pick({ value: "storm" }, isle ? R.boltCol : R.stormCol, what === "storm", () => riskMap("storm", n, wide, zone))),
+    el("div", { className: "opts days", role: "group", "aria-label": R.day }, list.map((k, i) => k && k >= today && pick({ value: i }, riskName(k, tz), i === n, () => riskMap(what, i, wide, zone)))), slot);
+  if (isle) { const img = el("img", { src: `/api/ghwo/${what === "flood" ? "rain" : "lightning"}/${n + 1}`, width: 1024, height: 768, alt: R.alt(what === "flood" ? R.floodCol : R.boltCol, list[n] ? riskName(list[n], tz) : ""), onload: () => slot.replaceChildren(img, el("ul", { className: "tides key" }, [1, 2, 3, 4].map((l) => el("li", {}, el("i", { style: `--c:${RISKS.isle[l]}`, "aria-hidden": "true" }), el("span", {}, `${R.levels[l]}: ${R[what === "flood" ? "isleFlood" : "isleStorm"][l]}`))))), onerror: () => slot.replaceChildren(el("p", {}, R.off)) }); return; }
   const d = rk.data?.[what]?.[n]; if (!d) return slot.replaceChildren(el("p", {}, R.off));
   try { borders ||= await get("/radar/borders.json"); } catch (e) { console.warn(e); }
   if (!slot.isConnected) return;
@@ -457,8 +464,8 @@ async function riskMap(what, n, wide = false) {
   const cx = Math.min(Math.max(place.lon, -117), -75), view = wide ? [-126, Y(51), 60, 36.5] : [cx - 9, Y(place.lat) - 6.2, 18, 12.4], w = view[2] / 340, color = what === "flood" ? RISKS.flood : RISKS.storm;
   const lines = (borders?.features || []).filter((f) => f.properties?.k !== "county").flatMap((f) => f.geometry.coordinates).map(path).join("");
   const areas = d.areas.slice().sort((a, b) => a.level - b.level), top = what === "flood" ? R.floodNames : R.stormNames;
-  slot.replaceChildren(svg("svg", { viewBox: view.join(" "), role: "img", "aria-label": R.alt(what === "flood" ? R.floodCol : R.stormCol, riskName(d.date)) }, svg("rect", { x: -180, y: -90, width: 180, height: 90, fill: "#10131a", stroke: "none" }), areas.map((a) => svg("path", { d: a.shapes.flat().map((r) => path(r) + "Z").join(""), fill: a.level === 0.5 ? "#c1e9c1" : color[a.level], "fill-opacity": 0.75, stroke: "none", "fill-rule": "evenodd" })), svg("path", { d: lines, fill: "none", stroke: "#fff", "stroke-width": w, "stroke-opacity": 0.75, "stroke-linejoin": "round" }), svg("circle", { cx: place.lon, cy: Y(place.lat), r: w * 6, fill: "#ff3333", stroke: "#fff", "stroke-width": w * 2.4 })),
-    el("ul", { className: "tides key" }, [...new Set(areas.map((a) => a.level))].map((l) => el("li", {}, el("i", { style: `--c:${l === 0.5 ? "#c1e9c1" : color[l]}`, "aria-hidden": "true" }), el("span", {}, l === 0.5 ? R.plainText : `${top[l]}: ${(what === "flood" ? R.flood : R.storm)[l]}`)))), areas.length ? "" : el("p", {}, R.empty), el("button", { className: "btn plain", type: "button", onclick: () => riskMap(what, n, !wide) }, wide ? R.close : R.whole));
+  slot.replaceChildren(svg("svg", { viewBox: view.join(" "), role: "img", "aria-label": R.alt(what === "flood" ? R.floodCol : R.stormCol, riskName(d.date, tz)) }, svg("rect", { x: -180, y: -90, width: 180, height: 90, fill: "#10131a", stroke: "none" }), areas.map((a) => svg("path", { d: a.shapes.flat().map((r) => path(r) + "Z").join(""), fill: a.level === 0.5 ? "#c1e9c1" : color[a.level], "fill-opacity": 0.75, stroke: "none", "fill-rule": "evenodd" })), svg("path", { d: lines, fill: "none", stroke: "#fff", "stroke-width": w, "stroke-opacity": 0.75, "stroke-linejoin": "round" }), here ? svg("circle", { cx: place.lon, cy: Y(place.lat), r: w * 6, fill: "#ff3333", stroke: "#fff", "stroke-width": w * 2.4 }) : ""),
+    el("ul", { className: "tides key" }, [...new Set(areas.map((a) => a.level))].map((l) => el("li", {}, el("i", { style: `--c:${l === 0.5 ? "#c1e9c1" : color[l]}`, "aria-hidden": "true" }), el("span", {}, l === 0.5 ? R.plainText : `${top[l]}: ${(what === "flood" ? R.flood : R.storm)[l]}`)))), areas.length ? "" : el("p", {}, R.empty), here ? el("button", { className: "btn plain", type: "button", onclick: () => riskMap(what, n, !wide, zone) }, wide ? R.close : R.whole) : "");
 }
 
 /* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
