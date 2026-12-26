@@ -1,6 +1,7 @@
 /* The app's map: local radars, the U.S. radar mosaic, GOES satellite, lightning and warnings.
    Radar: National Weather Service (opengeo.ncep.noaa.gov). Satellite: NOAA GOES, by way of NASA GIBS.
    Lightning: /api/flashes/ (netlify/functions/flashes.mjs). Warnings: api.weather.gov. No keys and no accounts. */
+import { again } from "./again.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
@@ -12,7 +13,7 @@ const none = () => ({ type: "FeatureCollection", features: [] });
 export async function get(url, type = "json", ms = 25e3) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
   try {
-    const r = await fetch(url, { signal: stop.signal, ...(type === "blob" ? {} : { cache: "no-cache" }) });
+    const r = await (url.startsWith("/api/") ? again : fetch)(url, { signal: stop.signal, ...(type === "blob" ? {} : { cache: "no-cache" }) });
     if (!r.ok) throw Error(r.status + " " + url);
     return await r[type]();
   } finally { clearTimeout(t); }
