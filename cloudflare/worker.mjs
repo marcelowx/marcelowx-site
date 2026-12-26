@@ -1,5 +1,5 @@
 /* The weather app on Cloudflare (marcelowx.com itself stays on Netlify).
-   Serves the app's files and runs the same data feeds as netlify/functions. Set up with: node cloudflare/build.mjs && npx wrangler deploy -c cloudflare/wrangler.jsonc */
+   Serves the app's files and runs the same data feeds as netlify/functions. Published from the cloudflare folder with: npx wrangler deploy */
 import flashes from "../netlify/functions/flashes.mjs";
 import surface from "../netlify/functions/surface.mjs";
 import storms, { config as stormPaths } from "../netlify/functions/storms.mjs";

@@ -2,6 +2,7 @@
   // The app's test address on Cloudflare's free plan
   "name": "marcelowx-app",
   "main": "worker.mjs",
+  "build": { "command": "node build.mjs" },
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
