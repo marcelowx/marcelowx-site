@@ -208,7 +208,7 @@ export const storm = { id: "", practice: false, list: [], models: true, home: nu
 export const CATEGORY = [["TD", "#5ebaff"], ["TS", "#00e6d8"], [1, "#ffffb8"], [2, "#ffe05c"], [3, "#ffb52e"], [4, "#ff7d1f"], [5, "#ff4d6d"]];
 export const category = (kt) => (kt >= 137 ? 6 : kt >= 113 ? 5 : kt >= 96 ? 4 : kt >= 83 ? 3 : kt >= 64 ? 2 : kt >= 34 ? 1 : 0); // a place in the list above
 export const WATCHES = { HWR: "#ff2020", HWA: "#ff8ad8", TWR: "#3f7bff", TWA: "#ffe640" };
-export const MODEL_COLORS = { GFS: "#4da3ff", Euro: "#ff5fd2", UKMET: "#b98cff", Canadian: "#ff8a5c", Navy: "#7ee0c0", HWRF: "#9be15d", HMON: "#e3d35a", "HAFS-A": "#9be15d", "HAFS-B": "#e3d35a", "Google DeepMind": "#ffffff", Consensus: "#ffd400" };
+export const MODEL_COLORS = { GFS: "#4da3ff", Euro: "#ff5fd2", UKMET: "#b98cff", Canadian: "#ff8a5c", Navy: "#7ee0c0", HWRF: "#9be15d", HMON: "#e3d35a", "HAFS-A": "#ff6b6b", "HAFS-B": "#5ff0ff", "Google DeepMind": "#ffffff", Consensus: "#ffd400" };
 let stormJob = 0, stamped = () => "";
 export async function openStorm(id, advisories, practice, words) { // advisories: their numbers, oldest first
   const mine = ++stormJob; stamped = words; Object.assign(storm, { id, practice, list: [], home: null }); view.mode = "storm"; view.i = 0; apply(); drawStorm(); tell("loading");
