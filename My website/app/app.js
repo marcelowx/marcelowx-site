@@ -69,7 +69,7 @@ function stamp() {
   $("clock").textContent = f ? `${day(f.t)} ${clock(f.t, undefined, true)}` : "";
   const isModel = view.mode === "model", run = isModel && f && W.forecast.start;
   const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, !isModel && view.isobars && W.isobars.at && `${T.isobars}: ${clock(W.isobars.at, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${day(run)} ${clock(run, undefined, true)}`].filter(Boolean).join(" · ");
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${day(run)} ${clock(run, undefined, true)}`].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
