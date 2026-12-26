@@ -4,7 +4,7 @@ import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
-import { levelAt, levelIn, onPicture, sameMap } from "./risk.js";
+import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
 
@@ -443,6 +443,28 @@ function drawRisk() {
     el("button", { id: "b-riskother", className: "btn plain", type: "button", onclick: () => riskMap("flood", 0, true, isle ? "main" : "isle") }, isle ? R.mapMain : R.mapIsle), el("p", { className: "dim small", style: "margin-top:12px" }, isle ? R.srcIsle : R.src)));
   if (had) ($(had) || $("b-riskmap"))?.focus({ preventScroll: true });
 }
+/* Our own map of Puerto Rico: the levels come from the San Juan office's picture, the shapes from the Census (data/islands.json) */
+let islands = null;
+const TOWNS = [["San Juan", -66.07, 18.4], ["Arecibo", -66.66, 18.4], ["Mayagüez", -67.03, 18.2], ["Ponce", -66.62, 18.05], ["Caguas", -66.05, 18.22], ["Fajardo", -65.72, 18.32], ["Vieques", -65.42, 18.02]];
+const VIRGIN = [["St. Thomas", -64.93, 18.35], ["St. John", -64.73, 18.34], ["St. Croix", -64.76, 17.73]];
+async function isleMap(slot, what, n, dayName, here) {
+  const [r, shapes] = await Promise.all([fetch(`/api/ghwo/${what === "flood" ? "rain" : "lightning"}/${n + 1}`, { signal: AbortSignal.timeout(20e3) }), islands || get("/app/data/islands.json")]); if (!r.ok) throw Error(r.status);
+  islands = shapes; const made = +r.headers.get("X-Made"), pic = await createImageBitmap(await r.blob()), W = pic.width, H = pic.height, sheetOf = (w, h) => el("canvas", { width: w, height: h }), R = T.risk;
+  const c = sheetOf(W, H).getContext("2d", { willReadFrequently: true }); c.drawImage(pic, 0, 0); pic.close(); const dot = (x, y) => c.getImageData(x, y, 1, 1).data.slice(0, 3); if (!sameMap(W, H, dot(480, 66), dot(512, 690))) return false;
+  const path = new Path2D(); for (const [, , rings] of shapes) for (const q of rings) { let x = 0, y = 0; for (let i = 0; i < q.length; i += 2) { x += q[i]; y += q[i + 1]; path[i ? "lineTo" : "moveTo"](...onPicture([x / 1000, y / 1000])); } path.closePath(); }
+  const vi = here && fc.data.state === "VI", m = sheetOf(W, H).getContext("2d", { willReadFrequently: true }); m.fill(path); const got = trace(c.getImageData(0, 0, W, H).data, m.getImageData(0, 0, W, H).data, W, H, vi ? 725 : 0, vi ? W : 725); // St. Thomas starts east of 725; Culebra ends west of it if (!got) return false;
+  if (!slot.isConnected) return true;
+  const [x0, y0] = onPicture(vi ? [-65.12, 18.5] : [-67.34, 18.66]), [x1, y1] = onPicture(vi ? [-64.48, 17.6] : [-65.17, 17.8]), wide = Math.round(Math.min(slot.clientWidth || 340, 900) * Math.min(3, Math.max(2, devicePixelRatio || 1))), k = wide / (x1 - x0), px = wide / (slot.clientWidth || 340), out = sheetOf(wide, Math.round((y1 - y0) * k)), g = out.getContext("2d");
+  g.fillStyle = "#10131a"; g.fillRect(0, 0, out.width, out.height); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.fillStyle = "#2b3240"; g.fill(path); g.save(); g.clip(path); g.imageSmoothingQuality = "high";
+  for (const l of [1, 2, 3, 4]) { if (!got.share[l]) continue; const one = m.createImageData(W, H), rgb = RISKS.isle[l].match(/\w\w/g).map((s) => parseInt(s, 16)); for (let i = 0; i < got.levels.length; i++) { one.data.set(rgb, i * 4); if (got.levels[i] >= l) one.data[i * 4 + 3] = 255; } m.putImageData(one, 0, 0); g.drawImage(m.canvas, 0, 0); }
+  g.restore(); g.lineJoin = "round"; g.strokeStyle = "rgba(16,19,26,.85)"; g.lineWidth = (2 * px) / k; g.stroke(path); g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = (0.8 * px) / k; g.stroke(path); g.setTransform(1, 0, 0, 1, 0, 0);
+  const spot = ([lon, lat]) => { const [x, y] = onPicture([lon, lat]); return [(x - x0) * k, (y - y0) * k]; };
+  g.font = `700 ${11.5 * px}px Inter, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 3.5 * px; g.strokeStyle = "#10131a"; g.fillStyle = "#fff"; for (const [name, ...p] of vi ? VIRGIN : TOWNS) { const [x, y] = spot(p); g.strokeText(name, x, y); g.fillText(name, x, y); }
+  if (here) { const [x, y] = spot([place.lon, place.lat]); g.beginPath(); g.arc(x, y, 5.5 * px, 0, 7); g.fillStyle = "#ff3333"; g.fill(); g.lineWidth = 2.2 * px; g.strokeStyle = "#fff"; g.stroke(); }
+  const there = [1, 2, 3, 4].filter((l) => got.share[l] > 0.0005); out.setAttribute("role", "img"); out.setAttribute("aria-label", R.alt(what === "flood" ? R.floodCol : R.boltCol, dayName || ""));
+  slot.replaceChildren(out, there.length ? el("ul", { className: "tides key" }, there.map((l) => el("li", {}, el("i", { style: `--c:${RISKS.isle[l]}`, "aria-hidden": "true" }), el("span", {}, `${R.levels[l]}: ${R[what === "flood" ? "isleFlood" : "isleStorm"][l]}`)))) : el("p", {}, R.emptyIsle(vi)), el("p", { className: "dim small", style: "margin-top:12px" }, R.fromIsle(made ? `${day(made, "America/Puerto_Rico")} ${clock(made, "America/Puerto_Rico")}` : "")));
+  return true;
+}
 let borders = null; // state lines, for the small map
 async function riskMap(what, n, wide = false, zone = riskZone()) { // zone: the other one can be opened from the card too
   const R = T.risk, isle = zone === "isle", here = zone === riskZone(), tz = here ? fc.data.tz : isle ? "America/Puerto_Rico" : "America/Chicago", title = here ? R.mapTitle : `${R.mapTitle}: ${isle ? "Puerto Rico" : R.mainland}`;
@@ -456,6 +478,7 @@ async function riskMap(what, n, wide = false, zone = riskZone()) { // zone: the 
   const pick = (attrs, label, on, go) => el("button", { type: "button", "aria-pressed": String(on), ...attrs, onclick: go }, label), slot = el("div", { className: "riskpic" }, el("p", { className: "dim", role: "status" }, T.loading));
   sheet(title, el("div", { className: "opts" }, pick({ value: "flood" }, R.floodCol, what === "flood", () => riskMap("flood", n, wide, zone)), pick({ value: "storm" }, isle ? R.boltCol : R.stormCol, what === "storm", () => riskMap("storm", n, wide, zone))),
     el("div", { className: "opts days", role: "group", "aria-label": R.day }, list.map((k, i) => k && k >= today && pick({ value: i }, riskName(k, tz), i === n, () => riskMap(what, i, wide, zone)))), slot);
+  if (isle) { try { if (await isleMap(slot, what, n, list[n] && riskName(list[n], tz), here)) return; } catch (e) { console.warn("Our risk map:", e); } if (!slot.isConnected) return; } // if it can't be drawn, the official picture
   if (isle) { const img = el("img", { src: `/api/ghwo/${what === "flood" ? "rain" : "lightning"}/${n + 1}`, width: 1024, height: 768, alt: R.alt(what === "flood" ? R.floodCol : R.boltCol, list[n] ? riskName(list[n], tz) : ""), onload: () => slot.replaceChildren(img, el("ul", { className: "tides key" }, [1, 2, 3, 4].map((l) => el("li", {}, el("i", { style: `--c:${RISKS.isle[l]}`, "aria-hidden": "true" }), el("span", {}, `${R.levels[l]}: ${R[what === "flood" ? "isleFlood" : "isleStorm"][l]}`))))), onerror: () => slot.replaceChildren(el("p", {}, R.off)) }); return; }
   const d = rk.data?.[what]?.[n]; if (!d) return slot.replaceChildren(el("p", {}, R.off));
   try { borders ||= await get("/radar/borders.json"); } catch (e) { console.warn(e); }
