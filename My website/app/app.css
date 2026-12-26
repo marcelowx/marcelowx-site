@@ -167,4 +167,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .row>.face{flex:none;width:30px;font-size:25px;line-height:1.1;text-align:center}.kin .row{border-top:1px solid var(--line);font-weight:700}.kin .row small{font-weight:400}
 .row>.deg{flex:none;display:flex;align-items:center;gap:7px;font-size:23px;font-weight:800;font-feature-settings:"tnum"}.deg span{font-size:24px}
 .kin .row::after{display:none}
-.mrow.lone{grid-template-columns:1fr}.mrow.lone .seg{grid-auto-columns:1fr}
+
+/* Six map buttons: two rows of three where one row is too tight */
+@media(max-width:460px){html[lang=es] #quick{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}html[lang=es] #quick button{min-height:36px;font-size:14px}}
+@media(max-width:350px){#quick{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}#quick button{min-height:36px;font-size:14px}}

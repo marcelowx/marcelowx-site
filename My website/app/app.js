@@ -60,12 +60,12 @@ $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) open(b
 const sfc = () => view.mode === "us" && view.fronts && view.stations; // the surface map: fronts and stations over the U.S. radar
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = view.mode === "storm" ? stormName() : view.mode === "model" ? `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
-  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (sfc() ? "sfc" : view.mode))); }
+  $("map-title").textContent = view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
-  $("mrow").hidden = view.mode !== "model"; $("mseg").lastElementChild.textContent = T.dust; for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
-  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").hidden = view.model === "dust"; $("mrow").classList.toggle("lone", view.model === "dust"); $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
+  $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
+  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
 const nameOf = (d) => (d.id === "al152017" ? "María" : d.name);
@@ -144,6 +144,11 @@ function heard(what) {
 }
 $("quick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.value === "sal") return sal() ? seeAtlantic() : openSal();
+  if (sal()) { // back to where the map was before
+    pickModel("hrrr"); W.map.jumpTo(beforeSal || { center: [place.lon, place.lat], zoom: 6.6 }); beforeSal = null;
+    if (b.value === "model") { if (!W.covered("hrrr", W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "hrrr" ? 5 : 4 }); return; }
+  }
   const wanted = b.value === "sfc" ? "us" : b.value, wasSfc = sfc();
   if (b.value === "sfc" || wasSfc) { if (b.value === "sfc" && wasSfc) return; view.fronts = view.stations = view.isobars = b.value === "sfc"; if (wanted === view.mode) { if (b.value === "sfc" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); titles(); legend(); W.marks(); counts(); return remember(); } }
   if (wanted === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
@@ -154,6 +159,9 @@ $("quick").onclick = (e) => {
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
   change();
 };
+const sal = () => view.mode === "model" && view.model === "dust"; // the Saharan layer has its own button
+let beforeSal = null;
+function openSal() { if (!sal()) beforeSal = { center: W.map.getCenter(), zoom: W.map.getZoom(), pitch: W.map.getPitch() }; view.mode = "model"; view.sat = "off"; view.i = 0; pickModel("dust"); change(); seeAtlantic(); }
 function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : m === "dust" ? "dust" : "rain6"; }
 /* Hurricanes */
 const pointTime = (t) => `${day(t)} ${hourName(new Date(t).toISOString())}`;
@@ -181,7 +189,7 @@ $("s-info").onclick = () => {
 $("mseg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b || b.value === view.model) return;
   if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr && b.value === "hrrr") { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
-  pickModel(b.value); change(); if (b.value === "dust") seeAtlantic();
+  pickModel(b.value); change();
 };
 $("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${MODELS[view.model].name}: ${T[view.model + "Is"]}. ${T.modelNote}`),
   el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, T.about2[k])))));
@@ -413,7 +421,7 @@ function drawAir() {
 }
 function dustMap() {
   if (!W.map) return open("map");
-  view.mode = "model"; view.sat = "off"; view.i = 0; pickModel("dust"); open("map"); change(); seeAtlantic();
+  open("map"); openSal();
 }
 const seeAtlantic = () => W.map.fitBounds([[Math.min(place.lon, -60) - 5, 4], [-13, 33]], { padding: { top: 120, bottom: innerWidth < 800 ? 250 : 40, left: 10, right: 20 }, maxZoom: 4, pitch: 0 }); // from here to the coast of Africa
 
@@ -597,7 +605,7 @@ function words() {
 }
 (async () => {
   const [p, r] = await Promise.all([get("/app/data/places.json"), get("/app/data/radars.json")]);
-  places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (view.mode === "storm") view.mode = "site"; W.surface.celsius = celsius;
+  places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (view.mode === "storm") view.mode = "site"; if (view.model === "dust") { if (view.mode === "model") view.mode = "site"; pickModel("hrrr"); } W.surface.celsius = celsius;
   view.site = W.nearest([place.lon, place.lat])[0];
   if (view.mode === "model" && !W.covered(view.model, [place.lon, place.lat])) pickModel("gfs");
   note(T.loading); words(); loadAlerts(); setInterval(() => document.hidden || loadAlerts(), 120e3);
