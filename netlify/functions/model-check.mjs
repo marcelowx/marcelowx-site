@@ -11,11 +11,13 @@ export default async () => {
   const back = (h) => new Date(Date.now() - h * 36e5), D = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`, h1 = back(2), g = back(6), gh = pad(Math.floor(g.getUTCHours() / 6) * 6), e = back(9), eh = pad(Math.floor(e.getUTCHours() / 12) * 12);
   const hr = (f) => `https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.${D(h1)}/conus/hrrr.t${pad(h1.getUTCHours())}z.wrfsfcf${f}.grib2`, gf = `https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.${D(g)}/${gh}/atmos/gfs.t${gh}z.pgrb2.0p25.f024`;
   const ec = `https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/${D(e)}/${eh}z/ifs/0p25/oper/${D(e)}${eh}0000-24h-oper-fc`;
+  const em = async (base) => { const l = (await (await get(base + ".index")).text()).trim().split("\n").map((x) => JSON.parse(x)), m = l.find((x) => x.param === "msl"), b = await (await get(base + ".grib2", { Range: `bytes=${m._offset}-${m._offset + m._length - 1}` })).arrayBuffer(); return { bytes: b.byteLength, params: [...new Set(l.map((x) => x.param))].join(" "), ...sections(b) }; };
+  const p = `${D(e)}/${eh}z/ifs/0p25/oper/${D(e)}${eh}0000-24h-oper-fc`;
   return Response.json(await Promise.all([
-    T("hrrr reflectivity f06", () => grib(hr("06"), ".idx", ":REFC:")), T("hrrr temp f18", () => grib(hr("18"), ".idx", ":TMP:2 m above")), T("hrrr cape", () => grib(hr("06"), ".idx", ":CAPE:surface")), T("hrrr mslma", () => grib(hr("06"), ".idx", ":MSLMA:")),
-    T("hrrr puerto rico? nam nest", () => grib(`https://noaa-nam-pds.s3.amazonaws.com/nam.${D(g)}/nam.t${gh}z.priconest.hiresf12.tm00.grib2`, ".idx", ":REFC:")),
-    T("gfs prmsl", () => grib(gf, ".idx", ":PRMSL:")), T("gfs precip", () => grib(gf, ".idx", ":APCP:surface")), T("gfs 500", () => grib(gf, ".idx", ":HGT:500 mb:")),
-    T("ecmwf msl", async () => { const l = (await (await get(ec + ".index")).text()).trim().split("\n").map((x) => JSON.parse(x)), m = l.find((x) => x.param === "msl"), b = await (await get(ec + ".grib2", { Range: `bytes=${m._offset}-${m._offset + m._length - 1}` })).arrayBuffer(); return { bytes: b.byteLength, params: [...new Set(l.map((x) => x.param))].join(" "), ...sections(b) }; }),
+    T("ecmwf aws", () => em("https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/" + p)), T("ecmwf google", () => em("https://storage.googleapis.com/ecmwf-open-data/" + p)), T("ecmwf site", () => em("https://data.ecmwf.int/forecasts/" + p)),
+    T("hiresw pr", async () => ({ text: (await (await get(`https://nomads.ncep.noaa.gov/pub/data/nccf/com/hiresw/prod/hiresw.${D(g)}/`)).text()).match(/hiresw[^"<>]*\.pr\.grib2/g)?.slice(-4) })),
+    T("hiresw idx", () => grib(`https://nomads.ncep.noaa.gov/pub/data/nccf/com/hiresw/prod/hiresw.${D(back(12))}/hiresw.t${pad(back(12).getUTCHours() < 18 ? 6 : 18)}z.arw_2p5km.f12.pr.grib2`, ".idx", ":REFC:")),
+    T("nam list", async () => ({ text: (await (await get(`https://noaa-nam-pds.s3.amazonaws.com/?list-type=2&prefix=nam.${D(g)}/nam.t${gh}z.prico&max-keys=6`)).text()).match(/<Key>[^<]+/g) })),
   ]), { headers: { "Cache-Control": "no-store" } });
 };
 export const config = { path: "/api/model-check" };
