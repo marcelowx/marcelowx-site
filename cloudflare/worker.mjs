@@ -5,6 +5,8 @@ import surface from "../netlify/functions/surface.mjs";
 import storms, { config as stormPaths } from "../netlify/functions/storms.mjs";
 import model from "../netlify/functions/model.mjs";
 
+import peek from "./peek.mjs"; // temporary
+
 const SITE = "https://marcelowx.com", SHORTS = ["https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-2IFehFse-CisJiPlqO9QA", SITE + "/youtube-shorts.xml"]; // YouTube often refuses Cloudflare, so the website's own copy is the second choice
 const FEEDS = [[flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour"]]]
   .flatMap(([run, paths]) => paths.map((p) => [run, new URLPattern({ pathname: p })]));
@@ -21,6 +23,7 @@ export default {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Only reading here", { status: 405 });
     for (const [run, path] of FEEDS) { const m = path.exec({ pathname: url.pathname }); if (m) return kept(await run(req, { params: m.pathname.groups })); }
+    if (url.pathname === "/api/peek") return peek(); // temporary
     if (url.pathname.startsWith("/api/")) return new Response("Not here", { status: 404 });
     if (url.pathname === "/youtube-shorts.xml") { let r = null; for (const u of SHORTS) if (!r?.ok) r = await fetch(u, { signal: AbortSignal.timeout(8e3) }).catch(() => null); return r?.ok ? new Response(r.body, { headers: { "Content-Type": "application/xml", "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "public, max-age=600" } }) : new Response("Not available", { status: 502, headers: { "Cache-Control": "no-store" } }); }
     if (url.pathname === "/site/en" || url.pathname === "/site/es") { // the website's home page, as plain text: Marcelo's own words are read from it
