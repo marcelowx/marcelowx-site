@@ -387,7 +387,7 @@ setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { fam
 const sky2 = { key: "", at: 0, areas: null, dust: null }; // areas, dust: null = loading, false = no answer, undefined = not for this place
 const AQI = ["#8a8a94", "#00c853", "#ffe135", "#ff8c1a", "#ff3b3b", "#a45bc4", "#a3324f"], DUST = ["#5d6470", "#c9a45a", "#f5a93c", "#e2562c"];
 const dustLevel = (v) => (v < 0.15 ? 0 : v < 0.3 ? 1 : v < 0.5 ? 2 : 3);
-const airNear = (what, most) => (sky2.areas || []).filter((a) => (what === "now" ? a.now && Date.now() - a.now.t < 4 * 36e5 : Object.keys(a.days).length)).map((a) => ({ ...a, km: W.km([a.lon, a.lat], [place.lon, place.lat]) })).filter((a) => a.km <= most).sort((a, b) => a.km - b.km)[0];
+const airNear = (what, most) => (sky2.areas || []).filter((a) => (what === "last" ? a.now && Date.now() - a.now.t < 12 * 36e5 : what === "now" ? a.now && Date.now() - a.now.t < 4 * 36e5 : Object.keys(a.days).length)).map((a) => ({ ...a, km: W.km([a.lon, a.lat], [place.lon, place.lat]) })).filter((a) => a.km <= most).sort((a, b) => a.km - b.km)[0];
 function air() {
   const key = place.lon + "," + place.lat; if (sky2.key !== key) Object.assign(sky2, { key, at: 0, dust: null }); drawAir();
   if (Date.now() - sky2.at < 10 * 6e4) return; sky2.at = Date.now();
@@ -397,14 +397,14 @@ function air() {
 const townName = (n) => ({ Catano: "Cataño", Mayaguez: "Mayagüez", Bayamon: "Bayamón" })[n] || n;
 function drawAir() {
   const box = $("air"); if (!box || !fc.data) return;
-  const tz = fc.data.tz, now = airNear("now", 40), plan2 = airNear("days", 75), today = dayKey(Date.now(), tz), late = Date.now() > localTime(today, 18, tz), had = document.activeElement?.id === "b-dust";
+  const tz = fc.data.tz, now = airNear("now", 40), last = airNear("last", 40), plan2 = airNear("days", 75), today = dayKey(Date.now(), tz), late = Date.now() > localTime(today, 18, tz), had = document.activeElement?.id === "b-dust";
   if (sky2.areas === null && sky2.dust === null) return box.replaceChildren(el("h2", {}, T.air), el("div", { className: "card" }, el("p", { className: "dim", role: "status" }, T.loading)));
   const name = (k) => { const i = Math.round((Date.parse(k) - Date.parse(today)) / 864e5); return i < 2 ? T.dayNames[i] : day(Date.parse(k + "T12:00:00Z"), "UTC", "long"); };
   const next = plan2 ? Object.keys(plan2.days).sort().filter((k) => (late ? k > today : k >= today)).slice(0, 3) : [], dust = (sky2.dust || []).map((d) => ({ ...d, k: dayKey(d.t, tz) })).filter((d) => (late ? d.k > today : d.k >= today)).slice(0, 5), top = Math.max(0, ...dust.map((d) => dustLevel(d.v)));
   const bar = (c, text, more) => el("li", {}, el("i", { style: `--c:${c}`, "aria-hidden": "true" }), el("span", {}, text), el("b", {}, more)), part = (o) => (o === "OZONE" ? T.ozone : /^PM/.test(o) ? T.particles : o);
   box.replaceChildren(el("h2", {}, T.air), el("div", { className: "card air" },
     now ? el("div", { className: "flag", style: `--c:${AQI[now.now.level]}` }, el("p", { className: "small" }, T.airNow), el("h3", {}, now.now.aqi !== null && el("span", { className: "aqi" }, String(now.now.aqi)), " ", T.aqi[now.now.level]), el("p", {}, T.airDo[now.now.level]), el("p", { className: "dim small" }, T.airAt(townName(now.name), miles(now.km), clock(now.now.t, tz), part(now.now.of))))
-      : el("p", { className: next.length ? "dim" : "" }, sky2.areas === false ? T.airOff : sky2.areas === null ? T.loading : T.airNone),
+      : el("p", { className: next.length ? "dim" : "" }, sky2.areas === false ? T.airOff : sky2.areas === null ? T.loading : last ? T.airLast(townName(last.name), clock(last.now.t, tz), `${last.now.aqi ?? ""} ${T.aqi[last.now.level].toLowerCase()}`.trim()) : T.airNone),
     next.length > 0 && [el("h3", { className: "sub" }, T.airNext(plan2.name)), el("ul", { className: "tides" }, next.map((k) => bar(AQI[plan2.days[k].level], name(k), T.aqi[plan2.days[k].level])))],
     sky2.dust !== undefined && [el("h3", { className: "sub" }, T.dustNext), dust.length ? el("ul", { className: "tides" }, dust.map((d) => bar(DUST[dustLevel(d.v)], name(d.k), T.dustWord[dustLevel(d.v)]))) : el("p", { className: "dim" }, sky2.dust === null ? T.loading : T.dustOff),
       top >= 2 && el("p", { className: "thunder" }, T.dustAsthma), el("button", { id: "b-dust", className: "btn plain", type: "button", onclick: dustMap }, T.dustSee)],

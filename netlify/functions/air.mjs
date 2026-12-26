@@ -15,7 +15,7 @@ export function readAreas(text, now = Date.now()) {
     const id = name + "|" + state, a = all.get(id) || { name, state, lon: +lon, lat: +lat, now: null, days: {} }, key = `20${m[3]}-${m[1]}-${m[2]}`, got = { aqi, level, of: of === "PM2.5" ? "PM2.5" : of };
     if (type === "O") {
       const h = /^(\d{1,2}):(\d\d)$/.exec(time), off = ZONE[zone]; if (!h || off === undefined) continue;
-      const t = Date.parse(key + "T00:00:00Z") + (+h[1] + off) * 36e5 + +h[2] * 6e4; if (now - t > 4 * 36e5 || t - now > 36e5) continue; // an old number is not "now"
+      const t = Date.parse(key + "T00:00:00Z") + (+h[1] + off) * 36e5 + +h[2] * 6e4; if (now - t > 12 * 36e5 || t - now > 36e5) continue; // the app calls it "now" for 4 hours, and "last report" after that
       if (!a.now || got.level > a.now.level || (got.level === a.now.level && (aqi ?? 0) > (a.now.aqi ?? 0))) a.now = { t, ...got }; // the worst one counts, as in the official index
     } else { const d = a.days[key]; if (!d || level > d.level || (level === d.level && (aqi ?? 0) > (d.aqi ?? 0))) a.days[key] = { ...got, ...(action === "Yes" || d?.act ? { act: true } : {}) }; else if (action === "Yes") d.act = true; }
     all.set(id, a);
