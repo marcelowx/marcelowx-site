@@ -63,7 +63,7 @@ async function advisory(id, adv) {
     get(graphics + "TRACK.kmz").then((b) => readTrack(kml(b))), maybe(get(graphics + "CONE.kmz").then((b) => readCone(kml(b)))), maybe(get(graphics + "WW.kmz").then((b) => readWarnings(kml(b)))),
     maybe(plain([`${FTP}btk/b${id}.dat`, `${FTP}archive/${year}/b${id}.dat.gz`])), maybe(plain([`${FTP}aid_public/a${id}.dat.gz`, `${FTP}archive/${year}/a${id}.dat.gz`])),
   ]);
-  return { id, adv: parseInt(adv, 10), label: adv.toUpperCase(), ...track, cone: cone || [], warnings: ww || [], past: past ? readPast(past, track.issued) : [], models: decks ? readModels(decks, track.issued) : null };
+  return { id, adv: parseInt(adv, 10), label: adv.toUpperCase(), ...track, cone: (cone || []).map((r) => { const step = Math.max(1, Math.floor(r.length / 260)), out = r.filter((_, i) => i % step === 0).map((c) => c.map((v) => +v.toFixed(2))); out.push(out[0]); return out; }), warnings: ww || [], past: past ? readPast(past, track.issued) : [], models: decks ? readModels(decks, track.issued) : null };
 }
 export function listStorms(json) {
   return (json.activeStorms || []).map((s) => { const m = /_(\d+[A-Z]?)adv_/i.exec(s.trackCone?.kmzFile || s.forecastTrack?.kmzFile || ""); return { id: String(s.id).toLowerCase(), name: s.name, type: s.classification, adv: m ? m[1] : s.forecastTrack?.advNum || s.publicAdvisory?.advNum, kt: +s.intensity || null, mb: +s.pressure || null, lat: s.latitudeNumeric, lon: s.longitudeNumeric, dir: s.movementDir, speed: s.movementSpeed, url: s.publicAdvisory?.url }; }).filter((s) => /^[a-z]{2}\d{6}$/.test(s.id) && s.adv);

@@ -30,6 +30,7 @@
     <div class="side">
       <button id="b-layers" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8.5 12 14l9.5-5.5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg></button>
       <button id="b-me" type="button"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l8 2.5 2.5 8z"/></svg></button>
+      <button id="b-storm" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M17.5 12A5.5 5.5 0 0 0 12 6.5C9 6.5 8 3 12.5 2M6.5 12A5.5 5.5 0 0 0 12 17.5c3 0 4 3.5-.5 4.5M12 6.5A5.5 5.5 0 0 0 6.5 12M12 17.5A5.5 5.5 0 0 0 17.5 12"/></svg></button>
       <button id="b-tilt" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10l4 11H3zM5 12.5h14M12 7v11"/></svg></button>
     </div>
     <div class="deck">
@@ -40,6 +41,7 @@
           <button type="button" value="site"></button><button type="button" value="us"></button><button type="button" value="sat"></button><button type="button" value="sfc"></button><button type="button" value="model"></button>
         </div>
         <div id="mrow" class="mrow" hidden><div id="mseg" class="seg" role="group"><button type="button" value="hrrr">HRRR</button><button type="button" value="gfs">GFS</button><button type="button" value="ecmwf" aria-label="Euro, ECMWF">Euro</button></div><button id="mfield" type="button"><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+        <div id="srow" class="srow" hidden><button id="s-pick" type="button"><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button id="s-models" type="button" aria-pressed="true"></button><button id="s-info" type="button"></button></div>
         <div id="play" class="play">
           <button id="go" type="button"><svg viewBox="0 0 24 24"></svg></button>
           <input id="time" type="range" min="0" max="1" value="1" step="1" />

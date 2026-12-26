@@ -132,3 +132,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @media(max-width:350px){#quick{gap:0}#quick button{padding:0 5px;font-size:12.5px;letter-spacing:-.02em}}
 .mrow .seg{grid-auto-columns:auto}.mrow .seg button{padding:0 10px}
 @media(max-width:350px){.mrow{gap:6px}.mrow .seg button{padding:0 7px;font-size:13.5px}#mfield{padding:4px 9px;font-size:13.5px}}
+
+.srow{display:grid;grid-template-columns:1fr auto auto;gap:7px}.srow button{min-height:44px;padding:4px 13px;border-radius:11px;background:#232329;font-weight:700;font-size:15px;text-align:center}
+.srow button[aria-pressed=true]{background:var(--red)}#s-pick{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}#s-pick svg{flex:none;width:18px;height:18px;color:var(--hot);stroke-width:3}
+#badge.drill{background:#ffb52e;color:#000}.pill.drill{background:#ffb52e;color:#000;font-weight:800}
+.key .kinds i.round{border-radius:50%}
+@media(max-width:350px){.srow{gap:5px}.srow button{padding:4px 9px;font-size:13.5px}}
+.storming .me{width:11px;height:11px;border-width:2px}
+.stamp #badge{flex:none}
+@media(max-height:700px){.storming .deck .kinds span:has(.line){display:none}.storming .deck .key{margin-top:0}.storming #b-tilt{display:none}}
+@media(max-width:350px){.storming #clock{font-size:14px}}
