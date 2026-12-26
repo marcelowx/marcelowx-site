@@ -26,7 +26,7 @@ export function stormDay(features, n, now) {
   }
   return { date: date || key(outlookDay(now) + n * DAY), issued, areas };
 }
-const no = () => new Response("This isn't available right now.", { status: 502, headers: { "Cache-Control": "no-store" } });
+const no = (why = "") => new Response("This isn't available right now." + (why && ` (${why})`), { status: 502, headers: { "Cache-Control": "no-store" } });
 async function outlooks() {
   const now = Date.now(), read = (path, layers, parse) => Promise.all(layers.map((l, n) => ask(path, l).then((f) => parse(f, n, now)).catch((e) => { console.error("risk", String(e)); return null; })));
   const [flood, storm] = await Promise.all([read("hazards/wpc_precip_hazards", FLOOD, floodDay), read("outlooks/SPC_wx_outlks", STORM, stormDay)]);
@@ -39,9 +39,9 @@ export default async (req, { params }) => {
   if (!params?.hazard) return outlooks();
   if (!PICTURE[params.hazard] || !/^[1-7]$/.test(params.day)) return new Response("Not here", { status: 404 });
   try {
-    const r = await fetch(`https://www.weather.gov/images/sju/ghwo/${PICTURE[params.hazard]}Day${params.day}.jpg`, { signal: AbortSignal.timeout(9e3) }), made = Date.parse(r.headers.get("Last-Modified") || "");
+    const r = await fetch(`https://www.weather.gov/images/sju/ghwo/${PICTURE[params.hazard]}Day${params.day}.jpg`, { headers: { "User-Agent": "MarceloWXTV weather app (marcelowx.com)", Accept: "image/jpeg,image/*" }, signal: AbortSignal.timeout(9e3) }), made = Date.parse(r.headers.get("Last-Modified") || "");
     if (!r.ok || !/^image\/jpeg/.test(r.headers.get("Content-Type") || "")) throw Error(String(r.status));
     return new Response(r.body, { headers: { "Content-Type": "image/jpeg", ...(made ? { "X-Made": String(made) } : {}), "Cache-Control": "public, max-age=600", "Netlify-CDN-Cache-Control": "public, durable, s-maxage=900, stale-while-revalidate=300", "Netlify-Vary": "query=none" } });
-  } catch (e) { console.error("ghwo", params.hazard, params.day, String(e)); return no(); }
+  } catch (e) { console.error("ghwo", params.hazard, params.day, String(e)); return no(String(e?.message || e).slice(0, 80)); }
 };
 export const config = { path: ["/api/risk", "/api/ghwo/:hazard/:day"] };
