@@ -4,6 +4,7 @@ import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
+import { levelAt, levelIn, onPicture, sameMap } from "./risk.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
 
@@ -342,12 +343,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "air" }), el("div", { id: "beach" }),
+    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  family(); around(); myDay(); air(); beachDay(); page.scrollTop = mark;
+  family(); around(); myDay(); risk(); air(); beachDay(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -389,7 +390,76 @@ function myDay() {
     el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
     el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); air(); beachDay(); } }, 60e3);
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); risk(); air(); beachDay(); } }, 60e3);
+
+/* Flood and storm risk for the days ahead (the reading is in risk.js). The lower 48: WPC and SPC outlooks. Puerto Rico and the Virgin Islands: the San Juan office's risk maps */
+const rk = { key: "", at: 0, data: null, pics: {}, more: false, near: false }; // data: null = loading, false = no answer. pics: "rain3" -> { t, level, url } | false
+const RISKS = { flood: ["#23262e", "#7ddc7d", "#f7ea6b", "#ff6b6b", "#ff8cf5"], storm: ["#23262e", "#66b366", "#ffe066", "#ffa366", "#e86a6a", "#ee99ee"], isle: ["#23262e", "#f5f257", "#f99340", "#e42107", "#b04fe0"] };
+const riskZone = () => { const s = fc.data?.state; return s === "PR" || s === "VI" ? "isle" : /^(AK|HI|GU|MP|AS)$/.test(s || "") || !s || !(place.lat > 24 && place.lat < 50 && place.lon > -125.5 && place.lon < -66) ? "" : "main"; };
+const seen = new IntersectionObserver((all) => { if (all.some((x) => x.isIntersecting)) { rk.near = true; risk(); } }, { rootMargin: "500px" });
+async function readPicture(hazard, n) { // one official map -> the level at this place
+  const url = `/api/ghwo/${hazard}/${n}`, r = await fetch(url, { signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw Error(r.status + " " + url);
+  const t = +r.headers.get("X-Made") || null, pic = await createImageBitmap(await r.blob()), c = el("canvas", { width: 33, height: 33 }).getContext("2d", { willReadFrequently: true });
+  const grab = (x, y, s) => { c.clearRect(0, 0, 33, 33); c.drawImage(pic, Math.round(x - s / 2), Math.round(y - s / 2), s, s, 0, 0, s, s); return c.getImageData(0, 0, s, s).data; };
+  const ok = sameMap(pic.width, pic.height, grab(480, 66, 1).slice(0, 3), grab(512, 690, 1).slice(0, 3)), at = onPicture([place.lon, place.lat]);
+  const level = ok ? levelIn(grab(...at, 15)) ?? levelIn(grab(...at, 33)) : null; pic.close(); return { t, level, url };
+}
+function risk() {
+  const box = $("risk"), zone = riskZone(); if (!box) return; if (!zone) return box.replaceChildren();
+  const key = zone + place.lon + "," + place.lat; if (rk.key !== key) Object.assign(rk, { key, at: 0, pics: {}, more: false, data: zone === "main" && rk.data ? rk.data : null });
+  drawRisk(); if (!rk.near) { seen.disconnect(); return seen.observe(box); }
+  if (Date.now() - rk.at < 15 * 6e4) return; rk.at = Date.now();
+  const show = () => { if (rk.key === key && tab === "forecast") drawRisk(); };
+  if (zone === "main") return get("/api/risk", "json", 20e3).then((d) => { rk.data = d; }).catch((e) => { console.warn("Risk:", e); rk.at = Date.now() - 13 * 6e4; rk.data ||= false; }).then(show);
+  loadPics(rk.more ? 7 : 3, show);
+}
+function loadPics(most, show) {
+  const key = rk.key; for (let n = 1; n <= most; n++) for (const h of ["rain", "lightning"]) readPicture(h, n).then((p) => { if (rk.key === key) rk.pics[h + n] = p; }).catch((e) => { console.warn("Risk map:", h, n, e); if (rk.key === key) rk.pics[h + n] ||= false; }).then(show);
+}
+function riskDays() { // -> [{ k, flood, storm }]. A level of null can't be told; undefined is still loading
+  const tz = fc.data.tz, today = dayKey(Date.now(), tz), out = {};
+  const put = (k, what, v) => { if (k >= today) (out[k] ||= { k })[what] = v; };
+  if (riskZone() === "main") { if (rk.data) for (const what of ["flood", "storm"]) { let base = null; rk.data[what].forEach((d, n) => { if (d) base ??= Date.parse(d.date) - n * 864e5; }); rk.data[what].forEach((d, n) => { const k = d?.date || (base !== null && new Date(base + n * 864e5).toISOString().slice(0, 10)); if (k) put(k, what, levelAt(d, [place.lon, place.lat])); }); } }
+  else for (let n = 1; n <= (rk.more ? 7 : 3); n++) for (const [h, what] of [["rain", "flood"], ["lightning", "storm"]]) { const p = rk.pics[h + n], any = Object.values(rk.pics).find((x) => x?.t), t = p?.t || any?.t; if (!t) continue; if (Date.now() - t > 40 * 36e5) continue; put(new Date(Date.parse(dayKey(t, tz)) + (n - 1) * 864e5).toISOString().slice(0, 10), what, p === undefined ? undefined : p ? p.level : null); }
+  return Object.values(out).sort((a, b) => (a.k < b.k ? -1 : 1));
+}
+const riskName = (k) => { const i = Math.round((Date.parse(k) - Date.parse(dayKey(Date.now(), fc.data.tz))) / 864e5); return i < 2 ? T.dayNames[i] : day(Date.parse(k + "T12:00:00Z"), "UTC", "long"); };
+function drawRisk() {
+  const box = $("risk"), zone = riskZone(); if (!box || !zone) return;
+  const isle = zone === "isle", days = riskDays(), had = document.activeElement?.closest?.("#risk") && document.activeElement.id, R = T.risk, set = { flood: isle ? RISKS.isle : RISKS.flood, storm: isle ? RISKS.isle : RISKS.storm }, title = el("h2", {}, R.title);
+  const failed = isle ? Object.keys(rk.pics).length >= 6 && !days.length : rk.data === false;
+  if (!days.length) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: failed ? "" : "dim", role: "status" }, failed ? R.off : T.loading)));
+  const names = { flood: isle ? R.levels : R.floodNames, storm: isle ? R.levels : R.stormNames }, tops = { flood: 4, storm: isle ? 4 : 5 }, texts = { flood: isle ? R.isleFlood : R.flood, storm: isle ? R.isleStorm : R.storm };
+  const word = (what, v, i) => (v === undefined ? "…" : v === null ? R.unknown : v === 0.5 ? R.plain : v ? names[what][v] : what === "storm" && !isle && i > 2 ? R.later : R.none), tint = (what, v) => (v === 0.5 ? "#c1e9c1" : v ? set[what][v] : v === 0 ? "#3a3f4a" : "#777");
+  const first = days[0], worst = ["flood", "storm"].filter((w) => first[w] >= 1).sort((a, b) => first[b] / tops[b] - first[a] / tops[a]), blind = [first.flood, first.storm].some((v) => v === null || v === undefined), busy = [first.flood, first.storm].includes(undefined);
+  const head = worst.length ? worst.flatMap((w) => [el("h3", {}, R.head(R[w === "flood" ? "floodRisk" : isle ? "boltRisk" : "stormRisk"], first[w], tops[w], isle ? "" : names[w][first[w]])), el("p", {}, texts[w][first[w]])]) : [el("h3", {}, busy ? T.loading : blind ? R.check : isle ? R.calmIsle : R.calm), first.storm === 0.5 && el("p", {}, R.plainText)];
+  const ahead = !worst.length && days.slice(1).find((d) => d.flood >= 1 || d.storm >= 1);
+  box.replaceChildren(title, el("div", { className: "card risk" }, el("div", { className: "flag", style: `--c:${worst.length ? tint(worst[0], first[worst[0]]) : blind ? "#777" : "#35c26b"}` }, el("p", { className: "small" }, riskName(first.k)), head, ahead && el("p", {}, R.next(riskName(ahead.k)))),
+    worst.includes("flood") && el("p", { className: "thunder" }, R.road),
+    el("table", {}, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, R.day), el("th", { scope: "col" }, R.floodCol), el("th", { scope: "col" }, isle ? R.boltCol : R.stormCol))),
+      el("tbody", {}, days.map((d, i) => el("tr", {}, el("th", { scope: "row" }, riskName(d.k)), ["flood", "storm"].map((w) => el("td", {}, el("i", { style: `--c:${tint(w, d[w])}`, "aria-hidden": "true" }), el("span", {}, word(w, d[w], i)))))))),
+    isle && !rk.more && el("button", { id: "b-riskmore", className: "btn plain", type: "button", onclick: () => { rk.more = true; loadPics(7, () => tab === "forecast" && drawRisk()); drawRisk(); } }, R.more),
+    el("button", { id: "b-riskmap", className: "btn plain", type: "button", onclick: () => riskMap("flood", 0) }, R.map), el("p", { className: "dim small", style: "margin-top:12px" }, isle ? R.srcIsle : R.src)));
+  if (had) ($(had) || $("b-riskmap"))?.focus({ preventScroll: true });
+}
+let borders = null; // state lines, for the small map
+async function riskMap(what, n, wide = false) {
+  const R = T.risk, isle = riskZone() === "isle", list = isle ? Array.from({ length: 7 }, (_, i) => { const t = Object.values(rk.pics).find((p) => p?.t)?.t; return t ? new Date(Date.parse(dayKey(t, fc.data.tz)) + i * 864e5).toISOString().slice(0, 10) : null; }) : (rk.data?.[what] || []).map((d) => d?.date || null), today = dayKey(Date.now(), fc.data.tz);
+  if (list[n] && list[n] < today) n++;
+  const pick = (attrs, label, on, go) => el("button", { type: "button", "aria-pressed": String(on), ...attrs, onclick: go }, label), slot = el("div", { className: "riskpic" }, el("p", { className: "dim", role: "status" }, T.loading));
+  sheet(R.mapTitle, el("div", { className: "opts" }, pick({ value: "flood" }, R.floodCol, what === "flood", () => riskMap("flood", n, wide)), pick({ value: "storm" }, isle ? R.boltCol : R.stormCol, what === "storm", () => riskMap("storm", n, wide))),
+    el("div", { className: "opts days", role: "group", "aria-label": R.day }, list.map((k, i) => k && k >= today && pick({ value: i }, riskName(k), i === n, () => riskMap(what, i, wide)))), slot);
+  if (isle) { const img = el("img", { src: `/api/ghwo/${what === "flood" ? "rain" : "lightning"}/${n + 1}`, width: 1024, height: 768, alt: R.alt(what === "flood" ? R.floodCol : R.boltCol, list[n] ? riskName(list[n]) : ""), onload: () => slot.replaceChildren(img, el("ul", { className: "tides key" }, [1, 2, 3, 4].map((l) => el("li", {}, el("i", { style: `--c:${RISKS.isle[l]}`, "aria-hidden": "true" }), el("span", {}, `${R.levels[l]}: ${R[what === "flood" ? "isleFlood" : "isleStorm"][l]}`))))), onerror: () => slot.replaceChildren(el("p", {}, R.off)) }); return; }
+  const d = rk.data?.[what]?.[n]; if (!d) return slot.replaceChildren(el("p", {}, R.off));
+  try { borders ||= await get("/radar/borders.json"); } catch (e) { console.warn(e); }
+  if (!slot.isConnected) return;
+  const Y = (lat) => -Math.asinh(Math.tan((lat * Math.PI) / 180)) * 180 / Math.PI, path = (r) => "M" + r.map(([x, y]) => `${x.toFixed(2)},${Y(y).toFixed(2)}`).join("L"), svg = (tagName, attrs, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tagName); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids.flat()); return e; };
+  const cx = Math.min(Math.max(place.lon, -117), -75), view = wide ? [-126, Y(51), 60, 36.5] : [cx - 9, Y(place.lat) - 6.2, 18, 12.4], w = view[2] / 340, color = what === "flood" ? RISKS.flood : RISKS.storm;
+  const lines = (borders?.features || []).filter((f) => f.properties?.k !== "county").flatMap((f) => f.geometry.coordinates).map(path).join("");
+  const areas = d.areas.slice().sort((a, b) => a.level - b.level), top = what === "flood" ? R.floodNames : R.stormNames;
+  slot.replaceChildren(svg("svg", { viewBox: view.join(" "), role: "img", "aria-label": R.alt(what === "flood" ? R.floodCol : R.stormCol, riskName(d.date)) }, svg("rect", { x: -180, y: -90, width: 180, height: 90, fill: "#10131a", stroke: "none" }), areas.map((a) => svg("path", { d: a.shapes.flat().map((r) => path(r) + "Z").join(""), fill: a.level === 0.5 ? "#c1e9c1" : color[a.level], "fill-opacity": 0.75, stroke: "none", "fill-rule": "evenodd" })), svg("path", { d: lines, fill: "none", stroke: "#fff", "stroke-width": w, "stroke-opacity": 0.75, "stroke-linejoin": "round" }), svg("circle", { cx: place.lon, cy: Y(place.lat), r: w * 6, fill: "#ff3333", stroke: "#fff", "stroke-width": w * 2.4 })),
+    el("ul", { className: "tides key" }, [...new Set(areas.map((a) => a.level))].map((l) => el("li", {}, el("i", { style: `--c:${l === 0.5 ? "#c1e9c1" : color[l]}`, "aria-hidden": "true" }), el("span", {}, l === 0.5 ? R.plainText : `${top[l]}: ${(what === "flood" ? R.flood : R.storm)[l]}`)))), areas.length ? "" : el("p", {}, R.empty), el("button", { className: "btn plain", type: "button", onclick: () => riskMap(what, n, !wide) }, wide ? R.close : R.whole));
+}
 
 /* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
 const sky2 = { key: "", at: 0, areas: null, dust: null }; // areas, dust: null = loading, false = no answer, undefined = not for this place

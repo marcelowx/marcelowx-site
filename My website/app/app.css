@@ -157,6 +157,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .row[aria-current]{font-weight:800}
 @media(max-width:350px){.tides li{gap:8px;font-size:14px}.tides b{min-width:58px}}
 
+/* Flood and storm risk */
+.risk{overflow:hidden}.risk .flag p+h3{margin-top:4px}.risk .flag p+h3:not(:nth-child(2)){margin-top:12px}.risk table{width:100%;margin-top:6px;border-collapse:collapse;font-size:15px}.risk thead th{padding:8px 6px 8px 0;font-size:13.5px;color:var(--dim);font-weight:600;text-align:left}.risk tbody tr{border-top:1px solid var(--line)}.risk tbody th{text-align:left;font-weight:700;padding:11px 8px 11px 0}.risk td{padding:11px 6px 11px 0}.risk td i{display:inline-block;width:13px;height:13px;margin-right:7px;border-radius:3px;background:var(--c);vertical-align:-1px}
+.opts.days{grid-template-columns:repeat(3,1fr);margin-top:8px}.opts.days button{min-height:44px;padding:6px;font-size:14px}.riskpic{margin-top:14px}.riskpic img,.riskpic svg{display:block;width:100%;height:auto;border-radius:12px;background:#10131a}.tides.key li{grid-template-columns:12px 1fr;padding:9px 0;font-size:14.5px;line-height:1.35}.tides.key i{align-self:start;margin-top:4px}
+@media(max-width:350px){.risk table{font-size:14px}}
+
 /* Air and dust */
 .air{overflow:hidden}.air .aqi{display:inline-block;margin-right:9px;font-size:30px;vertical-align:-2px;font-feature-settings:"tnum"}.air .flag p.dim{margin-top:7px}.air .sub{margin-top:16px;font-size:16px;font-weight:800}.air .tides{margin-top:7px}.air .tides li{grid-template-columns:12px auto 1fr}.air .tides b{text-align:right;line-height:1.25}
 .mrow .seg button{padding:0 8px!important}
