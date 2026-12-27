@@ -3,6 +3,7 @@
    /api/model/hrrr/latest                      the newest complete run
    /api/model/hrrr/2026122600/temp/6           one field at one hour: a gzip of one line of JSON and then one number (0 to 255) per point
    /api/model/gfs/2026122600/lines-mslp/24     isobars (or lines-hgt, 500 mb heights) with their highs and lows, as JSON
+   /api/near/gfs/2026122600/temp/24/-70_15     a square of 5 degrees of the same numbers, unrounded by colour, to compare models at one town (temp or total)
    A file is hundreds of megabytes. This reads its list first and then only the part with the field, under a megabyte.
    Netlify's CDN keeps every answer, so each map is made once for everyone. */
 import { gzipSync } from "node:zlib";
@@ -90,14 +91,26 @@ export function draw(model, kind, raw) {
   const lines = []; for (let l = Math.ceil(lo / L.step) * L.step; l <= hi; l += L.step) for (const c of contours(a, W, H, l + 1e-4)) if (c.length > 14) lines.push([l, c.filter((_, i) => i % 2 === 0 || i === c.length - 1).map(place)]);
   return { lines, centers: centers(a, W, H, L.reach, L.least).map(([x, y, v, k]) => [...place([x, y]), Math.round(v), k]) };
 }
+/* A square of 5 degrees and half a degree more on each side, in the model's own points */
+export function cut(model, name, g, [lon, lat]) {
+  const [nx, ny] = GRID[model]; if (g.nx !== nx || g.ny !== ny) throw Error(`grid ${g.nx} by ${g.ny}`);
+  const n = 25, w = lon - 0.5, top = lat + 5.5, v = [], keep = name === "temp" ? 10 : 1000;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, y] = PLACE[model](w + i / 4, top - j / 4), z = FIELDS[name].to(g.values[Math.round(y) * nx + (Math.round(x) % nx)]); v.push(z === z ? Math.round(z * keep) / keep : null); }
+  return { w, top, n, v };
+}
 export default async (req, context) => {
-  const { model, run, field: name, hour } = context.params, no = (t, status = 404) => new Response(t, { status, headers: { "Cache-Control": "no-store" } });
+  const { model, run, field: name, hour, tile } = context.params, no = (t, status = 404) => new Response(t, { status, headers: { "Cache-Control": "no-store" } });
   if (!MODELS[model]) return no("Not here");
   const cdn = (body, type, keep) => new Response(body, { headers: { "Content-Type": type, "Cache-Control": keep > 1e4 ? "public, max-age=86400" : "no-cache", "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${keep}, stale-while-revalidate=60`, "Netlify-Vary": "query=none" } });
   try {
     if (!run) return cdn(JSON.stringify(await latest(model)), "application/json", 120);
     const h = +hour, age = /^\d{10}$/.test(run) ? Date.now() - timeOf(run, 0) : NaN;
     if (!(age > 0 && age < 3 * 864e5) || !/^\d+$/.test(hour)) return no("Not here");
+    if (tile) {
+      const [lon, lat] = (/^(-?\d+)_(-?\d+)$/.exec(tile) || []).slice(1).map(Number);
+      if (!["gfs", "ecmwf"].includes(model) || !["temp", "total"].includes(name) || !(h <= 240) || h % (name === "total" ? 6 : 3) || (name === "total" && !h) || !(lon >= -180 && lon < 180 && lat >= -80 && lat <= 80) || lon % 5 || lat % 5) return no("Not here");
+      return cdn(JSON.stringify({ valid: timeOf(run, h), ...cut(model, name, model === "ecmwf" ? await euroField(run, h, FIELDS[name]) : await field(model, run, h, FIELDS[name].idx(h)), [lon, lat]) }), "application/json", 172800);
+    }
     const kind = /^lines-(\w+)$/.exec(name)?.[1];
     if (kind) {
       if (!LINES[kind]?.[model] || h > 384) return no("Not here");
@@ -110,4 +123,4 @@ export default async (req, context) => {
     return no("This isn't available right now.", e.status === 404 || e.status === 403 ? 404 : 502);
   }
 };
-export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour"] };
+export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile"] };

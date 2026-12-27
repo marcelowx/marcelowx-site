@@ -5,6 +5,7 @@ import { MODELS, FIELDS } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
 import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
+import * as AG from "./agree.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
 
@@ -347,8 +348,8 @@ async function forecast() {
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
-    el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  family(); around(); myDay(); risk(); air(); beachDay(); page.scrollTop = mark;
+    el("div", { id: "agree" }), el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
+  family(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -390,7 +391,7 @@ function myDay() {
     el("dl", { className: "facts flat" }, !warn && el("div", {}, el("dt", {}, T.bestTime), el("dd", {}, d.best ? T.to(at(d.best.from), at(d.best.to)) : T.noBest)), el("div", {}, el("dt", {}, T.feelsDay), el("dd", {}, Math.round(d.lo) === Math.round(d.hi) ? deg(d.hi) : T.to(deg(d.lo), deg(d.hi))))),
     el("ul", { className: "tips" }, tips.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true" }, i), t)))));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); risk(); air(); beachDay(); } }, 60e3);
+setInterval(() => { if (!document.hidden && tab === "forecast" && fc.data) { family(); around(); risk(); air(); beachDay(); agree(); } }, 60e3);
 
 /* Flood and storm risk for the days ahead (the reading is in risk.js). The lower 48: WPC and SPC outlooks. Puerto Rico and the Virgin Islands: the San Juan office's risk maps */
 const rk = { key: "", at: 0, data: null, pics: {}, more: false, near: false }; // data: null = loading, false = no answer. pics: "rain3" -> { t, level, url } | false
@@ -489,6 +490,38 @@ async function riskMap(what, n, wide = false, zone = riskZone()) { // zone: the 
   const areas = d.areas.slice().sort((a, b) => a.level - b.level), top = what === "flood" ? R.floodNames : R.stormNames;
   slot.replaceChildren(svg("svg", { viewBox: view.join(" "), role: "img", "aria-label": R.alt(what === "flood" ? R.floodCol : R.stormCol, riskName(d.date, tz)) }, svg("rect", { x: -180, y: -90, width: 180, height: 90, fill: "#10131a", stroke: "none" }), areas.map((a) => svg("path", { d: a.shapes.flat().map((r) => path(r) + "Z").join(""), fill: a.level === 0.5 ? "#c1e9c1" : color[a.level], "fill-opacity": 0.75, stroke: "none", "fill-rule": "evenodd" })), svg("path", { d: lines, fill: "none", stroke: "#fff", "stroke-width": w, "stroke-opacity": 0.75, "stroke-linejoin": "round" }), here ? svg("circle", { cx: place.lon, cy: Y(place.lat), r: w * 6, fill: "#ff3333", stroke: "#fff", "stroke-width": w * 2.4 }) : ""),
     el("ul", { className: "tides key" }, [...new Set(areas.map((a) => a.level))].map((l) => el("li", {}, el("i", { style: `--c:${l === 0.5 ? "#c1e9c1" : color[l]}`, "aria-hidden": "true" }), el("span", {}, l === 0.5 ? R.plainText : `${top[l]}: ${(what === "flood" ? R.flood : R.storm)[l]}`)))), areas.length ? "" : el("p", {}, R.empty), here ? el("button", { className: "btn plain", type: "button", onclick: () => riskMap(what, n, !wide, zone) }, wide ? R.close : R.whole) : "");
+}
+
+/* Do the models agree? The next five days from the GFS and the Euro at this place (the comparing is in agree.js) */
+const ag = { key: "", at: 0, days: null, runs: null, near: false }, AGREE = ["#ff8a3c", "#f5d042", "#35c26b"]; // days: null = loading, false = no answer
+const agSeen = new IntersectionObserver((all) => { if (all.some((x) => x.isIntersecting)) { ag.near = true; agree(); } }, { rootMargin: "500px" });
+async function askModels(p, tz) {
+  const spot = [p.lon, p.lat], tile = AG.tileOf(spot).join("_"), M = ["gfs", "ecmwf"], runs = await Promise.all(M.map((m) => get(`/api/model/${m}/latest`, "json", 20e3))), starts = runs.map((r) => r.start), kept = {};
+  const piece = (m, field, h) => (h <= 0 ? { v: [], zero: true } : (kept[[m, field, h]] ||= get(`/api/near/${M[m]}/${runs[m].run}/${field}/${h}/${tile}`, "json", 30e3)));
+  const rain = (c) => (c.zero ? 0 : AG.around(c, spot)), today = Date.parse(dayKey(Date.now(), tz)), days = [1, 2, 3, 4, 5].map((i) => new Date(today + i * 864e5).toISOString().slice(0, 10));
+  const out = await Promise.all(days.map(async (k) => { const hours = AG.hoursFor(k, tz, starts); try {
+    const [us, eu] = await Promise.all(hours.map(async (h, m) => { const [t, a, b] = await Promise.all([piece(m, "temp", h.temp), piece(m, "total", h.from), piece(m, "total", h.to)]), r = { temp: AG.pointOf(t, spot), rain: Math.max(0, rain(b) - rain(a)) }; if (!Number.isFinite(r.temp + r.rain)) throw Error("no number"); return r; }));
+    return { k, us, eu, ...AG.compare(us, eu) };
+  } catch (e) { console.warn("Models:", k, e); return { k }; } }));
+  if (!out.some((d) => d.us)) throw Error("no days"); return { days: out, runs: starts };
+}
+function agree() {
+  const box = $("agree"); if (!box || !fc.data) return; const tz = fc.data.tz, key = place.lon + "," + place.lat + dayKey(Date.now(), tz);
+  if (ag.key !== key) Object.assign(ag, { key, at: 0, days: null, runs: null }); drawAgree();
+  if (!ag.near) { agSeen.disconnect(); return agSeen.observe(box); }
+  if (Date.now() - ag.at < 60 * 6e4) return; ag.at = Date.now();
+  askModels(place, tz).then((d) => { if (ag.key !== key) return; Object.assign(ag, d); if (d.days.some((x) => !x.us)) ag.at = Date.now() - 55 * 6e4; }).catch((e) => { console.warn("Models:", e); if (ag.key === key) { ag.days ||= false; ag.at = Date.now() - 55 * 6e4; } }).then(() => { if (ag.key === key && tab === "forecast") drawAgree(); });
+}
+function drawAgree() {
+  const box = $("agree"), G = T.agree, tz = fc.data.tz, title = el("h2", {}, G.title); if (!box) return;
+  if (!ag.days) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: ag.days === null ? "dim" : "", role: "status" }, ag.days === null ? G.wait : G.off)));
+  const D = ag.days, name = (k) => riskName(k, tz), levels = D.map((d) => (d.us ? d.level : -1)), sure = AG.run(levels, 2), most = AG.run(levels, 1), last = D.length, some = levels.filter((l) => l >= 0);
+  const [head, text, c] = levels[0] < 0 ? [G.part, "", "#777"] : sure === last ? [G.yes, G.yesText, 2] : sure ? [G.through(name(D[sure - 1].k)), some.length < last ? "" : levels.slice(sure).includes(0) ? G.afterBig : G.afterSmall, 2] : most === last ? [G.mostly, G.mostlyText, 1] : most ? [G.mostlyThrough(name(D[most - 1].k)), some.length < last ? "" : G.afterBig, 1] : [G.no, G.noText, 0];
+  const rain = (r) => (r < 0.02 ? G.dry : G.inch(r < 0.1 ? r.toFixed(2) : r.toFixed(1))), line = (who, m) => el("span", {}, el("b", {}, who), ` ${deg(m.temp)}, ${rain(m.rain)}`);
+  const why = (d) => d.rain < 2 && d.temp < 2 && d.dr > 0 === d.dt > 0 ? G.both(d.dr > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp))) : [d.rain < 2 && G.wetter(d.dr > 0 ? G.eu : G.us), d.temp < 2 && G.warmer(d.dt > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp)))].filter(Boolean).join(" ");
+  box.replaceChildren(title, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)),
+    el("ul", {}, D.map((d) => el("li", {}, el("p", { className: "when" }, el("strong", {}, name(d.k)), el("span", {}, el("i", { style: `--c:${d.us ? AGREE[d.level] : "#777"}`, "aria-hidden": "true" }), d.us ? G.levels[d.level] : G.missing)), d.us && el("p", { className: "two" }, line(G.us, d.us), line(G.eu, d.eu)), d.us && why(d) && el("p", { className: "dim small" }, why(d))))),
+    el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${day(t, tz)} ${clock(t, tz)}`)))));
 }
 
 /* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
