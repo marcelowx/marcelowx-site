@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://marcelowx.com/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -11,7 +11,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/" />
@@ -83,7 +83,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/rio-grande-valley-forecast/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/rio-grande-valley-forecast/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-valle-del-rio-grande/" />
@@ -91,7 +91,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/pronostico-valle-del-rio-grande/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/rio-grande-valley-forecast/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-valle-del-rio-grande/" />
@@ -99,7 +99,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/puerto-rico-forecast/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/puerto-rico-forecast/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-puerto-rico/" />
@@ -107,7 +107,7 @@
   </url>
   <url>
     <loc>https://marcelowx.com/es/pronostico-puerto-rico/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/puerto-rico-forecast/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/pronostico-puerto-rico/" />
