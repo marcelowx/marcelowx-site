@@ -258,7 +258,19 @@ function tapped(e) {
 }
 
 /* ---------- Places ---------- */
-function setPlace(p) { place = p; keep.write("place", p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
+/* Marcelo's two regions, one tap apart. Each remembers its last town */
+const REGIONS = { rgv: { name: "Harlingen", lat: 26.1906, lon: -97.6961, box: [-99.7, 25.7, -97, 27] }, pr: { name: "San Juan", lat: 18.4655, lon: -66.1057, box: [-68, 17.6, -65.1, 18.7] } };
+const regionOf = (p) => Object.keys(REGIONS).find((r) => { const [w, s, e, n] = REGIONS[r].box; return p.lon > w && p.lon < e && p.lat > s && p.lat < n; });
+const regionPick = (stay) => el("div", { className: "opts region", role: "group", "aria-label": T.pick }, Object.keys(REGIONS).map((r) => el("button", { type: "button", value: r, "aria-pressed": String(regionOf(place) === r), onclick: () => {
+  if (regionOf(place) === r) return; const { name, lat, lon } = keep.read("last-" + r, null) || REGIONS[r]; setPlace({ name, lat, lon }); if (W.map) { W.map.jumpTo({ center: [lon, lat] }); const s = W.nearest([lon, lat])[0]; if (view.mode === "site" && s !== view.site) { view.site = s; titles(); W.apply(); } }
+  if (stay) holdAt(stay, r); else { $("s-forecast").scrollTop = 0; focusOn("#s-forecast > .region", r); }
+} }, r === "pr" ? T.pr : T.valley)));
+const focusOn = (where, r, tries = 60) => { const b = document.querySelector(`${where} button[value=${r}]`); if (b && fc.data) b.focus({ preventScroll: true }); else if (tries) setTimeout(focusOn, 150, where, r, tries - 1); };
+function holdAt(id, r) { // the cards above are still filling: keep this one in view until they settle or the person scrolls
+  const page = $("s-forecast"), end = Date.now() + 12e3; let on = true; const stop = () => { on = false; }; for (const e of ["pointerdown", "wheel", "touchmove", "keydown"]) page.addEventListener(e, stop, { once: true, passive: true });
+  const step = () => { if (!on || Date.now() > end || tab !== "forecast") return; const b = $(id); if (b && fc.data) { const d = b.getBoundingClientRect().top - page.getBoundingClientRect().top - 12; if (Math.abs(d) > 2) page.scrollTop += d; } setTimeout(step, 120); }; setTimeout(step, 50); focusOn("#" + id, r);
+}
+function setPlace(p) { place = p; keep.write("place", p); if (regionOf(p)) keep.write("last-" + regionOf(p), p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
 const spot = (p) => ({ name: p[0], lat: p[2], lon: p[1] });
 function choosePlace(taker) { // taker: who gets the town; without one it becomes the forecast's place
   const give = typeof taker === "function" ? taker : null;
@@ -316,12 +328,12 @@ const areaOf = (state) => (state === "PR" ? "pr" : place.lat > 25.8 && place.lat
 async function forecast() {
   const page = $("s-forecast");
   if (!fc.data || Date.now() - fc.at > 15 * 60e3) {
-    if (!fc.data) page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), el("p", { className: "dim", role: "status" }, T.loading));
+    if (!fc.data) page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), regionPick(), el("p", { className: "dim", role: "status" }, T.loading));
     const was = place;
     try { await loadForecast(); } catch (e) {
       console.warn("Forecast:", e);
       if (place !== was || fc.data) { if (!fc.data) return; }
-      else return page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), el("div", { className: "card" }, el("p", {}, /404/.test(e) ? T.abroad : T.down), el("button", { className: "btn", type: "button", onclick: forecast }, T.again)));
+      else return page.replaceChildren(el("h1", { style: "font-size:inherit" }, placeButton()), regionPick(), el("div", { className: "card" }, el("p", {}, /404/.test(e) ? T.abroad : T.down), el("button", { className: "btn", type: "button", onclick: forecast }, T.again)));
     }
   }
   if (!fc.data) return; // another place was chosen meanwhile
@@ -341,7 +353,7 @@ async function forecast() {
   const days = P.filter((p) => p.isDaytime).slice(0, 7);
   const mark = page.scrollTop;
   page.replaceChildren(
-    el("h1", { style: "font-size:inherit" }, placeButton()),
+    el("h1", { style: "font-size:inherit" }, placeButton()), regionPick(),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
     el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
@@ -572,14 +584,15 @@ function agree() {
 }
 function drawAgree() {
   const box = $("agree"), G = T.agree, tz = fc.data.tz, title = el("h2", {}, G.title); if (!box) return;
-  ag.drawn = ag.days; if (!ag.days) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: ag.days === null ? "dim" : "", role: "status" }, ag.days === null ? G.wait : G.off)));
+  const pick = regionPick("agree"), had = document.activeElement?.closest?.("#agree .region") && document.activeElement.value, back = () => had && box.querySelector(`.region [value=${had}]`).focus({ preventScroll: true });
+  ag.drawn = ag.days; if (!ag.days) return box.replaceChildren(title, pick, el("div", { className: "card" }, el("p", { className: ag.days === null ? "dim" : "", role: "status" }, ag.days === null ? G.wait : G.off)));
   const D = ag.days, name = (k) => riskName(k, tz), levels = D.map((d) => (d.us ? d.level : -1)), sure = AG.run(levels, 2), most = AG.run(levels, 1), last = D.length, some = levels.filter((l) => l >= 0);
   const [head, text, c] = levels[0] < 0 ? [G.part, "", "#777"] : sure === last ? [G.yes, G.yesText, 2] : sure ? [G.through(name(D[sure - 1].k)), some.length < last ? "" : levels.slice(sure).includes(0) ? G.afterBig : G.afterSmall, 2] : most === last ? [G.mostly, G.mostlyText, 1] : most ? [G.mostlyThrough(name(D[most - 1].k)), some.length < last ? "" : G.afterBig, 1] : [G.no, G.noText, 0];
   const rain = (r) => (r < 0.02 ? G.dry : G.inch(r < 0.1 ? r.toFixed(2) : r.toFixed(1))), line = (who, m) => el("span", {}, el("b", {}, who), ` ${deg(m.temp)}, ${rain(m.rain)}`);
   const why = (d) => d.rain < 2 && d.temp < 2 && d.dr > 0 === d.dt > 0 ? G.both(d.dr > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp))) : [d.rain < 2 && G.wetter(d.dr > 0 ? G.eu : G.us), d.temp < 2 && G.warmer(d.dt > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp)))].filter(Boolean).join(" ");
-  box.replaceChildren(title, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)), loops(),
+  box.replaceChildren(title, pick, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)), loops(),
     el("ul", {}, D.map((d) => el("li", {}, el("p", { className: "when" }, el("strong", {}, name(d.k)), el("span", {}, el("i", { style: `--c:${d.us ? AGREE[d.level] : "#777"}`, "aria-hidden": "true" }), d.us ? G.levels[d.level] : G.missing)), d.us && el("p", { className: "two" }, line(G.us, d.us), line(G.eu, d.eu)), d.us && why(d) && el("p", { className: "dim small" }, why(d))))),
-    el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${day(t, tz)} ${clock(t, tz)}`)))));
+    el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${day(t, tz)} ${clock(t, tz)}`))))); back();
 }
 
 /* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
