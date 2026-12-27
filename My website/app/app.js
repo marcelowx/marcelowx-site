@@ -1,7 +1,7 @@
 /* MarceloWXTV weather app: the four screens and the controls. The map is in map.js, the words in words.js. */
 import { TEXT, WARNINGS, EVENTS_ES, ACTIONS, SKY, WET } from "./words.js";
 import { KINDS, colorTable } from "./engine.js";
-import { MODELS, FIELDS } from "./fields.js";
+import { MODELS, FIELDS, mixAt } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
 import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
@@ -503,23 +503,81 @@ async function askModels(p, tz) {
     const [us, eu] = await Promise.all(hours.map(async (h, m) => { const [t, a, b] = await Promise.all([piece(m, "temp", h.temp), piece(m, "total", h.from), piece(m, "total", h.to)]), r = { temp: AG.pointOf(t, spot), rain: Math.max(0, rain(b) - rain(a)) }; if (!Number.isFinite(r.temp + r.rain)) throw Error("no number"); return r; }));
     return { k, us, eu, ...AG.compare(us, eu) };
   } catch (e) { console.warn("Models:", k, e); return { k }; } }));
-  if (!out.some((d) => d.us)) throw Error("no days"); return { days: out, runs: starts };
+  if (!out.some((d) => d.us)) throw Error("no days"); return { days: out, runs: starts, names: runs.map((r) => r.run) };
+}
+/* The two models moving side by side, with one clock. The pieces are small squares around the place, one every 6 hours */
+const lp = { key: "", what: "rain6", node: null, at: 0, playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, seen: false, sets: {}, timer: 0 }, LOOP = 7; // LOOP: degrees from the place to the edge
+const lpSeen = new IntersectionObserver((all) => { lp.seen = all.at(-1).isIntersecting; tick(); });
+function tick() {
+  clearTimeout(lp.timer); const set = lp.sets[lp.what]; if (!lp.playing || !lp.seen || document.hidden || !lp.node?.isConnected || !set?.ready) return;
+  const n = set.times.length; lp.timer = setTimeout(() => { showFrame((lp.at + 1) % n); tick(); }, lp.at === n - 1 ? 1500 : 420);
+}
+document.addEventListener("visibilitychange", () => tick());
+async function loadLoop(what) {
+  const key = lp.key, H = 36e5, first = Math.ceil(Date.now() / (6 * H)) * 6 * H, times = Array.from({ length: 21 }, (_, i) => first + i * 6 * H), mid = [place.lon, place.lat].map((v) => Math.round(v / 5) * 5), { runs, names } = ag;
+  const set = (lp.sets[what] = { times, mid, got: [[], []], done: 0, ready: false, art: {} }), say = (t) => { if (lp.key === key && lp.what === what) lp.node.querySelector(".clock").textContent = t; };
+  const jobs = times.flatMap((t, i) => ["gfs", "ecmwf"].map((m, k) => async () => {
+    const h = (t - runs[k]) / H; for (let go = 0; go < 2; go++) try { set.got[k][i] = (await W.numbers(`/api/clip/${m}/${names[k]}/${what}/${h}/${mid.join("_")}`)).data; break; } catch (e) { if (go) console.warn("Loop:", m, h, e); }
+    say(T.agree.loading(Math.round((++set.done / jobs.length) * 100)));
+  }));
+  let next = 0; const [lines] = await Promise.all([borders || get("/radar/borders.json").catch(() => null), ...Array.from({ length: 8 }, async () => { while (next < jobs.length && lp.key === key) await jobs[next++](); })]);
+  borders ||= lines; if (lp.key !== key) return;
+  const ok = times.map((_, i) => i).filter((i) => set.got[0][i] && set.got[1][i]); // only the hours that both have
+  if (ok.length < 6) { say(T.agree.noLoop); delete lp.sets[what]; return; }
+  set.lines = lines; set.times = ok.map((i) => times[i]); set.got = set.got.map((g) => ok.map((i) => g[i])); set.ready = true;
+  if (lp.what === what) startLoop(set);
+}
+function startLoop(set) { const r = lp.node.querySelector("input"); r.max = set.times.length - 1; r.disabled = false; showFrame(Math.min(lp.at, set.times.length - 1)); tick(); }
+/* One map, S by S pixels: the numbers are blended first and coloured after, so the edges are smooth */
+function loopFrame(set, what, k, i, S) {
+  const id = [k, i, S].join(); if (set.art[id]) return set.art[id];
+  const f = FIELDS[what], lut = (set.lut ||= Uint32Array.from({ length: 256 }, (_, c) => { const v = f.code.get(c); if (!c || (f.none !== undefined && v < f.none)) return 0; const [r, g, b] = mixAt(f.stops, v).map(Math.round); return ((235 << 24) | (b << 16) | (g << 8) | r) >>> 0; }));
+  const c = el("canvas", { width: S, height: S }), x = c.getContext("2d"), img = x.createImageData(S, S), out = new Uint32Array(img.data.buffer), a = set.got[k][i], n = 113, step = (LOOP * 2) / S, flat = Math.cos((place.lat * Math.PI) / 180), keep = (v) => Math.min(n - 1.001, Math.max(0, v));
+  for (let q = 0; q < S; q++) {
+    const Y = keep((set.mid[1] + 14 - place.lat - (LOOP - (q + 0.5) * step) * flat) * 4), J = Math.floor(Y), v = Y - J;
+    for (let p = 0; p < S; p++) { const X = keep((place.lon - LOOP + (p + 0.5) * step - set.mid[0] + 14) * 4), I = Math.floor(X), u = X - I, o = J * n + I; out[q * S + p] = lut[Math.round((a[o] * (1 - u) + a[o + 1] * u) * (1 - v) + (a[o + n] * (1 - u) + a[o + n + 1] * u) * v)]; }
+  }
+  x.putImageData(img, 0, 0); return (set.art[id] = c);
+}
+function loopInk(set, S) { // the borders and the red dot, drawn once
+  if (set.ink?.width === S) return set.ink; const o = (set.ink = el("canvas", { width: S, height: S })), x = o.getContext("2d"), z = S / (LOOP * 2), flat = Math.cos((place.lat * Math.PI) / 180); x.lineJoin = "round";
+  for (const f of set.lines?.features || []) {
+    if (f.properties.k === "county") continue; x.beginPath();
+    for (const l of f.geometry.coordinates) { let was = false; for (const [a, b] of l) { const X = (a - place.lon + LOOP) * z, Y = (LOOP - (b - place.lat) / flat) * z, near = X > -S && X < 2 * S && Y > -S && Y < 2 * S; if (near) x[was ? "lineTo" : "moveTo"](X, Y); was = near; } }
+    x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = S / 110; x.stroke(); x.strokeStyle = f.properties.k === "edge" ? "#fff" : "rgba(255,255,255,.6)"; x.lineWidth = S / 280; x.stroke();
+  }
+  x.beginPath(); x.arc(S / 2, S / 2, S / 55, 0, 7); x.fillStyle = "#ff3333"; x.fill(); x.lineWidth = S / 160; x.strokeStyle = "#fff"; x.stroke(); return o;
+}
+function showFrame(i) {
+  const set = lp.sets[lp.what]; if (!set?.ready) return; lp.at = i; const tz = fc.data.tz, t = set.times[i], text = `${day(t, tz)} ${hourName(new Date(t).toISOString(), tz)}`, r = lp.node.querySelector("input");
+  lp.node.querySelectorAll("canvas").forEach((c, k) => { const S = Math.round(Math.min(480, (c.clientWidth || 165) * Math.min(2, devicePixelRatio || 1))); if (c.width !== S) c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#10131a"; g.fillRect(0, 0, S, S); g.drawImage(loopFrame(set, lp.what, k, i, S), 0, 0); g.drawImage(loopInk(set, S), 0, 0); });
+  lp.node.querySelector(".clock").textContent = text; r.value = i; r.style.setProperty("--p", (i / (set.times.length - 1)) * 100 + "%"); r.setAttribute("aria-valuetext", text);
+}
+function loops() { // built once for a place; the card keeps the same piece when it is drawn again
+  const G = T.agree, key = [place.lon, place.lat, ...ag.names].join(); if (lp.key === key) return lp.node;
+  clearTimeout(lp.timer); lpSeen.disconnect(); Object.assign(lp, { key, sets: {}, at: 0, seen: false });
+  const go = el("button", { className: "go", type: "button", onclick: () => { lp.playing = !lp.playing; face(); tick(); } }), face = () => { go.setAttribute("aria-label", lp.playing ? T.pause : T.play); go.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${lp.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'}</svg>`; };
+  const bar = el("div", { className: "scale" }), legend = () => { const f = FIELDS[lp.what], [a, b] = f.scale.map(f.code.put), stops = Array.from({ length: 13 }, (_, i) => `rgb(${mixAt(f.stops, f.code.get(a + ((b - a) * i) / 12)).map(Math.round)})`); bar.replaceChildren(el("i", { style: `background:linear-gradient(90deg,${stops})`, "aria-hidden": "true" }), el("p", { className: "small" }, f.ends.map((s) => el("span", {}, lang === "es" ? s.replace(" in", " pulg.") : s))), el("p", { className: "dim small" }, G.loopOf[lp.what])); };
+  const pick = (w) => el("button", { type: "button", value: w, "aria-pressed": String(lp.what === w), onclick: (e) => { if (lp.what === w) return; lp.what = w; for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed", String(b.value === w)); legend(); const s = lp.sets[w]; if (s?.ready) return startLoop(s); lp.node.querySelector("input").disabled = true; if (!s) loadLoop(w); } }, G.loopName[w]);
+  lp.node = el("div", { className: "loops" }, el("h3", {}, G.loopTitle), el("div", { className: "opts" }, pick("rain6"), pick("temp")), el("div", { className: "pair" }, [G.us, G.eu].map((w) => el("figure", {}, el("figcaption", {}, w), el("canvas", { width: 330, height: 330, role: "img", "aria-label": G.loopAlt(w) })))),
+    el("div", { className: "drive" }, go, el("input", { type: "range", min: 0, max: 20, step: 1, value: 0, disabled: true, "aria-label": G.when, oninput: (e) => { lp.playing = false; face(); tick(); showFrame(+e.target.value); } }), el("p", { className: "clock" }, G.loading(0))), bar);
+  face(); legend(); lpSeen.observe(lp.node); loadLoop(lp.what); return lp.node;
 }
 function agree() {
   const box = $("agree"); if (!box || !fc.data) return; const tz = fc.data.tz, key = place.lon + "," + place.lat + dayKey(Date.now(), tz);
-  if (ag.key !== key) Object.assign(ag, { key, at: 0, days: null, runs: null }); drawAgree();
+  if (ag.key !== key) Object.assign(ag, { key, at: 0, days: null, runs: null, drawn: undefined }); if (!box.firstChild || ag.drawn !== ag.days) drawAgree(); // left alone while nothing changed, so the loops keep moving
   if (!ag.near) { agSeen.disconnect(); return agSeen.observe(box); }
   if (Date.now() - ag.at < 60 * 6e4) return; ag.at = Date.now();
   askModels(place, tz).then((d) => { if (ag.key !== key) return; Object.assign(ag, d); if (d.days.some((x) => !x.us)) ag.at = Date.now() - 55 * 6e4; }).catch((e) => { console.warn("Models:", e); if (ag.key === key) { ag.days ||= false; ag.at = Date.now() - 55 * 6e4; } }).then(() => { if (ag.key === key && tab === "forecast") drawAgree(); });
 }
 function drawAgree() {
   const box = $("agree"), G = T.agree, tz = fc.data.tz, title = el("h2", {}, G.title); if (!box) return;
-  if (!ag.days) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: ag.days === null ? "dim" : "", role: "status" }, ag.days === null ? G.wait : G.off)));
+  ag.drawn = ag.days; if (!ag.days) return box.replaceChildren(title, el("div", { className: "card" }, el("p", { className: ag.days === null ? "dim" : "", role: "status" }, ag.days === null ? G.wait : G.off)));
   const D = ag.days, name = (k) => riskName(k, tz), levels = D.map((d) => (d.us ? d.level : -1)), sure = AG.run(levels, 2), most = AG.run(levels, 1), last = D.length, some = levels.filter((l) => l >= 0);
   const [head, text, c] = levels[0] < 0 ? [G.part, "", "#777"] : sure === last ? [G.yes, G.yesText, 2] : sure ? [G.through(name(D[sure - 1].k)), some.length < last ? "" : levels.slice(sure).includes(0) ? G.afterBig : G.afterSmall, 2] : most === last ? [G.mostly, G.mostlyText, 1] : most ? [G.mostlyThrough(name(D[most - 1].k)), some.length < last ? "" : G.afterBig, 1] : [G.no, G.noText, 0];
   const rain = (r) => (r < 0.02 ? G.dry : G.inch(r < 0.1 ? r.toFixed(2) : r.toFixed(1))), line = (who, m) => el("span", {}, el("b", {}, who), ` ${deg(m.temp)}, ${rain(m.rain)}`);
   const why = (d) => d.rain < 2 && d.temp < 2 && d.dr > 0 === d.dt > 0 ? G.both(d.dr > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp))) : [d.rain < 2 && G.wetter(d.dr > 0 ? G.eu : G.us), d.temp < 2 && G.warmer(d.dt > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp)))].filter(Boolean).join(" ");
-  box.replaceChildren(title, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)),
+  box.replaceChildren(title, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)), loops(),
     el("ul", {}, D.map((d) => el("li", {}, el("p", { className: "when" }, el("strong", {}, name(d.k)), el("span", {}, el("i", { style: `--c:${d.us ? AGREE[d.level] : "#777"}`, "aria-hidden": "true" }), d.us ? G.levels[d.level] : G.missing)), d.us && el("p", { className: "two" }, line(G.us, d.us), line(G.eu, d.eu)), d.us && why(d) && el("p", { className: "dim small" }, why(d))))),
     el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${day(t, tz)} ${clock(t, tz)}`)))));
 }

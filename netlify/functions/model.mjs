@@ -4,6 +4,7 @@
    /api/model/hrrr/2026122600/temp/6           one field at one hour: a gzip of one line of JSON and then one number (0 to 255) per point
    /api/model/gfs/2026122600/lines-mslp/24     isobars (or lines-hgt, 500 mb heights) with their highs and lows, as JSON
    /api/near/gfs/2026122600/temp/24/-70_15     a square of 5 degrees of the same numbers, unrounded by colour, to compare models at one town (temp or total)
+   /api/clip/gfs/2026122600/rain6/24/-65_20    a square of 28 degrees around a point, packed like the maps, for the small loops (temp or rain6)
    A file is hundreds of megabytes. This reads its list first and then only the part with the field, under a megabyte.
    Netlify's CDN keeps every answer, so each map is made once for everyone. */
 import { gzipSync } from "node:zlib";
@@ -98,8 +99,14 @@ export function cut(model, name, g, [lon, lat]) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, y] = PLACE[model](w + i / 4, top - j / 4), z = FIELDS[name].to(g.values[Math.round(y) * nx + (Math.round(x) % nx)]); v.push(z === z ? Math.round(z * keep) / keep : null); }
   return { w, top, n, v };
 }
+/* The small loops: 113 by 113 of the model's own points, 14 degrees to each side of a point */
+export function clip(model, name, g, [lon, lat], info) {
+  const [nx, ny] = GRID[model], f = FIELDS[name], n = 113, out = new Uint8Array(n * n); if (g.nx !== nx || g.ny !== ny) throw Error(`grid ${g.nx} by ${g.ny}`);
+  for (let j = 0; j < n; j++) for (let i = 0, was = 0; i < n; i++) { const [x, y] = PLACE[model](lon - 14 + i / 4, lat + 14 - j / 4), z = y < 0 || y > ny - 1 ? NaN : f.to(g.values[Math.round(y) * nx + (Math.round(x) % nx)]), c = z !== z ? 0 : f.none !== undefined && z < f.none * 0.5 ? 1 : f.code.put(z); out[j * n + i] = c - was; was = c; }
+  return gzipSync(Buffer.concat([Buffer.from(JSON.stringify({ ...info, w: n, h: n }) + "\n"), out]), { level: 6 });
+}
 export default async (req, context) => {
-  const { model, run, field: name, hour, tile } = context.params, no = (t, status = 404) => new Response(t, { status, headers: { "Cache-Control": "no-store" } });
+  const { model, run, field: name, hour, tile, square } = context.params, no = (t, status = 404) => new Response(t, { status, headers: { "Cache-Control": "no-store" } });
   if (!MODELS[model]) return no("Not here");
   const cdn = (body, type, keep) => new Response(body, { headers: { "Content-Type": type, "Cache-Control": keep > 1e4 ? "public, max-age=86400" : "no-cache", "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${keep}, stale-while-revalidate=60`, "Netlify-Vary": "query=none" } });
   try {
@@ -110,6 +117,11 @@ export default async (req, context) => {
       const [lon, lat] = (/^(-?\d+)_(-?\d+)$/.exec(tile) || []).slice(1).map(Number);
       if (!["gfs", "ecmwf"].includes(model) || !["temp", "total"].includes(name) || !(h <= 240) || h % (name === "total" ? 6 : 3) || (name === "total" && !h) || !(lon >= -180 && lon < 180 && lat >= -80 && lat <= 80) || lon % 5 || lat % 5) return no("Not here");
       return cdn(JSON.stringify({ valid: timeOf(run, h), ...cut(model, name, model === "ecmwf" ? await euroField(run, h, FIELDS[name]) : await field(model, run, h, FIELDS[name].idx(h)), [lon, lat]) }), "application/json", 172800);
+    }
+    if (square) {
+      const [lon, lat] = (/^(-?\d+)_(-?\d+)$/.exec(square) || []).slice(1).map(Number);
+      if (!["gfs", "ecmwf"].includes(model) || !["temp", "rain6"].includes(name) || !hoursOf(model, name).includes(h) || !(lon >= -180 && lon <= 180 && lat >= -75 && lat <= 75) || lon % 5 || lat % 5) return no("Not here");
+      return cdn(clip(model, name, model === "ecmwf" ? await euroField(run, h, FIELDS[name]) : await field(model, run, h, FIELDS[name].idx(h)), [lon, lat], { valid: timeOf(run, h) }), "application/octet-stream", 172800);
     }
     const kind = /^lines-(\w+)$/.exec(name)?.[1];
     if (kind) {
@@ -123,4 +135,4 @@ export default async (req, context) => {
     return no("This isn't available right now.", e.status === 404 || e.status === 403 ? 404 : 502);
   }
 };
-export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile"] };
+export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/clip/:model/:run/:field/:hour/:square"] };

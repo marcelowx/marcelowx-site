@@ -160,7 +160,7 @@ export function modelTable(name) {
   for (let i = 1; i < 256; i++) { const v = f.code.get(i), a = f.none === undefined ? 0.8 : v < f.none ? 0 : Math.min(0.86, 0.45 + (0.41 * (v - f.none)) / Math.max(f.none, (f.stops[1][0] - f.none) || 1)); t.set([...mixAt(f.stops, v), a * 255], i * 4); }
   return t;
 }
-async function numbers(url) {
+export async function numbers(url) {
   const blob = await get(url, "blob"), all = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), cut = all.indexOf(10), info = JSON.parse(new TextDecoder().decode(all.subarray(0, cut))), data = all.slice(cut + 1);
   for (let y = 0, p = 0; y < info.h; y++) for (let x = 0, was = 0; x < info.w; x++, p++) was = data[p] = (data[p] + was) & 255; // sent as steps from point to point
   return { ...info, data };
