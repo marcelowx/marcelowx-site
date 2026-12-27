@@ -517,7 +517,7 @@ async function loadLoop(what) {
   const key = lp.key, H = 36e5, first = Math.ceil(Date.now() / (6 * H)) * 6 * H, times = Array.from({ length: 21 }, (_, i) => first + i * 6 * H), mid = [place.lon, place.lat].map((v) => Math.round(v / 5) * 5), { runs, names } = ag;
   const set = (lp.sets[what] = { times, mid, got: [[], []], done: 0, ready: false, art: {} }), say = (t) => { if (lp.key === key && lp.what === what) lp.node.querySelector(".clock").textContent = t; };
   const jobs = times.flatMap((t, i) => ["gfs", "ecmwf"].map((m, k) => async () => {
-    const h = (t - runs[k]) / H; for (let go = 0; go < 2; go++) try { set.got[k][i] = (await W.numbers(`/api/clip/${m}/${names[k]}/${what}/${h}/${mid.join("_")}`)).data; break; } catch (e) { if (go) console.warn("Loop:", m, h, e); }
+    const h = (t - runs[k]) / H; for (let go = 0; go < 2; go++) try { set.got[k][i] = (await W.numbers(`/api/pair/${m}/${names[k]}/${what}/${h}/${mid.join("_")}`)).data; break; } catch (e) { if (go) console.warn("Loop:", m, h, e); }
     say(T.agree.loading(Math.round((++set.done / jobs.length) * 100)));
   }));
   let next = 0; const [lines] = await Promise.all([borders || get("/radar/borders.json").catch(() => null), ...Array.from({ length: 8 }, async () => { while (next < jobs.length && lp.key === key) await jobs[next++](); })]);
@@ -531,7 +531,7 @@ function startLoop(set) { const r = lp.node.querySelector("input"); r.max = set.
 /* One map, S by S pixels: the numbers are blended first and coloured after, so the edges are smooth */
 function loopFrame(set, what, k, i, S) {
   const id = [k, i, S].join(); if (set.art[id]) return set.art[id];
-  const f = FIELDS[what], lut = (set.lut ||= Uint32Array.from({ length: 256 }, (_, c) => { const v = f.code.get(c); if (!c || (f.none !== undefined && v < f.none)) return 0; const [r, g, b] = mixAt(f.stops, v).map(Math.round); return ((235 << 24) | (b << 16) | (g << 8) | r) >>> 0; }));
+  const f = FIELDS[what], lut = (set.lut ||= Uint32Array.from({ length: 256 }, (_, c) => { const v = f.code.get(c); const seen = f.none === undefined ? 1 : Math.min(1, (v - f.none) / (f.none * 3)); if (!c || seen <= 0) return 0; const [r, g, b] = mixAt(f.stops, v).map(Math.round); return ((Math.round(235 * seen) << 24) | (b << 16) | (g << 8) | r) >>> 0; }));
   const c = el("canvas", { width: S, height: S }), x = c.getContext("2d"), img = x.createImageData(S, S), out = new Uint32Array(img.data.buffer), a = set.got[k][i], n = 113, step = (LOOP * 2) / S, flat = Math.cos((place.lat * Math.PI) / 180), keep = (v) => Math.min(n - 1.001, Math.max(0, v));
   for (let q = 0; q < S; q++) {
     const Y = keep((set.mid[1] + 14 - place.lat - (LOOP - (q + 0.5) * step) * flat) * 4), J = Math.floor(Y), v = Y - J;
@@ -544,13 +544,13 @@ function loopInk(set, S) { // the borders and the red dot, drawn once
   for (const f of set.lines?.features || []) {
     if (f.properties.k === "county") continue; x.beginPath();
     for (const l of f.geometry.coordinates) { let was = false; for (const [a, b] of l) { const X = (a - place.lon + LOOP) * z, Y = (LOOP - (b - place.lat) / flat) * z, near = X > -S && X < 2 * S && Y > -S && Y < 2 * S; if (near) x[was ? "lineTo" : "moveTo"](X, Y); was = near; } }
-    x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = S / 110; x.stroke(); x.strokeStyle = f.properties.k === "edge" ? "#fff" : "rgba(255,255,255,.6)"; x.lineWidth = S / 280; x.stroke();
+    x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = S / 110; x.stroke(); x.strokeStyle = f.properties.k === "edge" ? "#fff" : "rgba(255,255,255,.6)"; x.lineWidth = S / 210; x.stroke();
   }
   x.beginPath(); x.arc(S / 2, S / 2, S / 55, 0, 7); x.fillStyle = "#ff3333"; x.fill(); x.lineWidth = S / 160; x.strokeStyle = "#fff"; x.stroke(); return o;
 }
 function showFrame(i) {
   const set = lp.sets[lp.what]; if (!set?.ready) return; lp.at = i; const tz = fc.data.tz, t = set.times[i], text = `${day(t, tz)} ${hourName(new Date(t).toISOString(), tz)}`, r = lp.node.querySelector("input");
-  lp.node.querySelectorAll("canvas").forEach((c, k) => { const S = Math.round(Math.min(480, (c.clientWidth || 165) * Math.min(2, devicePixelRatio || 1))); if (c.width !== S) c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#10131a"; g.fillRect(0, 0, S, S); g.drawImage(loopFrame(set, lp.what, k, i, S), 0, 0); g.drawImage(loopInk(set, S), 0, 0); });
+  lp.node.querySelectorAll("canvas").forEach((c, k) => { const S = Math.round(Math.min(480, (c.clientWidth || 165) * 2)); if (c.width !== S) c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#10131a"; g.fillRect(0, 0, S, S); g.drawImage(loopFrame(set, lp.what, k, i, S), 0, 0); g.drawImage(loopInk(set, S), 0, 0); });
   lp.node.querySelector(".clock").textContent = text; r.value = i; r.style.setProperty("--p", (i / (set.times.length - 1)) * 100 + "%"); r.setAttribute("aria-valuetext", text);
 }
 function loops() { // built once for a place; the card keeps the same piece when it is drawn again

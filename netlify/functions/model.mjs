@@ -4,7 +4,7 @@
    /api/model/hrrr/2026122600/temp/6           one field at one hour: a gzip of one line of JSON and then one number (0 to 255) per point
    /api/model/gfs/2026122600/lines-mslp/24     isobars (or lines-hgt, 500 mb heights) with their highs and lows, as JSON
    /api/near/gfs/2026122600/temp/24/-70_15     a square of 5 degrees of the same numbers, unrounded by colour, to compare models at one town (temp or total)
-   /api/clip/gfs/2026122600/rain6/24/-65_20    a square of 28 degrees around a point, packed like the maps, for the small loops (temp or rain6)
+   /api/pair/gfs/2026122600/rain6/24/-65_20    a square of 28 degrees around a point, packed like the maps, for the small loops (temp or rain6)
    A file is hundreds of megabytes. This reads its list first and then only the part with the field, under a megabyte.
    Netlify's CDN keeps every answer, so each map is made once for everyone. */
 import { gzipSync } from "node:zlib";
@@ -102,7 +102,7 @@ export function cut(model, name, g, [lon, lat]) {
 /* The small loops: 113 by 113 of the model's own points, 14 degrees to each side of a point */
 export function clip(model, name, g, [lon, lat], info) {
   const [nx, ny] = GRID[model], f = FIELDS[name], n = 113, out = new Uint8Array(n * n); if (g.nx !== nx || g.ny !== ny) throw Error(`grid ${g.nx} by ${g.ny}`);
-  for (let j = 0; j < n; j++) for (let i = 0, was = 0; i < n; i++) { const [x, y] = PLACE[model](lon - 14 + i / 4, lat + 14 - j / 4), z = y < 0 || y > ny - 1 ? NaN : f.to(g.values[Math.round(y) * nx + (Math.round(x) % nx)]), c = z !== z ? 0 : f.none !== undefined && z < f.none * 0.5 ? 1 : f.code.put(z); out[j * n + i] = c - was; was = c; }
+  for (let j = 0; j < n; j++) for (let i = 0, was = 0; i < n; i++) { const [x, y] = PLACE[model](lon - 14 + i / 4, lat + 14 - j / 4), z = y < 0 || y > ny - 1 ? NaN : f.to(g.values[Math.round(y) * nx + (Math.round(x) % nx)]), c = z !== z ? 0 : f.code.put(z); out[j * n + i] = c - was; was = c; }
   return gzipSync(Buffer.concat([Buffer.from(JSON.stringify({ ...info, w: n, h: n }) + "\n"), out]), { level: 6 });
 }
 export default async (req, context) => {
@@ -135,4 +135,4 @@ export default async (req, context) => {
     return no("This isn't available right now.", e.status === 404 || e.status === 403 ? 404 : 502);
   }
 };
-export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/clip/:model/:run/:field/:hour/:square"] };
+export const config = { path: ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"] };
