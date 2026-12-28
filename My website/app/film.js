@@ -62,6 +62,19 @@ function dress(g, [w, h], shape, s, logo, done) {
   if (done === null) return; // a live recording has no loop to measure
   g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, h - 12, w, 12); g.fillStyle = "#ff3333"; g.fillRect(0, h - 12, w * done, 12); // how far along the loop
 }
+/* The card of a tapped warning, flood report or storm track, drawn in the live video while it is open in the app */
+function fold(g, words, w) { const out = []; let line = ""; for (const x of words.split(/\s+/)) { const next = line ? line + " " + x : x; if (line && g.measureText(next).width > w) { out.push(line); line = x; } else line = next; } if (line) out.push(line); return out; }
+function card(g, [w, h], shape, k) {
+  const tall = shape === "tall", W0 = tall ? w - 96 : 760, X = tall ? 48 : w - 56 - W0, pad = 34, room = W0 - pad * 2, todo = []; let y = pad;
+  const put = (words, weight, px, color, x = 0, most = room) => todo.push([words, weight, px, color, x, y + px * 0.8, most]), wrap = (words, weight, px, color, most) => { g.font = face(weight, px); let l = fold(g, words, room); if (l.length > most) { l = l.slice(0, most); l[most - 1] = l[most - 1].replace(/.{2}$/, "") + "…"; } for (const x of l) { put(x, weight, px, color); y += px * 1.26; } };
+  wrap(k.title, 800, 52, "#fff", 2); y += 4; if (k.lead) { wrap(k.lead, 700, 36, k.color === "#0b6fd6" ? "#8cc4ff" : k.color, 2); y += 8; } if (k.head) { wrap(k.head, 700, 29, "#b9b9c2", 2); y += 6; }
+  if (k.items?.length) { const cols = 3, cw = room / cols, px = 33; k.items.forEach((n, i) => { put(n, 700, px, "#fff", (i % cols) * cw, cw - 14); if (i % cols === cols - 1 || i === k.items.length - 1) y += px * 1.4; }); if (k.more) { put(k.more, 700, 29, "#b9b9c2"); y += 40; } }
+  for (const [a, b] of (k.rows || []).slice(0, 6)) { put(a, 700, 33, "#fff", 0, room * 0.52); put(b, 700, 33, "#d8d8de", room * 0.55, room * 0.45); y += 45; }
+  if (k.body) { wrap(k.body, 600, 32, "#fff", 6); } if (k.foot) { y += 10; wrap(k.foot, 800, 31, "#ffdc1a", 2); }
+  const H = y + pad - 12, Y = tall ? h - 214 - H : Math.max(226, (h - H) / 2);
+  g.fillStyle = "rgba(12,12,16,.93)"; g.beginPath(); g.roundRect(X, Y, W0, H, 28); g.fill(); g.save(); g.clip(); g.fillStyle = k.color; g.fillRect(X, Y, 12, H); g.restore();
+  for (const [words, weight, px, color, x, at, most] of todo) { g.font = face(weight, px); const n = g.measureText(words).width; if (n > most) g.font = face(weight, Math.floor((px * most) / n)); g.fillStyle = color; g.fillText(words, X + pad + x, Y + at); }
+}
 const stage = () => document.getElementById("map");
 async function settled(limit, alive) { const end = Date.now() + limit; do { await pause(40); W.map.triggerRepaint(); } while (alive() && Date.now() < end && !W.map.areTilesLoaded()); }
 const shot = (g, w, h) => new Promise((ok, no) => { const late = setTimeout(() => no(Error("the map did not draw")), 6000); W.map.once("render", () => { clearTimeout(late); g.fillStyle = "#070b12"; g.fillRect(0, 0, w, h); g.drawImage(W.map.getCanvas(), 0, 0, w, h); ok(); }); W.map.triggerRepaint(); }); // read right after it is drawn, before the browser clears it
@@ -110,7 +123,7 @@ export async function live({ says, tell, most = 60 }) {
   let wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
   const encoder = new VideoEncoder({ output: (chunk, meta) => mux.addVideoChunk(chunk, meta), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
   const words = (now) => { // the writing is drawn again only when it changes
-    if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null);
+    if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount, JSON.stringify(s.card)].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null); if (s.card) card(o, size, shape, s.card);
   };
   const drawn = () => { // right after the map is drawn, before the browser clears it
     if (!on || !due) return; due = false; const now = performance.now(); if (encoder.encodeQueueSize > 3) return; // the phone is busy: this frame is skipped, the time stays right

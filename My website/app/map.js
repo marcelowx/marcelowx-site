@@ -495,10 +495,13 @@ const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
 const wave = (g, y) => { g.beginPath(); for (let x = 5; x <= 25; x += 0.5) g[x === 5 ? "moveTo" : "lineTo"](x, y + Math.sin(((x - 5) / 20) * Math.PI * 6) * 1.25); g.stroke(); };
 
 /* A tapped warning: the whole area moves into the part of the map that the card leaves free, and its towns get their names */
-export function pickWarning(geo, towns, bottom) {
+export function frame(points, pad, maxZoom = 10.4) { // moves the map until these points fill the part that is free. -> the zoom it ends at
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), c = map.getContainer(); if (c.clientHeight - pad.top - pad.bottom < 70 || c.clientWidth - pad.left - pad.right < 70) return map.getZoom();
+  const to = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: pad, maxZoom }); if (!to) return map.getZoom(); map.easeTo({ ...to, duration: CALM ? 0 : 700 }); return to.zoom;
+}
+export function pickWarning(geo, towns, pad) {
   const src = map?.getSource("picked"); if (!src) return; if (!geo) { src.setData(none()); return; }
-  const all = corners(geo), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), H = map.getContainer().clientHeight, top = H < 500 ? 56 : 104, room = H - top - bottom; let zoom = map.getZoom();
-  if (room > 70) { const to = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top, bottom: bottom + 14, left: 26, right: 62 }, maxZoom: 10.4 }); if (to) { zoom = to.zoom; map.easeTo({ ...to, duration: CALM ? 0 : 700 }); } }
+  const zoom = frame(corners(geo), pad);
   const shown = (map.getSource("towns")._data?.geojson || map.getSource("towns")._data)?.features || [], near = ([, x, y]) => shown.some((f) => f.properties.z <= zoom && km(f.geometry.coordinates, [x, y]) < 6); // these already have their name on the map
   src.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: geo, properties: {} }, ...towns.filter((t) => !near(t)).slice(0, 60).map(([n, x, y], i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { n, i } }))] });
 }
