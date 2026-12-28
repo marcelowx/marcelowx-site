@@ -200,3 +200,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .recbar button{display:grid;place-items:center;flex:none;padding:0;min-width:48px;height:48px;border-radius:24px;background:#2b2b32;font-size:25px;font-weight:700;line-height:1}.recbar .stop{padding:0 18px;background:var(--red);font-size:17px}
 @keyframes rec{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.recbar p i{animation:none}}
 .taping .deck,.taping .side,.taping .tabs{visibility:hidden}@media(max-width:350px){.recbar{gap:5px;padding:6px}.recbar p span{display:none}}
+/* A tapped warning: a lower card, so the area stays in view */
+.sheet.half{max-height:56%}.shade.clear,#shade.clear{background:transparent}
+.untilline{padding-left:11px;border-left:5px solid var(--c);font-weight:600}.townbox h3{margin:14px 0 6px;font-size:15px;font-weight:800;color:var(--dim)}
+.townlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:7px 12px;margin:0;padding:0;list-style:none;font-size:15.5px;font-weight:600;line-height:1.25}.townlist li{overflow-wrap:anywhere}
+.more{margin-top:12px}.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-decoration:underline}.more div{white-space:pre-line;font-size:15px;color:#dadae0;overflow-wrap:anywhere}

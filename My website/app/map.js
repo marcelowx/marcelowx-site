@@ -494,6 +494,14 @@ const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
 });
 const wave = (g, y) => { g.beginPath(); for (let x = 5; x <= 25; x += 0.5) g[x === 5 ? "moveTo" : "lineTo"](x, y + Math.sin(((x - 5) / 20) * Math.PI * 6) * 1.25); g.stroke(); };
 
+/* A tapped warning: the whole area moves into the part of the map that the card leaves free, and its towns get their names */
+export function pickWarning(geo, towns, bottom) {
+  const src = map?.getSource("picked"); if (!src) return; if (!geo) { src.setData(none()); return; }
+  const all = corners(geo), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), H = map.getContainer().clientHeight, top = H < 500 ? 56 : 104, room = H - top - bottom; let zoom = map.getZoom();
+  if (room > 70) { const to = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top, bottom: bottom + 14, left: 26, right: 62 }, maxZoom: 10.4 }); if (to) { zoom = to.zoom; map.easeTo({ ...to, duration: CALM ? 0 : 700 }); } }
+  const shown = (map.getSource("towns")._data?.geojson || map.getSource("towns")._data)?.features || [], near = ([, x, y]) => shown.some((f) => f.properties.z <= zoom && km(f.geometry.coordinates, [x, y]) < 6); // these already have their name on the map
+  src.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: geo, properties: {} }, ...towns.filter((t) => !near(t)).slice(0, 60).map(([n, x, y], i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { n, i } }))] });
+}
 export function inView() { // warnings and flashes on the part of the map on screen
   if (planned()) return [0, 0, 0];
   const b = map.getBounds(), [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], t = (endOf() - flash.t0) / 1e3;
@@ -655,7 +663,7 @@ export async function start({ el, at, zoom, es, places, on }) {
       sources: {
         base: { type: "raster", tileSize: 256, maxzoom: 8, tiles: [GIBS + "BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"] },
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
-        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
+        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
         towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
@@ -673,6 +681,8 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "seas", type: "symbol", source: "seas", filter: ["all", ["<=", ["get", "z"], ["zoom"]], [">", ["+", ["get", "z"], 3.4], ["zoom"]]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 15, "text-letter-spacing": 0.05 }, paint: { "text-color": "#bfe0f7", "text-halo-color": "rgba(0,20,36,.8)", "text-halo-width": 1.4 } },
         { id: "dots", type: "circle", source: "dots", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 7, 8], "circle-color": "#fff", "circle-stroke-color": "#000", "circle-stroke-width": 2 } },
         { id: "dot-names", type: "symbol", source: "dots", minzoom: 4.6, layout: { visibility: "none", "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-offset": [0, -1.2] }, paint: { "text-color": "#fff", ...halo } },
+        { id: "picked-line", type: "line", source: "picked", filter: ["==", ["geometry-type"], "Polygon"], layout: { "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 1.6, "line-dasharray": [2, 1.6] } },
+        { id: "picked-names", type: "symbol", source: "picked", filter: ["==", ["geometry-type"], "Point"], layout: { "icon-image": "town dot", "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.5, "text-padding": 2, "symbol-sort-key": ["get", "i"] }, paint: { "text-color": "#fff", ...halo } },
         { id: "town-dots", type: "circle", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], paint: { "circle-radius": 3, "circle-color": "#b30000", "circle-stroke-color": "#fff", "circle-stroke-width": 1.6 } },
         { id: "towns", type: "symbol", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 15], "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.55, "text-padding": 5, "symbol-sort-key": ["get", "z"] }, paint: { "text-color": "#fff", ...halo } },
         { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
@@ -692,6 +702,7 @@ export async function start({ el, at, zoom, es, places, on }) {
   const { H, ...marksArt } = frontArt(); for (const k in marksArt) map.addImage("front " + k, draw(marksArt[k][0], H, marksArt[k][1]), { pixelRatio: 3 });
   for (let k = 0; k < 7; k++) map.addImage("hurricane " + k, spiral(k), { pixelRatio: 3 });
   for (let k = 0; k < 5; k++) map.addImage("sky " + k, skyArt(k), { pixelRatio: 3 });
+  map.addImage("town dot", draw(9, 9, (g) => { g.beginPath(); g.arc(4.5, 4.5, 3, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.4; g.strokeStyle = "#000"; g.stroke(); }), { pixelRatio: 3 });
   map.addImage("path tip", arrowArt(), { pixelRatio: 3 }); map.addImage("flood new", floodArt("#0b6fd6"), { pixelRatio: 3 }); map.addImage("flood old", floodArt("#5d7186"), { pixelRatio: 3 });
   map.addLayer(radarLayer, "county"); map.addLayer(bolts);
   view.awake = true; apply(); loadWarnings(); loadFloods();

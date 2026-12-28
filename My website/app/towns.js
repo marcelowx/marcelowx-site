@@ -15,3 +15,4 @@ export function townsIn(geo, text, towns) { // the biggest first, then the ones 
   for (const [n, x, y] of towns) if (geo && inside(geo, x, y)) add(n);
   named(text).forEach(add); return out;
 }
+export const spotsIn = (geo, towns) => towns.filter(([, x, y]) => inside(geo, x, y)); // the same, with where they are, for the map
