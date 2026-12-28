@@ -72,6 +72,8 @@ function titles() {
 }
 const nameOf = (d) => (d.id === "al152017" ? "María" : d.name);
 const stormName = () => { const d = W.storm.list[view.i]?.data; return d ? `${T.stormType(d.type, d.points[0].kt)} ${nameOf(d)}` : T.storms; };
+/* "Tue, Dec 29": the weekday with its number, because a forecast can run past a week */
+const dated = (t, tz) => caps(new Intl.DateTimeFormat(loc(), { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(t).replace(" de ", " "));
 const longDate = (t) => caps(new Intl.DateTimeFormat(loc(), { weekday: "short", day: "numeric", month: "short", ...(W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true);
 const heading = (m) => (lang === "es" ? (m || "").replace(/W/g, "O") : m || "");
 let keyed = "";
@@ -86,11 +88,11 @@ function stormStamp(f, list) {
 }
 function stamp() {
   const list = W.frames(), f = list[view.i], last = list.at(-1), b = $("badge");
-  $("clock").textContent = f ? `${day(f.t)} ${clock(f.t, undefined, true)}` : "";
-  const isModel = view.mode === "model", run = isModel && f && W.forecast.start;
+  const isModel = view.mode === "model"; document.body.classList.toggle("modeling", isModel); $("clock").textContent = f ? `${isModel ? dated(f.t) + "," : day(f.t)} ${clock(f.t, undefined, true)}` : "";
+  const run = isModel && f && W.forecast.start;
   const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
   if (view.mode === "storm") return stormStamp(f, list);
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${day(run)} ${clock(run, undefined, true)}`].filter(Boolean).join(" · ");
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${dated(run)}, ${clock(run)}`].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
@@ -584,7 +586,7 @@ function loopInk(set, S) { // the borders and the red dot, drawn once
   x.beginPath(); x.arc(S / 2, S / 2, S / 55, 0, 7); x.fillStyle = "#ff3333"; x.fill(); x.lineWidth = S / 160; x.strokeStyle = "#fff"; x.stroke(); return o;
 }
 function showFrame(i) {
-  const set = lp.sets[lp.what]; if (!set?.ready) return; lp.at = i; const tz = fc.data.tz, t = set.times[i], text = `${day(t, tz)} ${hourName(new Date(t).toISOString(), tz)}`, r = lp.node.querySelector("input");
+  const set = lp.sets[lp.what]; if (!set?.ready) return; lp.at = i; const tz = fc.data.tz, t = set.times[i], text = `${dated(t, tz)}, ${hourName(new Date(t).toISOString(), tz)}`, r = lp.node.querySelector("input");
   lp.node.querySelectorAll("canvas").forEach((c, k) => { const S = Math.round(Math.min(480, (c.clientWidth || 165) * 2)); if (c.width !== S) c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#10131a"; g.fillRect(0, 0, S, S); g.drawImage(loopFrame(set, lp.what, k, i, S), 0, 0); g.drawImage(loopInk(set, S), 0, 0); });
   lp.node.querySelector(".clock").textContent = text; r.value = i; r.style.setProperty("--p", (i / (set.times.length - 1)) * 100 + "%"); r.setAttribute("aria-valuetext", text);
 }
@@ -615,7 +617,7 @@ function drawAgree() {
   const why = (d) => d.rain < 2 && d.temp < 2 && d.dr > 0 === d.dt > 0 ? G.both(d.dr > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp))) : [d.rain < 2 && G.wetter(d.dr > 0 ? G.eu : G.us), d.temp < 2 && G.warmer(d.dt > 0 ? G.eu : G.us, Math.abs(Math.round(d.eu.temp) - Math.round(d.us.temp)))].filter(Boolean).join(" ");
   box.replaceChildren(title, pick, el("div", { className: "card agree" }, el("div", { className: "flag", style: `--c:${AGREE[c] || c}` }, el("h3", {}, head), text && el("p", {}, text)), loops(),
     el("ul", {}, D.map((d) => el("li", {}, el("p", { className: "when" }, el("strong", {}, name(d.k)), el("span", {}, el("i", { style: `--c:${d.us ? AGREE[d.level] : "#777"}`, "aria-hidden": "true" }), d.us ? G.levels[d.level] : G.missing)), d.us && el("p", { className: "two" }, line(G.us, d.us), line(G.eu, d.eu)), d.us && why(d) && el("p", { className: "dim small" }, why(d))))),
-    el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${day(t, tz)} ${clock(t, tz)}`))))); back();
+    el("p", { className: "dim small", style: "margin-top:12px" }, G.note), el("p", { className: "dim small", style: "margin-top:8px" }, G.src(...ag.runs.map((t) => `${dated(t, tz)}, ${clock(t, tz)}`))))); back();
 }
 
 /* Air and dust: what the nearest monitor measured, the agencies' forecast, and NOAA's dust forecast */
