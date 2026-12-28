@@ -19,7 +19,7 @@ function text(g, words, x, y, weight, px, color = "#fff", room = 0) { // smaller
   g.font = face(weight, px); if (room) { const w = g.measureText(words).width; if (w > room) g.font = face(weight, Math.floor((px * room) / w)); }
   g.lineWidth = px / 7; g.lineJoin = "round"; g.strokeStyle = "rgba(0,0,0,.75)"; g.strokeText(words, x, y); g.fillStyle = color; g.fillText(words, x, y);
 }
-function shadeOf(g, y0, y1, w, dark = 0.93) { const s = g.createLinearGradient(0, y0, 0, y1); s.addColorStop(0, `rgba(5,5,5,${dark})`); s.addColorStop(0.72, `rgba(5,5,5,${dark * 0.8})`); s.addColorStop(1, "rgba(5,5,5,0)"); g.fillStyle = s; g.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0)); }
+function shadeOf(g, y0, y1, w, dark = 0.93, hold = 0.8) { const s = g.createLinearGradient(0, y0, 0, y1); s.addColorStop(0, `rgba(5,5,5,${dark})`); s.addColorStop(0.72, `rgba(5,5,5,${dark * hold})`); s.addColorStop(1, "rgba(5,5,5,0)"); g.fillStyle = s; g.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0)); }
 function brand(g, logo, x, y, size) { // the red M and the name
   g.save(); g.beginPath(); g.roundRect(x, y, size, size, size * 0.22); g.clip(); g.drawImage(logo, x, y, size, size); g.restore();
   const h = size * 0.56, bx = x + size * 1.28, by = y + (size - h) / 2; g.fillStyle = "#ff3333"; for (let k = 0; k < 3; k++) { g.beginPath(); const a = bx + k * h * 0.27; g.moveTo(a + h * 0.2, by); g.lineTo(a + h * 0.36, by); g.lineTo(a + h * 0.16, by + h); g.lineTo(a, by + h); g.fill(); }
@@ -47,12 +47,14 @@ function badge(g, words, x, y, px) { if (!words) return 0; g.font = face(800, px
 /* Everything over the map. On the tall one it stays below and above what Instagram and TikTok put on top of a video */
 function dress(g, [w, h], shape, s, logo, done) {
   if (shape === "tall") {
-    shadeOf(g, 0, 560, w); shadeOf(g, h, h - 330, w); brand(g, logo, 60, 108, 96);
+    const names = s.box?.querySelector(".kinds"); // the surface map's key is words, so it needs a darker header to be read over the station numbers
+    if (names) shadeOf(g, 0, 680, w, 0.97, 0.97); else shadeOf(g, 0, 560, w);
+    shadeOf(g, h, h - 330, w); brand(g, logo, 60, 108, 96);
     text(g, s.title, 60, 286, 800, 60, "#fff", w - 120); const b = badge(g, s.badge, 60, 352, 34); text(g, s.time, 60 + b, 354, 700, 46, "#fff", w - 120 - b);
     let y = 378; if (s.under) { text(g, s.under, 60, 398, 700, 31, "#e2e2e8", w - 120); y = 424; } key(g, s.box, 60, y, w - 120, 29);
     g.textAlign = "center"; text(g, "@MarceloWXTV  ·  marcelowx.com", w / 2, h - 148, 800, 46, "#fff", w - 120); text(g, s.credit, w / 2, h - 98, 700, 26, "#d8d8de", w - 120); g.textAlign = "left";
   } else {
-    shadeOf(g, 0, 270, w); shadeOf(g, h, h - 210, w); brand(g, logo, 56, 44, 84);
+    shadeOf(g, 0, 270, w); if (s.box?.querySelector(".kinds")) shadeOf(g, h, h - 250, w, 0.97, 0.97); else shadeOf(g, h, h - 210, w); brand(g, logo, 56, 44, 84);
     text(g, s.title, 56, 196, 800, 52, "#fff", 1000); g.textAlign = "right"; text(g, s.time, w - 56, 104, 700, 48, "#fff", 860); if (s.under) text(g, s.under, w - 56, 148, 700, 29, "#e2e2e8", 860); g.textAlign = "left";
     if (s.badge) { g.font = face(800, 34); badge(g, s.badge, w - 56 - g.measureText(s.badge.toUpperCase()).width - 31, 200, 34); }
     key(g, s.box, 56, h - 116, 900, 27); g.textAlign = "right"; text(g, "@MarceloWXTV  ·  marcelowx.com", w - 56, h - 88, 800, 42, "#fff", 860); text(g, s.credit, w - 56, h - 48, 700, 25, "#d8d8de", 860); g.textAlign = "left";
