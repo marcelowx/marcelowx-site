@@ -59,6 +59,7 @@ function dress(g, [w, h], shape, s, logo, done) {
     if (s.badge) { g.font = face(800, 34); badge(g, s.badge, w - 56 - g.measureText(s.badge.toUpperCase()).width - 31, 200, 34); }
     key(g, s.box, 56, h - 116, 900, 27); g.textAlign = "right"; text(g, "@MarceloWXTV  ·  marcelowx.com", w - 56, h - 88, 800, 42, "#fff", 860); text(g, s.credit, w - 56, h - 48, 700, 25, "#d8d8de", 860); g.textAlign = "left";
   }
+  if (done === null) return; // a live recording has no loop to measure
   g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, h - 12, w, 12); g.fillStyle = "#ff3333"; g.fillRect(0, h - 12, w * done, 12); // how far along the loop
 }
 const stage = () => document.getElementById("map");
@@ -96,4 +97,35 @@ export async function film(shape, { says, tell, alive }) {
     box.style.cssText = was.css; map.setPixelRatio(was.ratio); map.resize(); map.jumpTo({ center: was.center, zoom: was.zoom });
     view.awake = was.awake; view.playing = was.playing; const back = W.frames().indexOf(was.frame); if (back >= 0) W.show(back); W.run();
   }
+}
+
+/* Live: records the map as it is moved, zoomed and played, up to `most` seconds. Only the map and the brand, never the buttons or the location dot.
+   says(): as above. tell(seconds). -> { stop(), done: a promise of the Blob, or null when nothing was recorded } */
+export async function live({ says, tell, most = 60 }) {
+  const { map } = W, box = stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
+  const [{ Muxer, ArrayBufferTarget }] = await Promise.all([import("./lib/mp4-muxer.js"), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]);
+  const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
+  const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
+  const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, fastStart: "in-memory" });
+  let wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
+  const encoder = new VideoEncoder({ output: (chunk, meta) => mux.addVideoChunk(chunk, meta), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
+  const words = (now) => { // the writing is drawn again only when it changes
+    if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null);
+  };
+  const drawn = () => { // right after the map is drawn, before the browser clears it
+    if (!on || !due) return; due = false; const now = performance.now(); if (encoder.encodeQueueSize > 3) return; // the phone is busy: this frame is skipped, the time stays right
+    const m = map.getCanvas(), k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k; words(now);
+    g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); g.drawImage(over, 0, 0);
+    if (!count) t0 = now; const t = Math.max(last + 1, Math.round((now - t0) * 1e3)); last = t; count++;
+    const v = new VideoFrame(c, { timestamp: t, duration: Math.round(1e6 / FPS) }), key = now - keyed > 2000; if (key) keyed = now; encoder.encode(v, { keyFrame: key }); v.close();
+    tell((now - t0) / 1e3); if (now - t0 > most * 1e3) stop();
+  };
+  let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; map.triggerRepaint(); } tick = requestAnimationFrame(step); };
+  const hidden = () => document.hidden && stop(); // leaving the app ends it and keeps what there is
+  async function stop() {
+    if (!on) return; on = false; cancelAnimationFrame(tick); map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
+    try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; if (count < 5) return end(null); mux.finalize(); end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); end(null); }
+  }
+  map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
+  return { stop, done };
 }

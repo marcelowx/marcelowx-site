@@ -193,3 +193,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .waters{list-style:none;margin:0;padding:0}.waters .water{border-left:5px solid #0b6fd6;margin-top:10px}.waters .water.old{border-left-color:#5d7186}.water .words{margin-top:7px}.water .words+.dim{margin-top:7px}
 .tag{display:inline-block;margin:6px 0;padding:4px 10px;border-radius:9px;background:#ffb52e;color:#000;font-weight:800;font-size:13.5px}
 .alert .towns{line-height:1.45}.alert .area b,.alert .towns b{font-weight:800}
+/* Recording live: only the map, the time and a few buttons stay */
+.btn.rec{display:flex;align-items:center;justify-content:center;gap:10px}.btn.rec i,.recbar p i{width:13px;height:13px;border-radius:50%;background:#fff}
+.recbar{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:8px;border-radius:32px;background:rgba(10,10,12,.92);white-space:nowrap}.recbar[hidden]{display:none}
+.recbar p{display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;font-size:15px;font-weight:700;font-feature-settings:"tnum"}.recbar p i{background:#ff3333;animation:rec 1.2s infinite}.recbar p span{color:var(--dim)}
+.recbar button{display:grid;place-items:center;flex:none;padding:0;min-width:48px;height:48px;border-radius:24px;background:#2b2b32;font-size:25px;font-weight:700;line-height:1}.recbar .stop{padding:0 18px;background:var(--red);font-size:17px}
+@keyframes rec{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.recbar p i{animation:none}}
+.taping .deck,.taping .side,.taping .tabs{visibility:hidden}@media(max-width:350px){.recbar{gap:5px;padding:6px}.recbar p span{display:none}}
