@@ -39,7 +39,7 @@ iframe,[data-netlify-deploy-id]{display:none!important} /* the bar that the host
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:11px;background:#232329}
 .seg button{min-height:40px;border-radius:9px;font-weight:700;font-size:15px;text-align:center;color:var(--dim)}
 .seg button[aria-pressed=true]{background:var(--red);color:#fff}
-.play{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px}
+.play{display:grid;grid-template-columns:44px 1fr auto 44px;align-items:center;gap:10px}
 #go{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:#000}
 #go svg{width:19px;height:19px;fill:currentColor;stroke:none}
 .play output{min-width:62px;text-align:right;font-size:14px;color:var(--dim);font-feature-settings:"tnum"}
@@ -56,6 +56,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .note{position:absolute;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);width:max-content;max-width:80vw;padding:12px 16px;border-radius:12px;background:rgba(10,10,12,.93);text-align:center;font-weight:600}
 .me{width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid #fff;box-shadow:0 0 6px #000}
 .maplibregl-ctrl-bottom-right,.maplibregl-ctrl-bottom-left{display:none}
+
+#b-video{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#232329}#b-video svg{width:22px;height:22px}
+.film video{display:block;width:100%;max-height:52vh;border-radius:12px;background:#000}.film progress{display:block;width:100%;height:10px;margin:14px 0;-webkit-appearance:none;appearance:none;border:0;border-radius:5px;overflow:hidden;background:#3a3a42}.film progress::-webkit-progress-bar{background:#3a3a42}.film progress::-webkit-progress-value{background:var(--hot)}.film progress::-moz-progress-bar{background:var(--hot)}
+.shapes button{display:grid;justify-items:center;gap:8px;padding:14px 10px;text-align:center}.shapes i{display:block;border:2.5px solid #fff;border-radius:5px;height:44px;width:25px}.shapes .wide i{width:44px;height:25px;margin:9.5px 0}
 
 /* Tabs */
 .tabs{position:fixed;z-index:4;inset:auto 0 0;height:var(--tabs);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);background:var(--ground);border-top:3px solid var(--red)}

@@ -197,6 +197,29 @@ $("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small",
   el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, T.about2[k])))));
 $("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
 $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
+/* Save video: the loop on screen, with Marcelo's brand (film.js makes it) */
+const credit = () => (view.mode === "storm" ? "National Hurricane Center" : view.mode === "model" ? (view.model === "ecmwf" && !sal() ? "ECMWF open data, CC BY 4.0" : "NOAA") : view.mode === "sat" ? "NOAA GOES, NASA" : "NOAA, National Weather Service" + (W.satTime() ? ", NOAA GOES" : ""));
+const says = () => { const f = W.frames()[view.i], t = view.mode === "storm" ? f?.data.issued : f?.t; return { title: $("map-title").textContent, time: t ? caps(new Intl.DateTimeFormat(loc(), { weekday: "short", month: "short", day: "numeric", ...(view.mode === "storm" && W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true) : "", under: $("under").textContent, badge: view.mode === "model" ? T.fcst : view.mode === "storm" && W.storm.practice ? T.drill : "", box: $("key"), credit: `${T.film.data}: ${credit()}` }; };
+let filming = 0, filmUrl = "";
+async function videoSheet() {
+  if (!W.map || !W.frames().length) return; const G = T.film, { canFilm, film } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
+  const pick = (shape) => el("button", { type: "button", className: shape, onclick: () => make(shape) }, el("i", { "aria-hidden": "true" }), el("span", {}, G[shape], el("small", {}, G[shape + "For"])));
+  sheet(G.title, el("p", {}, G.what($("map-title").textContent)), el("div", { className: "opts shapes", style: "margin-top:14px" }, pick("tall"), pick("wide")), el("p", { className: "dim small", style: "margin-top:12px" }, G.tip));
+  async function make(shape) {
+    const mine = ++filming, name = $("map-title").textContent, bar = el("progress", { max: 1, value: 0, "aria-label": G.making }), on = el("div", { className: "film" }, el("p", { role: "status" }, G.making), bar, el("p", { className: "dim small" }, G.stay), el("button", { className: "btn plain", type: "button", onclick: shut }, G.cancel));
+    sheet(G.title, on); let left = false; const gone = () => { if (document.hidden) left = true; }; document.addEventListener("visibilitychange", gone);
+    const alive = () => mine === filming && !left && on.isConnected && !$("sheet").hidden;
+    try {
+      const blob = await film(shape, { says, alive, tell: (p) => { bar.value = p; } }); if (!blob) { if (left && on.isConnected) sheet(G.title, el("p", {}, G.left), el("button", { className: "btn", type: "button", onclick: () => make(shape) }, T.again)); return; }
+      if (filmUrl) URL.revokeObjectURL(filmUrl); filmUrl = URL.createObjectURL(blob); const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, ""), file = new File([blob], `MarceloWXTV-${plain}.mp4`, { type: "video/mp4" }), share = !!navigator.canShare?.({ files: [file] }), said = el("p", { className: "small", role: "status" });
+      const phone = matchMedia("(pointer:coarse)").matches, down = el("a", { className: share && phone ? "btn plain" : "btn", href: filmUrl, download: file.name }, G.download);
+      sheet(G.ready, el("div", { className: "film" }, el("video", { src: filmUrl, controls: true, autoplay: true, muted: true, loop: true, playsInline: true, "aria-label": name }),
+        share && el("button", { className: "btn", type: "button", onclick: async () => { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== "AbortError") { console.warn("Share:", e); said.textContent = G.noShare; if (!down.isConnected) said.after(down); } } } }, G.share), said, share && phone ? el("p", { className: "dim small", style: "margin-top:10px" }, G.save) : down, el("button", { className: "btn plain", type: "button", onclick: videoSheet }, G.other)));
+    } catch (e) { console.warn("Video:", e); if (on.isConnected) sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: () => make(shape) }, T.again)); }
+    finally { document.removeEventListener("visibilitychange", gone); }
+  }
+}
+$("b-video").onclick = videoSheet;
 $("b-tilt").onclick = (e) => { const up = W.map.getPitch() < 20; e.currentTarget.setAttribute("aria-pressed", up); W.map.easeTo({ pitch: up ? 58 : 0, duration: 800 }); };
 let me = null;
 const locate = () => new Promise((yes, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => yes({ lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4) }), no, { timeout: 12e3, maximumAge: 3e5 }) : no(Error("none")));
@@ -804,7 +827,7 @@ function marcelo() {
 function words() {
   document.documentElement.lang = lang;
   for (const b of document.querySelectorAll("#tabs button")) b.querySelector("span").textContent = T.tabs[b.value];
-  for (const [id, k] of [["b-layers", "layers"], ["b-me", "me"], ["b-tilt", "tilt"], ["b-storm", "storms"], ["sheet-x", "close"], ["time", "time"], ["map", "map"]]) $(id).setAttribute("aria-label", T[k]);
+  for (const [id, k] of [["b-layers", "layers"], ["b-me", "me"], ["b-tilt", "tilt"], ["b-storm", "storms"], ["sheet-x", "close"], ["b-video", "saveVideo"], ["time", "time"], ["map", "map"]]) $(id).setAttribute("aria-label", T[k]);
   playButton(); titles(); legend(); W.wordsOnMap(lang === "es"); if (W.map) counts();
 }
 (async () => {
