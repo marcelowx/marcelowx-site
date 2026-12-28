@@ -1,4 +1,6 @@
 /* MarceloWXTV weather app: the four screens and the controls. The map is in map.js, the words in words.js. */
+import { onTheWay } from "./tracks.js";
+import { loadTowns, townsIn } from "./towns.js";
 import { TEXT, WARNINGS, EVENTS_ES, ACTIONS, SKY, WET } from "./words.js";
 import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS, mixAt } from "./fields.js";
@@ -37,7 +39,7 @@ async function nws(url) { for (let go = 0; ; go++) { try { return await get(url,
 let before = null;
 function sheet(title, ...kids) {
   if ($("sheet").hidden) before = document.activeElement;
-  $("sheet-title").textContent = title; $("sheet-body").replaceChildren(...kids.flat().filter(Boolean));
+  $("sheet-title").textContent = title; $("sheet-body").replaceChildren(...kids.flat().filter(Boolean)); $("sheet-body").tabIndex = $("sheet-body").querySelector("button,a,input,summary") ? -1 : 0; /* text alone can still be scrolled with a keyboard */
   $("sheet").classList.toggle("tall", title === T.pick); // leaves room for the keyboard
   $("sheet").hidden = $("shade").hidden = false; $("sheet-body").scrollTop = 0; $("sheet-title").focus({ preventScroll: true });
 }
@@ -130,21 +132,22 @@ function legend() {
 }
 function counts() {
   if (view.mode === "storm") return; $("count").classList.remove("drill");
-  const [w, f] = W.inView(), c = $("count");
-  c.hidden = !w && !f; c.textContent = T.count(w, f);
+  const [w, f, r] = W.inView(), c = $("count");
+  c.hidden = !w && !f && !r; c.textContent = T.count(w, f, r); if (W.floods.practice && view.mode !== "model") { c.hidden = false; c.classList.add("drill"); c.textContent = T.fl.end; }
   const near = view.mode === "site" && W.map && W.nearest([W.map.getCenter().lng, W.map.getCenter().lat]), now = W.siteOf(view.site), at = W.map?.getCenter(), h = $("hop");
   h.hidden = !(near && near[0] !== view.site && W.km([at.lng, at.lat], [now[3], now[4]]) > 230 && W.km([at.lng, at.lat], [near[3], near[4]]) < 260);
   if (!h.hidden) { h.textContent = T.hop(near[1]); h.onclick = () => { view.site = near[0]; change(); }; }
 }
+$("count").onclick = () => (W.floods.practice && view.mode !== "storm" ? floodDrill(false) : view.mode !== "storm" && open("alerts"));
 function change() { note(); titles(); legend(); W.apply(); counts(); W.run(); remember(); }
-const remember = () => keep.write("view", { mode: view.mode === "storm" ? "site" : view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations, isobars: view.isobars, model: view.model, field: view.field });
+const remember = () => keep.write("view", { mode: view.mode === "storm" ? "site" : view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, flood: view.flood, paths: view.paths, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations, isobars: view.isobars, model: view.model, field: view.field });
 function heard(what) {
   if (what === "loading") { note(T.loading); stamp(); }
   else if (what === "fail") note(T.fail);
   else if (what === "frames") { if (W.frames().length) note(); titles(); W.run(); counts(); }
   else if (what === "frame") stamp();
   else if (what === "surface") { stamp(); if (sfc() && W.surface.fronts === false && W.surface.stations === false) { note(T.sfcFail); setTimeout(() => $("note").textContent === T.sfcFail && note(), 4000); } }
-  else { counts(); if (what === "warnings" && tab === "alerts") alerts(); }
+  else { counts(); if ((what === "warnings" || what === "floods") && tab === "alerts") alerts(); }
 }
 $("quick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -204,7 +207,7 @@ const credit = () => (view.mode === "storm" ? "National Hurricane Center" : view
 const says = () => { const f = W.frames()[view.i], t = view.mode === "storm" ? f?.data.issued : f?.t; return { title: $("map-title").textContent, time: t ? caps(new Intl.DateTimeFormat(loc(), { weekday: "short", month: "short", day: "numeric", ...(view.mode === "storm" && W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true) : "", under: $("under").textContent, badge: view.mode === "model" ? T.fcst : view.mode === "storm" && W.storm.practice ? T.drill : "", box: $("key"), credit: `${T.film.data}: ${credit()}` }; };
 let filming = 0, filmUrl = "";
 async function videoSheet() {
-  if (!W.map || !W.frames().length) return; const G = T.film, { canFilm, film } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
+  if (!W.map || !W.frames().length) return; if (W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, { canFilm, film } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
   const pick = (shape) => el("button", { type: "button", className: shape, onclick: () => make(shape) }, el("i", { "aria-hidden": "true" }), el("span", {}, G[shape], el("small", {}, G[shape + "For"])));
   sheet(G.title, el("p", {}, G.what($("map-title").textContent)), el("div", { className: "opts shapes", style: "margin-top:14px" }, pick("tall"), pick("wide")), el("p", { className: "dim small", style: "margin-top:12px" }, G.tip));
   async function make(shape) {
@@ -244,7 +247,7 @@ function layers() {
     group(T.local, ["rain", "velocity", "types", "total"].map((k) => [T[k], view.mode === "site" && view.product === k, local(k)])),
     group(T.national, [[T.rain, view.mode === "us", () => { if (view.mode === "sat") view.sat = "off"; view.mode = "us"; view.i = 0; }]]),
     group(T.sat, [[T.geoB, view.sat === "geo", sat("geo")], [T.irB, view.sat === "ir", sat("ir")], [T.off, view.sat === "off", sat("off")]]),
-    group(T.extras, [["fronts"], ["stations"], ["isobars"], ["bolt", "bolt"], ["warn", "warn"], ["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
+    group(T.extras, [["fronts"], ["stations"], ["isobars"], ["bolt", "bolt"], ["warn", "warn"], ["paths"], ["flood"], ["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
   $("sheet-body").scrollTop = at; if (focus >= 0) $("sheet-body").querySelectorAll("button")[focus]?.focus({ preventScroll: true });
 }
 const DIRS = () => (lang === "es" ? "N NE E SE S SO O NO" : "N NE E SE S SW W NW").split(" ");
@@ -273,9 +276,13 @@ function tapped(e) {
   if (dot) { view.site = dot.properties.id; if (view.mode !== "site") { if (view.mode === "sat") view.sat = "off"; view.mode = "site"; view.i = 0; } return change(); }
   const st = view.stations && view.mode !== "model" && W.map.queryRenderedFeatures([[e.point.x - 20, e.point.y - 20], [e.point.x + 20, e.point.y + 20]], { layers: ["st-sky"] }).sort((a, b) => W.km(a.geometry.coordinates, e.lngLat.toArray()) - W.km(b.geometry.coordinates, e.lngLat.toArray()))[0];
   if (st) return stationCard(st.properties.id);
+  const wet = view.flood && view.mode !== "model" && W.map.queryRenderedFeatures([[e.point.x - 18, e.point.y - 18], [e.point.x + 18, e.point.y + 18]], { layers: ["floods"] }).map((f) => W.floods.list[f.properties.i]).filter(Boolean);
+  if (wet && wet.length) return sheet(T.flood, floodList(wet));
+  const way = view.paths && view.mode !== "model" && W.map.queryRenderedFeatures([[e.point.x - 13, e.point.y - 13], [e.point.x + 13, e.point.y + 13]], { layers: ["path-cells", "path", "path-tips"] }).map((f) => W.paths.list[f.properties.i]).filter(Boolean)[0];
+  if (way) return pathCard(way);
   const { lng, lat } = e.lngLat, v = W.valueAt([lng, lat]), warn = view.warn && W.map.queryRenderedFeatures(e.point, { layers: ["warn-fill"] }).map((f) => f.properties) || [];
   const town = places.reduce((a, p) => { const k = W.km([p[1], p[2]], [lng, lat]); return k < a[0] ? [k, p] : a; }, [1e9, null]), name = town[0] < 60 ? town[1][0] : `${Math.abs(lat).toFixed(2)}° N, ${Math.abs(lng).toFixed(2)}° W`;
-  const seen = new Set(), cards = warn.filter((p) => !seen.has(p.event + p.ends) && seen.add(p.event + p.ends)).map((p) => alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text }, undefined));
+  const seen = new Set(), cards = warn.filter((p) => !seen.has(p.event + p.ends) && seen.add(p.event + p.ends)).map((p) => alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text, geo: (W.warned.list || []).find((f) => f.properties.id === p.id)?.geometry }, undefined));
   if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (view.field === "dust" ? T.dustWord[0] : /^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
   const says = v === null ? null : v === 0 ? (view.product === "velocity" ? T.noMotion : T.noEcho) : v.dbz !== undefined ? [T.dbz(v.dbz), `${Math.round(v.dbz)} dBZ`] : v.mph !== undefined ? [T.wind(v.mph)] : [T.kinds[v.kind]];
   sheet(name, says && (Array.isArray(says) ? [el("p", { className: "read" }, says[0]), says[1] && el("p", { className: "dim" }, says[1])] : el("p", {}, says)), cards,
@@ -764,9 +771,9 @@ function editKin() {
 const al = { list: null, at: 0, bad: false, turn: 0 };
 const RED = /\bWarning$|^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i;
 const rank = (e) => e === "Tornado Warning" ? -1 : (/^(Tornado|Extreme Wind|Flash Flood|Tsunami|Hurricane|Storm Surge) Warning$/i.test(e) ? 0 : RED.test(e) ? 1 : /\bWatch$/i.test(e) ? 2 : 3);
-const readAlerts = (a) => a.features.map((f) => f.properties).filter((p) => p.messageType !== "Cancel" && !/\bTest\b/i.test(p.event)).map((p) => {
+const readAlerts = (a) => a.features.map((f) => ({ ...f.properties, geo: f.geometry })).filter((p) => p.messageType !== "Cancel" && !/\bTest\b/i.test(p.event)).map((p) => {
     const open = /-000000T0000Z\/?$/.test((p.parameters?.VTEC || [])[0] || "") && !p.ends;
-    return { event: p.event, start: Date.parse(p.onset || p.effective), end: open ? null : Date.parse(p.ends || p.expires), area: p.areaDesc, text: [p.description, p.instruction].filter(Boolean).join("\n\n") };
+    return { id: p.id, geo: p.geo, event: p.event, start: Date.parse(p.onset || p.effective), end: open ? null : Date.parse(p.ends || p.expires), area: p.areaDesc, text: [p.description, p.instruction].filter(Boolean).join("\n\n") };
   }).filter((a) => a.end === null || a.end > Date.now()).sort((a, b) => rank(a.event) - rank(b.event));
 async function loadAlerts() {
   const mine = ++al.turn;
@@ -783,9 +790,40 @@ async function loadAlerts() {
 function alertCard(a, tz) {
   const time = (t) => `${lang === "es" ? "el " : ""}${day(t, tz, "long").replace(/^./, (c) => (lang === "es" ? c.toLowerCase() : c))}, ${clock(t, tz, true)}`, act = ACTIONS[a.event];
   const when = [a.start > Date.now() ? `${T.from} ${time(a.start)}.` : "", a.end === null ? T.further : `${T.until} ${time(a.end)}`].join(" ").trim();
+  const area = a.geo && (a.area || "").split(/;\s*/).map((x) => x.replace(/, [A-Z]{2}$/, "")).filter(Boolean), names = a.geo && el("p", { className: "towns", hidden: true });
+  if (names) loadTowns(get).then((all) => { const t = townsIn(a.geo, a.text, all), n = 40; if (!t.length) return; names.replaceChildren(el("b", {}, T.townsIn + ": "), t.slice(0, n).join(", ") + (t.length > n ? " " + T.andMore(t.length - n) : ".")); names.hidden = false; }).catch((e) => console.warn("Towns:", e));
   return el("details", { className: "card alert", style: `--c:${WARNINGS[a.event] ? WARNINGS[a.event][1] : RED.test(a.event) ? "#ff3333" : /Watch$/.test(a.event) ? "#ffb020" : "#ffe14d"}` },
-    el("summary", {}, el("h3", {}, eventName(a.event)), el("p", {}, when), act && el("p", { className: "do" }, act[lang === "es" ? 1 : 0]), el("p", { className: "dim small" }, T.full)),
+    el("summary", {}, el("h3", {}, eventName(a.event)), el("p", {}, when), area && area.length > 0 && el("p", { className: "area" }, el("b", {}, T.areaIn + ": "), area.join(", ") + "."), names, act && el("p", { className: "do" }, act[lang === "es" ? 1 : 0]), el("p", { className: "dim small" }, T.full)),
     el("div", { className: "full", lang: "en" }, [a.area, a.text].filter(Boolean).join("\n\n")));
+}
+async function pathCard(c) { // where a storm is heading, and the towns near its way
+  const towns = (await loadTowns(get).catch(() => places)).map((p, i) => [p[0], p[1], p[2], 0, i]), P = T.path, seen = new Set(), ahead = onTheWay(c, towns).filter((x) => x.t > Date.now() - 3 * 6e4 && x.min > 0 && !seen.has(x.place[0]) && seen.add(x.place[0])), list = ahead.sort((a, b) => a.place[4] - b.place[4]).slice(0, 7).sort((a, b) => a.t - b.t), mine = onTheWay(c, [place], (p) => [p.lon, p.lat])[0], round = (t) => clock(Math.round(t / 3e5) * 3e5);
+  sheet(P.title, el("p", { className: "read" }, P.going(T.sides[Math.round(c.to / 45) % 8], c.mph)), mine && mine.t > Date.now() && el("p", { className: "warnline" }, el("b", {}, P.mine(place.name || P.here, round(mine.t)))),
+    list.length ? [el("h3", { style: "margin-top:16px" }, P.towns), el("dl", { className: "facts" }, list.map((x) => el("div", {}, el("dt", {}, x.place[0]), el("dd", {}, P.about(round(x.t))))))] : el("p", { style: "margin-top:12px" }, P.noTowns),
+    el("p", { className: "dim small", style: "margin-top:14px" }, P.note(clock(c.t)).replace("m..", "m.")), el("p", { style: "margin-top:10px;font-weight:600" }, T.thunder));
+}
+/* Flood reports: each one is a place where someone saw water. Its own words are always shown, in English as they were written */
+const compass = (d) => T.fl.points[["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"].indexOf(d)] || d;
+const floodSpot = (r) => { const m = /^([\d.]+) ([NSEW]{1,3}) (.+)$/.exec(r.at), fix = (n) => n.replace(/\bMc([a-z])/g, (_, c) => "Mc" + c.toUpperCase()); return (m ? T.fl.off(m[1], compass(m[2]), fix(m[3])) : fix(r.at)) + (r.state ? ", " + r.state : ""); };
+const floodAge = (r) => { const m = Math.max(0, Math.round((W.floodNow() - r.t) / 6e4)); return m < 60 ? T.fl.min(m) : T.fl.hours(Math.round(m / 60)); };
+const floodBy = (r) => { const k = [/emergency m/i, /law enf|police|sheriff/i, /fire|rescue/i, /911/i, /high?w|department of hig|dot\b/i, /spotter/i, /media|broadcast|newspaper/i, /nws|official/i, /gauge|mesonet|asos|awos/i, /public|amateur|cocorahs/i].findIndex((x) => x.test(r.by)); return k < 0 ? "" : T.fl.by[k]; };
+function floodCard(r) {
+  return el("li", { className: "card water" + (W.floodNow() - r.t < 6 * 36e5 ? "" : " old") }, W.floods.practice && el("p", { className: "tag" }, T.fl.pill), el("h3", {}, floodSpot(r)), el("p", { className: "dim small" }, `${T.fl.kinds[r.kind]} · ${dated(r.t)}, ${clock(r.t)} (${floodAge(r)})`),
+    r.text && el("p", { lang: "en", className: "words" }, r.text), floodBy(r) && el("p", { className: "dim small" }, `${T.fl.from}: ${floodBy(r)}`));
+}
+const floodList = (list) => [el("ul", { className: "waters" }, list.map(floodCard)), el("p", { className: "warnline" }, el("b", {}, T.risk.road)), el("p", { className: "dim small", style: "margin-top:12px" }, T.fl.note)];
+const floodDrill = async (on) => { try { await W.practiceFlood(on); } catch { return; } if (!on) return; shut(); if (view.mode !== "site" || view.site !== "kbro") { view.mode = "site"; view.site = "kbro"; view.i = 0; if (view.sat !== "off") view.sat = "off"; } view.flood = true; open("map"); change(); W.map.jumpTo({ center: [-97.95, 26.25], zoom: innerWidth < 700 ? 8.1 : 8.8 }); };
+function flashCards(list) { // every area under a flash flood warning now, the closest first, with its towns. This place's own alerts are already at the top
+  const mine = new Set((al.list || []).map((a) => a.id)), far = (f) => { const c = W.corners(f.geometry)[0]; return W.km(c, [place.lon, place.lat]); }, all = (list || []).filter((f) => !mine.has(f.properties.id)).sort((a, b) => far(a) - far(b)); if (!all.length) return [];
+  return [el("h2", {}, T.flashNow), ...all.slice(0, 6).map((f) => { const p = f.properties; return alertCard({ event: p.event, end: Date.parse(p.ends), area: p.area, text: p.text, geo: f.geometry }); }), all.length > 6 && el("p", { className: "dim small", style: "margin-top:10px" }, T.flashMore(all.length - 6))].filter(Boolean);
+}
+function floodCards() {
+  const all = W.floods.list, away = (r) => W.km([r.lon, r.lat], [place.lon, place.lat]) / 1.609, near = all ? all.filter((r) => away(r) < 60) : [];
+  return [el("h2", {}, T.flood), W.floods.practice && el("p", { className: "tag" }, T.fl.pill),
+    !all ? el("div", { className: "card" }, el("p", { role: "status" }, all === null ? T.loading : T.fl.off2)) : near.length ? el("ul", { className: "waters" }, near.slice(0, 6).map(floodCard)) : el("div", { className: "card" }, el("h3", {}, T.fl.none), el("p", { className: "dim" }, T.fl.noneB)),
+    el("div", { className: "card" }, all && all.length > 0 && el("button", { className: "row", type: "button", style: "--c:#0b6fd6", onclick: () => { view.flood = true; if (view.mode === "site" && !near.length) { view.mode = "us"; view.i = 0; } else if (view.mode === "model" || view.mode === "storm") { view.mode = near.length ? "site" : "us"; view.i = 0; } open("map"); change(); W.map.jumpTo(near.length ? { center: [near[0].lon, near[0].lat], zoom: 8 } : { center: [-96, 38], zoom: innerWidth < 700 ? 2.9 : 3.8 }); } }, el("i"), el("span", {}, near.length ? T.fl.nearBy(near.length) : T.fl.country(all.length), el("small", {}, T.see))),
+      el("button", { className: "row", type: "button", style: "--c:#ffb52e", onclick: () => floodDrill(!W.floods.practice) }, el("i"), el("span", {}, W.floods.practice ? T.fl.stop : T.fl.drill, !W.floods.practice && el("small", {}, T.fl.drillB)))),
+    el("p", { className: "dim small", style: "margin-top:10px" }, T.fl.note)];
 }
 function alerts() {
   const page = $("s-alerts"), list = al.list, now = W.warned.list, by = {};
@@ -794,6 +832,7 @@ function alerts() {
     ...(list === null ? [el("div", { className: "card" }, al.bad ? [el("h3", {}, T.alertsDown), el("p", {}, T.alertsDownB), el("button", { className: "btn", type: "button", onclick: () => { al.bad = false; alerts(); loadAlerts(); } }, T.again)] : el("p", { role: "status" }, T.loading))]
       : list.length ? list.map((a) => alertCard(a)) : [el("div", { className: "card" }, el("h3", {}, T.noAlerts), el("p", { className: "dim" }, T.noFor(place.name || T.mine)))]),
     list && el("p", { className: "dim small", style: "margin-top:10px" }, T.checked(clock(al.at))),
+    ...flashCards(by["Flash Flood Warning"]), ...floodCards(),
     el("h2", {}, T.onMap), el("p", { className: "dim small" }, T.onMapB),
     el("div", { className: "card" }, now === null ? el("p", {}, T.loading) : now === false ? el("p", {}, T.alertsDown + ". " + T.alertsDownB) : !now.length ? el("p", {}, T.noMapWarn)
       : Object.keys(by).sort((a, b) => rank(a) - rank(b)).map((e) => el("button", { className: "row", type: "button", style: `--c:${WARNINGS[e][1]}`, onclick: () => {

@@ -6,3 +6,4 @@ borders.json                      Coast and country lines from GSHHG and WDBII (
                                   U.S. states and counties from the U.S. Census Bureau, by way of us-atlas (ISC).
 netlify/lib/jsfive.mjs            jsfive 0.4.2, reads the satellite files. Public domain, based on pyfive (BSD), see jsfive-LICENSE.txt there.
 app/lib/mp4-muxer.js               mp4-muxer 5.2.2, by Vanilagy. MIT License, see app/lib/mp4-muxer-LICENSE.txt.
+app/data/towns.json              Town names and places: GeoNames (geonames.org), CC BY 4.0.

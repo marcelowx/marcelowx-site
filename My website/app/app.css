@@ -189,3 +189,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #quick{grid-auto-flow:row;grid-template-columns:1fr 1fr minmax(max-content,1.25fr)}#quick button{min-height:38px;padding:0 4px;font-size:14px;line-height:1.1}
 #quick button:last-child{padding:0 9px}
 @media(max-width:350px){#quick button{font-size:12.5px}#quick button:last-child{padding:0 6px}}
+/* Flood reports */
+.waters{list-style:none;margin:0;padding:0}.waters .water{border-left:5px solid #0b6fd6;margin-top:10px}.waters .water.old{border-left-color:#5d7186}.water .words{margin-top:7px}.water .words+.dim{margin-top:7px}
+.tag{display:inline-block;margin:6px 0;padding:4px 10px;border-radius:9px;background:#ffb52e;color:#000;font-weight:800;font-size:13.5px}
+.alert .towns{line-height:1.45}.alert .area b,.alert .towns b{font-weight:800}

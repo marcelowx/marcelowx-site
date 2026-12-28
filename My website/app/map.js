@@ -5,6 +5,7 @@ import { again } from "./again.js";
 import { N as NEAR } from "./nowcast.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
+import { tracks, apart } from "./tracks.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
 
 const NWS = "https://opengeo.ncep.noaa.gov/geoserver/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
@@ -24,7 +25,7 @@ const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.t
 export const km = (a, b) => 111.2 * Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]);
 
 /* What is on: mode "site" (one radar), "us" (all radars) or "sat" (satellite alone). sat: "off", "geo", "ir", also under the radar */
-export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
+export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
 export const radars = []; // [id, name, state, lon, lat]
 export const siteOf = (id) => radars.find((r) => r[0] === id);
 export const nearest = (at) => radars.reduce((a, b) => (km([b[3], b[4]], at) < km([a[3], a[4]], at) ? b : a));
@@ -445,18 +446,61 @@ async function loadWarnings() {
   try {
     const all = await get(`https://api.weather.gov/alerts/active?status=actual&event=${encodeURIComponent(Object.keys(WARNINGS).join(","))}`, "json", 20e3);
     warned.list = all.features.filter((f) => f.geometry && WARNINGS[f.properties.event] && Date.parse(f.properties.ends || f.properties.expires) > Date.now())
-      .map((f) => ({ type: "Feature", geometry: f.geometry, properties: { event: f.properties.event, color: WARNINGS[f.properties.event][1], ends: f.properties.ends || f.properties.expires, area: f.properties.areaDesc || "", text: f.properties.description || "", headline: f.properties.headline || "" } }));
+      .map((f) => ({ type: "Feature", geometry: f.geometry, properties: { id: f.properties.id, event: f.properties.event, color: WARNINGS[f.properties.event][1], ends: f.properties.ends || f.properties.expires, area: f.properties.areaDesc || "", text: f.properties.description || "", headline: f.properties.headline || "" } }));
   } catch (e) { console.warn("Warnings:", e); if (!warned.list) warned.list = false; }
   drawWarnings(); tell("warnings");
 }
 const drawWarnings = () => map.getSource("warnings")?.setData(view.warn && !planned() && warned.list ? { type: "FeatureCollection", features: warned.list } : none());
+/* ---------- Storm tracks: where each storm is heading, as the radar itself works it out ---------- */
+export const paths = { list: [], key: "", at: 0 }; const pathOf = {};
+const pathSites = () => { if (view.mode === "site") return [view.site]; if (map.getZoom() < 5.4) return []; const c = map.getCenter().toArray(); return radars.map((r) => [km([r[3], r[4]], c), r[0]]).filter((r) => r[0] < 330).sort((a, b) => a[0] - b[0]).slice(0, 3).map((r) => r[1]); };
+export async function loadPaths() {
+  if (!view.paths || planned() || !view.awake) return drawPaths();
+  const ids = pathSites(), old = Date.now() - 75e3;
+  await Promise.all(ids.map(async (id) => { const p = (pathOf[id] ||= { asked: 0, list: [] }); if (p.asked > old) return; p.asked = Date.now(); try { const d = await get("/api/tracks/" + id.slice(-3), "json", 15e3); p.list = d.t ? tracks(d, siteOf(id).slice(3, 5)) : []; } catch (e) { console.warn("Storm tracks:", id, e); } }));
+  drawPaths(); tell("paths");
+}
+const strongAt = (id, at) => { // the strongest echo within about 8 km on the newest scan; null = that map isn't here. Leaves out light showers
+  const f = shelf[id + " rain"]?.at(-1); if (!f?.data) return null; const [w, s, e, n] = boxOf(id), [x, y] = metres(...at), c = ((x - w) / (e - w)) * f.w, r = ((n - y) / (n - s)) * f.h, R = Math.round((8 / 350) * (f.w / 2)); let top = 0;
+  for (let j = Math.max(0, Math.round(r - R)); j < Math.min(f.h, r + R); j++) for (let i = Math.max(0, Math.round(c - R)); i < Math.min(f.w, c + R); i++) top = Math.max(top, f.data[j * f.w + i]);
+  return top / 3 - 10;
+};
+function drawPaths() {
+  if (!map?.getSource("paths")) return;
+  const on = view.paths && !planned() && !floods.practice, list = on ? apart(pathSites().flatMap((id) => (pathOf[id]?.list || []).filter((c) => { if (Date.now() - c.t > 25 * 6e4) return false; const z = strongAt(id, c.line[0]); return z === null || z >= 40; }))) : [];
+  paths.list = list; const F = (type, coordinates, properties) => ({ type: "Feature", geometry: { type, coordinates }, properties });
+  map.getSource("paths").setData({ type: "FeatureCollection", features: list.flatMap((c, i) => [F("LineString", c.line, { i, k: "line" }), F("Point", c.line[0], { i, k: "cell" }), ...c.line.slice(1, -1).map((p) => F("Point", p, { i, k: "tick" })), F("Point", c.line.at(-1), { i, k: "tip", to: c.to, n: c.mph + " mph" })]) });
+}
+const arrowArt = () => draw(20, 20, (g) => { g.beginPath(); g.moveTo(10, 1.5); g.lineTo(18, 17.5); g.lineTo(10, 13.6); g.lineTo(2, 17.5); g.closePath(); g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = "#000"; g.stroke(); g.fillStyle = "#fff"; g.fill(); });
+
+/* ---------- Flood reports: places where someone told the National Weather Service that there is water ---------- */
+export const floods = { list: null, at: 0, practice: false }; // list: null = not checked yet, false = could not check
+let real = { list: null, at: 0 };
+export const floodNow = () => (floods.practice ? floods.at : Date.now());
+export async function loadFloods() {
+  try { const d = await get("/api/floods", "json", 25e3); real = { list: d.reports, at: d.at }; } catch (e) { console.warn("Flood reports:", e); if (!real.list || Date.now() - real.at > 45 * 6e4) real = { list: false, at: Date.now() }; }
+  if (!floods.practice) Object.assign(floods, real); drawFloods(); tell("floods");
+}
+export async function practiceFlood(on) { // March 27, 2025: the real reports from the Rio Grande Valley
+  if (on) { const d = await get("/app/data/flood-2025.json"); Object.assign(floods, { list: d.reports, at: d.at, practice: true }); } else Object.assign(floods, real, { practice: false });
+  drawFloods(); drawPaths(); tell("floods");
+}
+const drawFloods = () => map?.getSource("floods")?.setData(view.flood && !planned() && floods.list ? { type: "FeatureCollection", features: floods.list.map((r, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [r.lon, r.lat] }, properties: { i, icon: floodNow() - r.t < 6 * 36e5 ? "flood new" : "flood old", age: floodNow() - r.t } })) } : none());
+const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
+  g.beginPath(); g.roundRect(1.5, 1.5, 27, 27, 8); g.fillStyle = color; g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+  g.fillStyle = "#fff"; g.beginPath(); g.moveTo(5.5, 17.5); g.lineTo(5.5, 13.2); g.lineTo(8.4, 12.2); g.lineTo(11, 7.2); g.lineTo(19, 7.2); g.lineTo(21.6, 12.2); g.lineTo(24.5, 13.2); g.lineTo(24.5, 17.5); g.closePath(); g.fill();
+  g.fillStyle = color; g.beginPath(); g.moveTo(11, 12); g.lineTo(12.5, 9); g.lineTo(14.3, 9); g.lineTo(14.3, 12); g.closePath(); g.fill(); g.beginPath(); g.moveTo(15.7, 12); g.lineTo(15.7, 9); g.lineTo(17.5, 9); g.lineTo(19, 12); g.closePath(); g.fill();
+  g.lineWidth = 2.1; g.lineCap = "round"; for (const y of [18.7, 23]) { g.strokeStyle = color; g.lineWidth = 4.4; wave(g, y); g.strokeStyle = "#fff"; g.lineWidth = 2; wave(g, y); }
+});
+const wave = (g, y) => { g.beginPath(); for (let x = 5; x <= 25; x += 0.5) g[x === 5 ? "moveTo" : "lineTo"](x, y + Math.sin(((x - 5) / 20) * Math.PI * 6) * 1.25); g.stroke(); };
+
 export function inView() { // warnings and flashes on the part of the map on screen
-  if (planned()) return [0, 0];
+  if (planned()) return [0, 0, 0];
   const b = map.getBounds(), [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], t = (endOf() - flash.t0) / 1e3;
   const W = !view.warn || !warned.list ? 0 : warned.list.filter((f) => { const c = corners(f.geometry), x = c.map((p) => p[0]), y = c.map((p) => p[1]); return Math.min(...x) < e && Math.max(...x) > w && Math.min(...y) < n && Math.max(...y) > s; }).length;
   let F = 0;
   if (view.bolt) for (const [x, y, z] of flash.list) if (z <= t && z >= t - SPAN / 1e3 && x > w && x < e && y > s && y < n) F++;
-  return [W, F];
+  return [W, F, view.flood && floods.list ? floods.list.filter((r) => r.lon > w && r.lon < e && r.lat > s && r.lat < n).length : 0];
 }
 
 /* ---------- Surface map: fronts, highs and lows (Weather Prediction Center) and station reports ---------- */
@@ -572,9 +616,9 @@ export function marks() {
   if (view.fronts || view.stations) loadSurface();
   if (view.mode !== "model") { if (view.isobars && view.mode !== "storm") loadIsobars(); else map.getSource("mlines").setData(none()); }
   map.setPaintProperty("dots", "circle-color", ["case", ["==", ["get", "id"], view.mode === "site" ? view.site : ""], "#ff3333", "#fff"]);
-  drawWarnings(); loadFlashes(); map.triggerRepaint();
+  drawWarnings(); drawFloods(); loadPaths(); loadFlashes(); map.triggerRepaint();
 }
-export function refresh(force) { if (map && view.awake && !document.hidden && (force || Date.now() - asked > 80e3)) { apply(false); loadWarnings(); } }
+export function refresh(force) { if (map && view.awake && !document.hidden && (force || Date.now() - asked > 80e3)) { apply(false); loadWarnings(); if (Date.now() - real.at > 170e3) loadFloods(); } }
 
 /* ---------- The map itself ---------- */
 const labelsFor = (es) => ({ type: "FeatureCollection", features: [
@@ -611,7 +655,7 @@ export async function start({ el, at, zoom, es, places, on }) {
       sources: {
         base: { type: "raster", tileSize: 256, maxzoom: 8, tiles: [GIBS + "BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"] },
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
-        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() },
+        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
         towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
@@ -633,6 +677,13 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "towns", type: "symbol", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 15], "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.55, "text-padding": 5, "symbol-sort-key": ["get", "z"] }, paint: { "text-color": "#fff", ...halo } },
         { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
         ...surfaceLayers(F, halo), ...stormLayers(F, halo),
+        { id: "path-case", type: "line", source: "paths", filter: ["==", ["get", "k"], "line"], layout: { "line-cap": "round" }, paint: { "line-color": "#000", "line-width": 5, "line-opacity": 0.8 } },
+        { id: "path", type: "line", source: "paths", filter: ["==", ["get", "k"], "line"], layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": 2.4 } },
+        { id: "path-ticks", type: "circle", source: "paths", minzoom: 6.4, filter: ["==", ["get", "k"], "tick"], paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#000", "circle-stroke-width": 1.5 } },
+        { id: "path-cells", type: "circle", source: "paths", filter: ["==", ["get", "k"], "cell"], paint: { "circle-radius": 5.5, "circle-color": "#000", "circle-stroke-color": "#fff", "circle-stroke-width": 2.4 } },
+        { id: "path-tips", type: "symbol", source: "paths", filter: ["==", ["get", "k"], "tip"], layout: { "icon-image": "path tip", "icon-rotate": ["get", "to"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": 0.9 } },
+        { id: "path-names", type: "symbol", source: "paths", minzoom: 6.4, filter: ["==", ["get", "k"], "tip"], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1 }, paint: { "text-color": "#fff", ...halo } },
+        { id: "floods", type: "symbol", source: "floods", layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.55, 6.5, 0.85, 9, 1.05], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 0, ["get", "age"]] } },
       ],
     },
   });
@@ -641,14 +692,15 @@ export async function start({ el, at, zoom, es, places, on }) {
   const { H, ...marksArt } = frontArt(); for (const k in marksArt) map.addImage("front " + k, draw(marksArt[k][0], H, marksArt[k][1]), { pixelRatio: 3 });
   for (let k = 0; k < 7; k++) map.addImage("hurricane " + k, spiral(k), { pixelRatio: 3 });
   for (let k = 0; k < 5; k++) map.addImage("sky " + k, skyArt(k), { pixelRatio: 3 });
+  map.addImage("path tip", arrowArt(), { pixelRatio: 3 }); map.addImage("flood new", floodArt("#0b6fd6"), { pixelRatio: 3 }); map.addImage("flood old", floodArt("#5d7186"), { pixelRatio: 3 });
   map.addLayer(radarLayer, "county"); map.addLayer(bolts);
-  view.awake = true; apply(); loadWarnings();
+  view.awake = true; apply(); loadWarnings(); loadFloods();
   get("/app/data/counties.json").then(({ transform: { scale: [a, b], translate: [c, d] }, arcs }) => { // county lines, packed as steps from point to point
     map.getSource("counties").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: arcs.map((arc) => { let x = 0, y = 0; return arc.map(([p, q]) => [(x += p) * a + c, (y += q) * b + d]); }) } });
   }).catch(() => {});
   setInterval(refresh, 45e3); setInterval(() => view.awake && !document.hidden && loadFlashes(), 50e3);
   document.addEventListener("visibilitychange", () => { refresh(); run(); });
   map.on("webglcontextrestored", () => location.reload());
-  map.on("moveend", () => { tell("moved"); if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
+  map.on("moveend", () => { tell("moved"); if (view.mode !== "site") loadPaths(); if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
   return map;
 }
