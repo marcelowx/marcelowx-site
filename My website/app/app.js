@@ -880,7 +880,7 @@ function words() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadAlerts(); if (tab === "forecast") forecast(); } });
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
   try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
-  catch (e) { console.error(e); if (!W.map) return note(T.old); throw e; }
+  catch (e) { W.loadFloods(); console.error(e); if (!W.map) return note(T.old); throw e; }
   view.awake = tab === "map"; pinMe(); W.map.on("click", tapped);
   window.APP = { map: W.map, view, change };
 })();
