@@ -6,6 +6,7 @@ import { KINDS, colorTable } from "./engine.js";
 import { MODELS, FIELDS, mixAt } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
+import * as B from "./bell.js";
 import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
 import * as AG from "./agree.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
@@ -859,6 +860,47 @@ function editKin() {
     kin.length < MOST ? el("button", { className: "btn", type: "button", onclick: addKin }, T.kinAdd) : el("p", { className: "dim" }, T.kinFull(MOST)));
 }
 
+/* ---------- Phone alerts: a notification when a warning covers one of the chosen places, even with the app closed ---------- */
+const BELLS = { tornado: ["🌪️", "#ff2d2d"], flood: ["🌊", "#3dff6a"], storm: ["⛈️", "#ffdc1a"], tropical: ["🌀", "#ff9b2f"] };
+let bell = { on: false, at: 0, kinds: Object.keys(BELLS), places: [], ...keep.read("bell", {}) }; // the server is told only about the places turned on here
+const spotKey = (p) => `p${Math.round(p.lat * 100)}_${Math.round(p.lon * 100)}`, bellIs = () => bell.on && B.can() && Notification.permission === "granted";
+const bellWants = () => ({ lang, kinds: bell.kinds, places: bell.places.map(({ id, name, lat, lon }) => ({ id, name, lat, lon })) });
+const bellSpots = () => { const all = new Map(bell.places.map((p) => [spotKey(p), { ...p, picked: true }])); for (const p of [{ name: place.name || T.mine, lat: place.lat, lon: place.lon }, ...kin.map((p) => ({ name: p.name ? `${called(p)} (${p.name})` : called(p), lat: p.lat, lon: p.lon }))]) if (!all.has(spotKey(p))) all.set(spotKey(p), { ...p, id: spotKey(p) }); return [...all.values()]; };
+async function bellSave(next, start) { // the phone's copy changes only when the server has it
+  const was = bell; bell = { ...bell, ...next, on: true }; bellSheet(T.bell.saving);
+  try { await (start ? B.on : B.keep)(bellWants()); bell.at = Date.now(); keep.write("bell", bell); bellSheet(start ? T.bell.started : T.bell.saved); }
+  catch (e) { console.warn("Phone alerts:", e); bell = was; bellSheet(e.message === "denied" ? T.bell.denied : e.message === "full" ? T.bell.full : T.bell.fail, true); }
+  if (tab === "alerts") alerts();
+}
+function bellCard() {
+  const G = T.bell, on = bellIs(); return el("div", { className: "card slim" }, el("button", { id: "b-bell", className: "row", type: "button", onclick: () => bellSheet() }, el("span", { className: "face", "aria-hidden": "true" }, "🔔"), el("span", {}, G.title, el("small", {}, on ? G.onFor(bell.places.length) : G.why))));
+}
+function bellSheet(note, bad) {
+  const G = T.bell, how = B.state(), on = bellIs(), at = $("sheet").hidden || !$("sheet-body").querySelector(".overs") ? 0 : $("sheet-body").scrollTop, focus = document.activeElement?.dataset?.k, busy = note === G.saving;
+  const said = el("p", { id: "bell-said", className: bad ? "hot" : "", role: "status", style: "font-weight:700;min-height:1.4em;margin-top:10px" }, note || "");
+  if (how !== "ready") return sheet(G.title, el("p", {}, G.lead), how === "install" ? [el("h3", {}, G.addTitle), el("ol", { className: "steps" }, G.add.map((t) => el("li", {}, t))), el("p", { className: "dim small" }, G.addNote)] : el("p", { style: "font-weight:700;margin-top:12px" }, how === "blocked" ? (B.apple() ? G.blockedApple : G.blocked) : G.old), said);
+  const flip = (k, face, name, sub, picked, act) => el("button", { className: "row over", type: "button", role: "switch", "aria-checked": String(!!picked), "data-k": k, disabled: busy, onclick: act }, el("span", { className: "face", "aria-hidden": "true" }, face), el("span", {}, name, sub && el("small", {}, sub)), el("u", { "aria-hidden": "true" }));
+  const spots = bellSpots(), setKinds = (k) => { const kinds = bell.kinds.includes(k) ? bell.kinds.filter((x) => x !== k) : [...bell.kinds, k]; if (!kinds.length) return bellSheet(G.oneKind, true); on ? bellSave({ kinds }) : ((bell.kinds = kinds), bellSheet()); };
+  const setSpot = (p) => { const { picked, ...clean } = p, list = picked ? bell.places.filter((x) => spotKey(x) !== spotKey(p)) : [...bell.places, clean]; if (!list.length && on) return bellSheet(G.onePlace, true); if (list.length > 9) return bellSheet(G.many, true); on ? bellSave({ places: list }) : ((bell.places = list), bellSheet()); };
+  const start = () => { const list = bell.places.length ? bell.places : [(({ picked, ...p }) => p)(spots[0])]; bellSave({ places: list }, true); };
+  const last = el("p", { className: "dim small", style: "margin-top:12px" });
+  sheet(G.title, el("div", { className: "overs" }, el("p", {}, G.lead), said, !on && el("button", { className: "btn", type: "button", "data-k": "go", disabled: busy, onclick: start }, G.turnOn),
+    el("h3", {}, G.which), Object.entries(BELLS).map(([k, [face]]) => flip(k, face, G.kinds[k][0], G.kinds[k][1], bell.kinds.includes(k), () => setKinds(k))),
+    el("h3", {}, G.where), spots.map((p) => flip(p.id, "📍", p.name, "", p.picked || (!on && !bell.places.length && p === spots[0]), () => setSpot(p))),
+    el("button", { className: "btn plain", type: "button", disabled: busy, onclick: () => choosePlace((t) => { const p = { name: t.name || T.mine, lat: +(+t.lat).toFixed(4), lon: +(+t.lon).toFixed(4) }; p.id = spotKey(p); if (bell.places.some((x) => spotKey(x) === p.id)) return bellSheet(); if (bell.places.length > 8) return bellSheet(G.many, true); setSpot(p); }) }, G.another),
+    on && el("button", { className: "btn plain", type: "button", "data-k": "test", disabled: busy, onclick: async () => { bellSheet(G.testing); try { await B.test(); } catch (e) { console.warn("Test:", e); bellSheet(G.fail, true); } } }, G.test),
+    on && el("button", { className: "btn plain", type: "button", "data-k": "off", disabled: busy, onclick: async () => { bellSheet(G.saving); try { await B.off(); bell = { ...bell, on: false }; keep.write("bell", bell); bellSheet(G.stopped); } catch (e) { console.warn("Off:", e); bellSheet(G.fail, true); } if (tab === "alerts") alerts(); } }, G.turnOff)),
+    last, el("p", { className: "dim small", style: "margin-top:10px" }, G.notes), el("p", { className: "dim small", style: "margin-top:10px" }, G.privacy));
+  $("sheet-body").scrollTop = note && note !== G.saving ? 0 : at; if (focus) $("sheet-body").querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
+  if (on && !busy) B.seen().then((d) => { last.textContent = !d.checked ? "" : Date.now() - d.checked > 6 * 6e4 ? G.late(clock(d.checked)) : G.checked(clock(d.checked)); last.classList.toggle("hot", !!d.checked && Date.now() - d.checked > 6 * 6e4); }).catch(() => {});
+}
+function fromBell(hash) { // a tapped notification: "#alerts=place"
+  const m = /^#alerts(?:=([\w-]+))?$/.exec(hash || ""); if (!m) return false; history.replaceState(null, "", location.pathname + location.search);
+  const p = bell.places.find((x) => x.id === m[1]); if (p) setPlace({ name: p.name, lat: p.lat, lon: p.lon }); else loadAlerts(); open("alerts"); $("s-alerts").scrollTop = 0; return true;
+}
+navigator.serviceWorker?.addEventListener("message", (e) => fromBell(e.data?.go)); addEventListener("hashchange", () => fromBell(location.hash));
+const bellSync = () => { if (bellIs() && Date.now() - bell.at > 12 * 36e5) B.keep(bellWants()).then(() => { bell.at = Date.now(); keep.write("bell", bell); }).catch((e) => console.warn("Phone alerts:", e)); };
+
 /* ---------- Alerts screen ---------- */
 const al = { list: null, at: 0, bad: false, turn: 0 };
 const RED = /\bWarning$|^(Evacuation Immediate|Civil Emergency Message|Local Area Emergency)$/i;
@@ -942,7 +984,7 @@ function floodCards() {
 function alerts() {
   const page = $("s-alerts"), list = al.list, now = W.warned.list, by = {};
   for (const f of now || []) (by[f.properties.event] = by[f.properties.event] || []).push(f);
-  page.replaceChildren(...[el("h1", {}, T.tabs.alerts), placeButton(),
+  page.replaceChildren(...[el("h1", {}, T.tabs.alerts), placeButton(), bellCard(),
     ...(list === null ? [el("div", { className: "card" }, al.bad ? [el("h3", {}, T.alertsDown), el("p", {}, T.alertsDownB), el("button", { className: "btn", type: "button", onclick: () => { al.bad = false; alerts(); loadAlerts(); } }, T.again)] : el("p", { role: "status" }, T.loading))]
       : list.length ? list.map((a) => alertCard(a)) : [el("div", { className: "card" }, el("h3", {}, T.noAlerts), el("p", { className: "dim" }, T.noFor(place.name || T.mine)))]),
     list && el("p", { className: "dim small", style: "margin-top:10px" }, T.checked(clock(al.at))),
@@ -970,7 +1012,7 @@ function marcelo() {
     mine, reel, el("h2", {}, T.more),
     el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
     el("h2", {}, T.settings),
-    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); })),
+    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); bell.at = 0; bellSync(); })),
       el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) W.drawSurface(); legend(); marcelo(); }))),
     el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
   takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});
@@ -991,7 +1033,7 @@ function words() {
   places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (view.mode === "storm") view.mode = "site"; if (view.model === "dust") { if (view.mode === "model") view.mode = "site"; pickModel("hrrr"); } W.surface.celsius = celsius;
   view.site = W.nearest([place.lon, place.lat])[0];
   if (view.mode === "model" && !W.covered(view.model, [place.lon, place.lat])) pickModel("gfs");
-  note(T.loading); words(); loadAlerts(); setInterval(() => document.hidden || loadAlerts(), 120e3);
+  note(T.loading); words(); fromBell(location.hash) || loadAlerts(); bellSync(); setInterval(() => document.hidden || loadAlerts(), 120e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadAlerts(); if (tab === "forecast") forecast(); } });
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
   try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }

@@ -8,6 +8,8 @@ writeFileSync(at("public/_headers"), `/*
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   X-Robots-Tag: noindex
+/app/sw.js
+  Cache-Control: no-cache
 /app/*
   Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; frame-src 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)

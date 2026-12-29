@@ -10,6 +10,7 @@ import risk from "../netlify/functions/risk.mjs";
 import floods from "../netlify/functions/floods.mjs";
 import tracks from "../netlify/functions/tracks.mjs";
 import overlays from "../netlify/functions/overlays.mjs";
+export { Watch } from "./watch.mjs"; // phone alerts
 
 const SITE = "https://marcelowx.com", SHORTS = ["https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-2IFehFse-CisJiPlqO9QA", SITE + "/youtube-shorts.xml"]; // YouTube often refuses Cloudflare, so the website's own copy is the second choice
 const FEEDS = [[flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [air, ["/api/air"]], [floods, ["/api/floods", "/api/reports"]], [overlays, ["/api/overlays/:what"]], [tracks, ["/api/tracks/:radar"]], [risk, ["/api/risk", "/api/ghwo/:hazard/:day"]], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"]]]
@@ -23,8 +24,12 @@ function kept(r) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 export default {
-  async fetch(req) {
-    const url = new URL(req.url);
+  async fetch(req, env) {
+    const url = new URL(req.url), bell = /^\/api\/push\/(key|state|save|stop|test|move)$/.exec(url.pathname)?.[1];
+    if (bell) { // phone alerts: reading the key and the last check, or a phone's own request from this same site
+      const asks = bell === "key" || bell === "state"; if (req.method !== (asks ? "GET" : "POST")) return new Response("Not like that", { status: 405 });
+      if (!asks && req.headers.get("Origin") !== url.origin) return new Response("Only from the app", { status: 403 }); return env.WATCH.getByName("all").fetch(req);
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Only reading here", { status: 405 });
     for (const [run, path] of FEEDS) { const m = path.exec({ pathname: url.pathname }); if (m) return kept(await run(req, { params: m.pathname.groups })); }
     if (url.pathname.startsWith("/api/")) return new Response("Not here", { status: 404 });
@@ -36,4 +41,5 @@ export default {
     if (url.pathname === "/") return Response.redirect(url.origin + "/app/", 302);
     return Response.redirect(SITE + url.pathname, 302); // the articles and the other pages live on the website
   },
+  async scheduled(event, env) { await env.WATCH.getByName("all").nudge(); },
 };

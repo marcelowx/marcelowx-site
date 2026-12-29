@@ -8,5 +8,9 @@
   "workers_dev": true,
   "assets": { "directory": "public" },
   "cache": { "enabled": true },
+  // Phone alerts: one object keeps the phones and wakes itself every minute; the schedule only restarts it if it ever stops
+  "durable_objects": { "bindings": [{ "name": "WATCH", "class_name": "Watch" }] },
+  "exports": { "Watch": { "type": "durable-object", "storage": "sqlite" } },
+  "triggers": { "crons": ["*/10 * * * *"] },
   "observability": { "enabled": true }
 }
