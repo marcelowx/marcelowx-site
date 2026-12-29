@@ -35,6 +35,7 @@ async function euro(run, h, [param, level]) {
 async function euroField(run, h, f) {
   const [g, was] = await Promise.all([euro(run, h, f.euro), f.since && h > f.since ? euro(run, h - f.since, f.euro) : null]), a = g.values;
   for (let i = 0; i < a.length; i++) a[i] = (was ? Math.max(0, a[i] - was.values[i]) : a[i]) * (f.euro[2] || 1) + (f.turn ? 1.4584e-4 * Math.sin((90 - Math.floor(i / 1440) / 4) * RAD) : 0);
+  if (f.dbz) for (let i = 0; i < a.length; i++) a[i] = a[i] > 0.01 ? 10 * Math.log10(200 * a[i] ** 1.6) : -10;
   return g;
 }
 async function field(model, run, h, want) {
@@ -115,7 +116,7 @@ export default async (req, context) => {
     if (!(age > 0 && age < 3 * 864e5) || !/^\d+$/.test(hour)) return no("Not here");
     if (tile) {
       const [lon, lat] = (/^(-?\d+)_(-?\d+)$/.exec(tile) || []).slice(1).map(Number);
-      if (!["gfs", "ecmwf"].includes(model) || !["temp", "total"].includes(name) || !(h <= 240) || h % (name === "total" ? 6 : 3) || (name === "total" && !h) || !(lon >= -180 && lon < 180 && lat >= -80 && lat <= 80) || lon % 5 || lat % 5) return no("Not here");
+      if (!["gfs", "ecmwf"].includes(model) || !["temp", "total", "refl"].includes(name) || !(h <= 240) || h % (name === "total" ? 6 : 3) || (name === "total" && !h) || !(lon >= -180 && lon < 180 && lat >= -80 && lat <= 80) || lon % 5 || lat % 5) return no("Not here");
       return cdn(JSON.stringify({ valid: timeOf(run, h), ...cut(model, name, model === "ecmwf" ? await euroField(run, h, FIELDS[name]) : await field(model, run, h, FIELDS[name].idx(h)), [lon, lat]) }), "application/json", 172800);
     }
     if (square) {

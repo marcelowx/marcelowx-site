@@ -6,6 +6,7 @@ export const MODELS = {
   ecmwf: { name: "Euro", hours: Array.from({ length: 41 }, (_, i) => i * 6), box: [-170, 0, -40, 66], width: 780, height: 532, cover: [-170, 0, -40, 66] },
   dust: { name: "NOAA", hours: Array.from({ length: 21 }, (_, i) => i * 6), box: [-125, 0, 0, 50], width: 500, height: 232, cover: [-125, 0, 0, 50] },
 };
+const THREES = Array.from({ length: 40 }, (_, i) => i * 3 + 3); // every 3 hours, to 5 days
 const F = (k) => (k - 273.15) * 1.8 + 32;
 const line = (lo, hi) => ({ put: (v) => 1 + Math.round((Math.min(hi, Math.max(lo, v)) - lo) * 254 / (hi - lo)), get: (n) => lo + ((n - 1) * (hi - lo)) / 254 });
 const T = line(-60, 130), G = line(0, 110), C = line(0, 6000), V = line(-10, 60), Z = { put: (z) => Math.max(1, Math.min(255, Math.round((z + 10) * 3))), get: (n) => n / 3 - 10 };
@@ -16,7 +17,8 @@ const RAINS = [[0.01, 130, 210, 150], [0.1, 60, 190, 80], [0.25, 20, 140, 50], [
 // euro: ECMWF's name for it, its level, and a factor that puts it in NOAA's units. since: rain is counted from the start, so take away the map from 6 hours before
 // turn: ECMWF gives relative vorticity, and the Earth's own turn is added to match NOAA's
 export const FIELDS = {
-  refl: { models: ["hrrr"], idx: () => ":REFC:entire atmosphere:", to: (v) => v, code: Z, radar: true, none: 5, ends: ["15", "25", "35", "45", "55", "65 dBZ"] },
+  // GFS has its own radar field, like HRRR. The free Euro files have none: it is worked out from the rate of rain or snow (kg/m2 each second -> mm an hour -> dBZ, Marshall and Palmer)
+  refl: { models: ["hrrr", "gfs", "ecmwf"], hours: { gfs: THREES, ecmwf: THREES }, euro: ["tprate", null, 3600], dbz: true, idx: () => ":REFC:entire atmosphere:", to: (v) => v, code: Z, radar: true, none: 5, ends: ["15", "25", "35", "45", "55", "65 dBZ"] },
   rain6: { models: ["gfs", "ecmwf"], from: 6, euro: ["tp", null, 1000], since: 6, idx: (h) => `:APCP:surface:${h - 6}-${h} hour acc`, to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, lines: "mslp", unit: "in", scale: [0.01, 5], ends: ["0.01", "0.25", "1", "2.5", "5 in"] },
   total: { models: ["hrrr", "gfs", "ecmwf"], from: { hrrr: 1, gfs: 6, ecmwf: 6 }, euro: ["tp", null, 1000], idx: (h) => (h % 24 ? `:APCP:surface:0-${h} hour acc` : `:APCP:surface:0-${h / 24} day acc`), to: (v) => v / 25.4, code: RAIN, stops: RAINS, none: 0.01, unit: "in", scale: [0.01, 12], ends: ["0.01", "0.75", "3", "6.5", "12 in"] },
   temp: { models: ["hrrr", "gfs", "ecmwf"], euro: ["2t"], idx: () => ":TMP:2 m above ground:", to: F, code: T, stops: TEMPS, unit: "°", scale: [-20, 120], ends: ["−20°", "15°", "50°", "85°", "120°"] },
@@ -27,7 +29,7 @@ export const FIELDS = {
   // how much light the dust overhead takes away (aerosol optical depth at 550 nm)
   dust: { models: ["dust"], idx: (h) => `:AOTK:entire atmosphere:${h ? h + " hour fcst" : "anl"}:aerosol=Dust dry:`, to: (v) => v, code: line(0, 2.54), stops: [[0.08, 120, 100, 70], [0.2, 205, 170, 90], [0.4, 245, 190, 60], [0.6, 245, 135, 40], [0.9, 215, 65, 35], [1.4, 150, 30, 60]], none: 0.08, unit: "", scale: [0.08, 1.2], words: true, ends: ["", "", "", ""] },
 };
-export const hoursOf = (model, field) => { const f = FIELDS[field].from, from = typeof f === "object" ? f[model] : f || 0; return MODELS[model].hours.filter((h) => h >= from); };
+export const hoursOf = (model, field) => { const f = FIELDS[field].from, from = typeof f === "object" ? f[model] : f || 0; return (FIELDS[field].hours?.[model] || MODELS[model].hours).filter((h) => h >= from); };
 export const LINES = { // isobars every 4 mb, 500 mb heights every 6 dam
   mslp: { ecmwf: ["msl"], gfs: ":PRMSL:mean sea level:", hrrr: ":MSLMA:mean sea level:", to: (v) => v / 100, step: 4, blur: { gfs: 4, ecmwf: 4, hrrr: 30 }, reach: 12, least: 2 },
   hgt: { ecmwf: ["gh", "500"], gfs: ":HGT:500 mb:", to: (v) => v / 10, step: 6, blur: { gfs: 3, ecmwf: 3 }, reach: 12, least: 3 },

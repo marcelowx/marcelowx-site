@@ -101,7 +101,7 @@ function stamp() {
   const run = isModel && f && W.forecast.start;
   const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
   if (view.mode === "storm") return stormStamp(f, list);
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${dated(run)}, ${clock(run)}`].filter(Boolean).join(" · ");
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${dated(run)}, ${clock(run)}`, run && guess() && T.reflEst].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
@@ -182,6 +182,7 @@ $("quick").onclick = (e) => {
 const sal = () => view.mode === "model" && view.model === "dust"; // the Saharan layer has its own button
 let beforeSal = null;
 function openSal() { if (!sal()) beforeSal = { center: W.map.getCenter(), zoom: W.map.getZoom(), pitch: W.map.getPitch() }; view.mode = "model"; view.sat = "off"; view.i = 0; pickModel("dust"); change(); seeAtlantic(); }
+const guess = () => view.mode === "model" && view.model === "ecmwf" && view.field === "refl"; // the Euro's radar is worked out from its rain
 function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : m === "dust" ? "dust" : "rain6"; }
 /* Hurricanes */
 const pointTime = (t) => `${day(t)} ${hourName(new Date(t).toISOString())}`;
@@ -212,7 +213,7 @@ $("mseg").onclick = (e) => {
   pickModel(b.value); change();
 };
 $("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${MODELS[view.model].name}: ${T[view.model + "Is"]}. ${T.modelNote}`),
-  el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, T.about2[k])))));
+  el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, k === "refl" ? T.reflIs[view.model] : T.about2[k])))));
 $("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
 $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
 /* Save video: the loop on screen, with Marcelo's brand (film.js makes it) */
@@ -388,7 +389,7 @@ function tapped(e) {
   const { lng, lat } = e.lngLat, v = W.valueAt([lng, lat]);
   const town = places.reduce((a, p) => { const k = W.km([p[1], p[2]], [lng, lat]); return k < a[0] ? [k, p] : a; }, [1e9, null]), name = town[0] < 60 ? town[1][0] : `${Math.abs(lat).toFixed(2)}° N, ${Math.abs(lng).toFixed(2)}° W`;
   if (view.mode === "model" && taping) return;
-  if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (view.field === "dust" ? T.dustWord[0] : /^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
+  if (view.mode === "model") return sheet(name, el("p", { className: "read" }, v === null ? T.outside : v === 0 ? (view.field === "dust" ? T.dustWord[0] : /^(refl|rain6|total)$/.test(view.field) ? T.dry6 : T.little) : modelSays(v)), el("p", { className: "dim" }, `${T.fields[view.field]}, ${$("clock").textContent}`), guess() && el("p", { className: "dim small", style: "margin-top:8px" }, T.reflWhy), el("button", { className: "btn", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here));
   const says = v === null ? null : v === 0 ? (view.product === "velocity" ? T.noMotion : T.noEcho) : v.dbz !== undefined ? [T.dbz(v.dbz), `${Math.round(v.dbz)} dBZ`] : v.mph !== undefined ? [T.wind(v.mph)] : [T.kinds[v.kind]];
   const forecastHere = el("button", { className: "btn leave", type: "button", onclick: () => { setPlace({ name: town[0] < 12 ? town[1][0] : "", lat: +lat.toFixed(4), lon: +lng.toFixed(4) }); open("forecast"); } }, T.here);
   if (taping && !cards.length) return shut(); // while recording, a tap on an empty place closes the card
