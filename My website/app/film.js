@@ -105,6 +105,27 @@ const stage = () => document.getElementById("map");
 async function settled(limit, alive) { const end = Date.now() + limit; do { await pause(40); W.map.triggerRepaint(); } while (alive() && Date.now() < end && !W.map.areTilesLoaded()); }
 const shot = (g, w, h) => new Promise((ok, no) => { const late = setTimeout(() => no(Error("the map did not draw")), 6000); W.map.once("render", () => { clearTimeout(late); g.fillStyle = "#070b12"; g.fillRect(0, 0, w, h); g.drawImage(W.map.getCanvas(), 0, 0, w, h); ok(); }); W.map.triggerRepaint(); }); // read right after it is drawn, before the browser clears it
 
+async function pen() { const logo = new Image(); logo.src = "/img/icon-192.png"; const [m] = await Promise.all([import("./lib/mp4-muxer.js"), logo.decode(), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]); return { ...m, logo }; }
+/* The loop of the temperature maps. loop: { count, now(), at(i) -> picture, end(i) } from temps.js. Every step stays 3 seconds: the colors fade and the numbers count, by the video's own clock */
+export async function filmHeat(shape, { loop, says, tell, alive }) {
+  const size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder"); const { Muxer, ArrayBufferTarget, logo } = await pen(), n = loop.count, was = loop.now(); if (!n) throw Error("nothing to film"); if (!alive()) return null;
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { alpha: false }), target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, fastStart: "in-memory" }); let wrong = null, count = 0, before = null; const fade = {};
+  const encoder = new VideoEncoder({ output: (chunk, meta) => mux.addVideoChunk(chunk, meta), error: (e) => { wrong = e; } }); encoder.configure(setup); const each = 3 * FPS, extra = FPS, all = n * each + extra;
+  try {
+    for (let i = 0; i < n; i++) {
+      const p = loop.at(i), s = says(), to = p.cities.map((x) => parseInt(x.num, 10)), from = before || to;
+      for (let f = 0; f < each + (i === n - 1 ? extra : 0); f++) {
+        if (!alive()) return null; if (wrong) throw wrong; const u = Math.min(1, f / (0.7 * FPS)), e = 1 - (1 - u) ** 3;
+        chart(g, size, shape, { ...p, cities: p.cities.map((x, k) => ({ ...x, num: Number.isFinite(to[k]) && Number.isFinite(from[k]) ? Math.round(from[k] + (to[k] - from[k]) * e) + "°" : x.num })) }, fade, (count * 1e3) / FPS); dress(g, size, shape, s, logo, (count + 1) / all);
+        const v = new VideoFrame(c, { timestamp: Math.round((count * 1e6) / FPS), duration: Math.round(1e6 / FPS) }); encoder.encode(v, { keyFrame: count % 60 === 0 }); v.close(); count++;
+        if (count % 6 === 0) { tell(Math.min(0.99, count / all)); await pause(0); } while (encoder.encodeQueueSize > 5 && alive() && !wrong) await pause(4);
+      }
+      before = to;
+    }
+    await encoder.flush(); if (wrong) throw wrong; mux.finalize(); return new Blob([target.buffer], { type: "video/mp4" });
+  } finally { if (encoder.state !== "closed") encoder.close(); loop.end(was); }
+}
+
 /* shape: tall or wide. says(): what is written on the frame now. tell(0..1). alive(): false stops it. -> a Blob, or null when stopped */
 export async function film(shape, { says, tell, alive }) {
   const { map, view } = W, size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");

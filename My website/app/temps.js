@@ -43,14 +43,14 @@ const blend = (d, la, lo, k) => { let sum = 0, all = 0; for (const p of d.places
 
 /* The card. t: the app's words; deg: a temperature in the person's unit; hour: a clock time */
 export function card(el, first, film) {
-  let id = first, t, deg, hour, frames = [], now = 0, timer = 0, seen = false, playing = !calm, turn = 0, d = null, cities = [], shapes = [];
+  let id = first, t, deg, hour, frames = [], now = 0, timer = 0, seen = false, playing = !calm, still = false, turn = 0, d = null, cities = [], shapes = [];
   const bar = el("strong", { className: "tm-when", role: "status" }), map = el("div", { className: "tm-map", role: "img" }), scale = el("div", { className: "tm-scale", "aria-hidden": "true" }), play = el("button", { type: "button", className: "tm-play" }), row = el("div", { className: "tm-steps", role: "group" }), pick = el("div", { className: "seg", role: "group" }), foot = el("p", { className: "dim small" }), list = el("details", { className: "more" }), box = el("div", { className: "tm-card" }, el("div", { className: "tm-bar" }, el("span", { className: "tm-brand" }, el("i", { "aria-hidden": "true" }, "///"), " MarceloWXTV"), bar), map, scale, el("div", { className: "tm-controls" }, play, row)), tape = el("button", { type: "button", className: "tm-tape", onclick: () => film() }), node = el("div", { className: "tm" }, el("div", { className: "tm-top" }, pick, tape), box, list, foot);
   bar.setAttribute("aria-live", "off");
   const high = (k) => k.endsWith("1"), name = (k, style) => { const s = new Intl.DateTimeFormat(t.locale, { timeZone: "UTC", ...style }).format(new Date(k.slice(0, 10) + "T12:00:00Z")).replace(".", ""); return s[0].toUpperCase() + s.slice(1); };
   const top = (k) => (k === "now" ? t.now : `${name(k, { weekday: "short" })} ${+k.slice(8, 10)}`), under = (k) => (k === "now" ? t.live : high(k) ? t.hi : t.lo);
   function number(c, v) {
     cancelAnimationFrame(c.raf); c.box.classList.toggle("none", v === undefined); if (v === undefined) { c.num.textContent = "–"; c.shown = undefined; return; }
-    const from = c.shown, start = performance.now(); c.shown = v; if (from === undefined || from === v || calm) { c.num.textContent = deg(v); return; }
+    const from = c.shown, start = performance.now(); c.shown = v; if (from === undefined || from === v || calm || still) { c.num.textContent = deg(v); return; }
     const tick = (s) => { const u = Math.min(1, Math.max(0, (s - start) / 700)); c.num.textContent = deg(from + (v - from) * (1 - (1 - u) ** 3)); if (u < 1) c.raf = requestAnimationFrame(tick); }; c.raf = requestAnimationFrame(tick);
   }
   function show(i) {
@@ -59,7 +59,7 @@ export function card(el, first, film) {
     cities.forEach((c) => number(c, value(c.p, k))); for (const [path, a, b] of shapes) { const f = id === "us" ? d.states[a]?.[k] : blend(d, a, b, k); path.style.fill = Number.isFinite(f) ? colorOf(f) : ""; }
     [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
   }
-  function run() { clearInterval(timer); const on = playing && seen && frames.length > 1; row.classList.toggle("on", on); if (on) timer = setInterval(() => { if (!node.isConnected || !node.offsetParent) { seen = false; return run(); } if (!document.hidden && getComputedStyle(node).visibility !== "hidden") show((now + 1) % frames.length); }, STEP); play.textContent = playing ? "❚❚" : "▶"; play.setAttribute("aria-label", playing ? t.pause : t.play); }
+  function run() { clearInterval(timer); const on = playing && seen && !still && frames.length > 1; row.classList.toggle("on", on); if (on) timer = setInterval(() => { if (!node.isConnected || !node.offsetParent) { seen = false; return run(); } if (!document.hidden && getComputedStyle(node).visibility !== "hidden") show((now + 1) % frames.length); }, STEP); play.textContent = playing ? "❚❚" : "▶"; play.setAttribute("aria-label", playing ? t.pause : t.play); }
   play.onclick = () => { playing = !playing; if (playing && frames.length) show((now + 1) % frames.length); run(); };
   new IntersectionObserver((e) => { seen = e.at(-1).isIntersecting; if (t) run(); }, { threshold: 0.3 }).observe(box);
   function build() { // the shapes and the cities of one map
@@ -89,5 +89,7 @@ export function card(el, first, film) {
     return { id, size: [m.w, m.h], cold: box.dataset.kind === "low", now: frames[now] === "now", when: bar.textContent, title: `${t.title}: ${t.names[id]}`, source: id === "pr" && d.source === "main" ? "Open-Meteo, National Weather Service" : "National Weather Service", scale: [deg(0), deg(100)], shapes: shapes.map(([p]) => [p.getAttribute("d"), p.style.fill]), dots: id === "us" ? [] : m.cities.map((c) => [c[3], c[4]]),
       px: [px(c0.num), px(c0.box.lastChild)], cities: cities.map((c) => ({ num: c.num.textContent, box: at(c.num), name: c.box.lastChild.textContent, under: at(c.box.lastChild) })), steps: [...row.children].map((b, i) => { const r = b.getBoundingClientRect(); return { top: b.firstChild.textContent, under: b.lastChild.textContent, box: [(r.left - A.left) / A.width, (r.top - A.top) / A.width, r.width / A.width, r.height / A.width], on: i === now }; }) };
   }
-  return { node, picture: () => (frames.length && !box.hidden && cities.length ? picture() : null), area: () => id, go(v) { if (v !== id) { clearInterval(timer); id = v; now = 0; frames = []; } }, start(words, unit, clock) { t = words; deg = unit; hour = clock; return start(); } };
+  // For a saved loop: one step at a time, with no animation, and then back to how it was
+  const loop = { get count() { return frames.length; }, now: () => now, at(i) { still = true; clearInterval(timer); show(i); return picture(); }, end(i) { still = false; if (i < frames.length) show(i); run(); } };
+  return { node, loop, picture: () => (frames.length && !box.hidden && cities.length ? picture() : null), area: () => id, go(v) { if (v !== id) { clearInterval(timer); id = v; now = 0; frames = []; } }, start(words, unit, clock) { t = words; deg = unit; hour = clock; return start(); } };
 }

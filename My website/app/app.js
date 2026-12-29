@@ -234,7 +234,6 @@ const heatSays = () => {
   if (p.scale && a.textContent !== p.scale[0]) { [a.textContent, b.textContent] = p.scale; const g = heatKey.firstChild.getContext("2d"); for (let x = 0; x < 300; x++) { g.fillStyle = TM.colorOf(x / 3); g.fillRect(x, 0, 1, 4); } }
   return { title: p.title || "", time: p.when || "", under: "", badge: p.now ? T.live : T.fcst, box: heatKey, card: null, credit: `${T.film.data}: ${p.source || ""}` };
 };
-async function recordHeat() { const { canFilm, live } = await import("./film.js"); if (!(await canFilm())) return sheet(T.film.title, el("p", {}, T.film.old)); if (tm.card.picture()) record(live); }
 async function record(live) {
   if (taping) return; const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
   const but = (words, icon, act, cls) => el("button", { type: "button", "aria-label": words, className: cls || "", onclick: act }, icon);
@@ -247,17 +246,16 @@ async function record(live) {
   } catch (e) { console.warn("Live video:", e); clean(); sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again)); }
 }
 async function videoSheet() {
-  if (hot) return sheet(T.film.title, el("button", { className: "btn rec", type: "button", onclick: recordHeat }, el("i", { "aria-hidden": "true" }), T.film.live), el("p", { className: "small", style: "margin-top:8px" }, T.film.liveT));
-  if (!W.map || !W.frames().length) return; if (W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, { canFilm, film, live } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
+  const warm = hot; if (warm ? !tm.card.picture() : !W.map || !W.frames().length) return; if (!warm && W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, { canFilm, film, filmHeat, live } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
   const pick = (shape) => el("button", { type: "button", className: shape, onclick: () => make(shape) }, el("i", { "aria-hidden": "true" }), el("span", {}, G[shape], el("small", {}, G[shape + "For"])));
-  sheet(G.title, el("button", { className: "btn rec", type: "button", onclick: () => record(live) }, el("i", { "aria-hidden": "true" }), G.live), el("p", { className: "small", style: "margin-top:8px" }, G.liveB),
-    el("h3", { style: "margin-top:20px" }, G.loop), el("p", { className: "small" }, G.what($("map-title").textContent)), el("div", { className: "opts shapes", style: "margin-top:12px" }, pick("tall"), pick("wide")), el("p", { className: "dim small", style: "margin-top:12px" }, G.tip));
+  sheet(G.title, el("button", { className: "btn rec", type: "button", onclick: () => record(live) }, el("i", { "aria-hidden": "true" }), G.live), el("p", { className: "small", style: "margin-top:8px" }, warm ? G.liveT : G.liveB),
+    el("h3", { style: "margin-top:20px" }, G.loop), el("p", { className: "small" }, G.what(warm ? tm.card.picture().title : $("map-title").textContent).replace("..", ".")), el("div", { className: "opts shapes", style: "margin-top:12px" }, pick("tall"), pick("wide")), !warm && el("p", { className: "dim small", style: "margin-top:12px" }, G.tip));
   async function make(shape) {
-    const mine = ++filming, name = $("map-title").textContent, bar = el("progress", { max: 1, value: 0, "aria-label": G.making }), on = el("div", { className: "film" }, el("p", { role: "status" }, G.making), bar, el("p", { className: "dim small" }, G.stay), el("button", { className: "btn plain", type: "button", onclick: shut }, G.cancel));
+    const mine = ++filming, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = el("progress", { max: 1, value: 0, "aria-label": G.making }), on = el("div", { className: "film" }, el("p", { role: "status" }, G.making), bar, el("p", { className: "dim small" }, G.stay), el("button", { className: "btn plain", type: "button", onclick: shut }, G.cancel));
     sheet(G.title, on); let left = false; const gone = () => { if (document.hidden) left = true; }; document.addEventListener("visibilitychange", gone);
     const alive = () => mine === filming && !left && on.isConnected && !$("sheet").hidden;
     try {
-      const blob = await film(shape, { says, alive, tell: (p) => { bar.value = p; } }); if (!blob) { if (left && on.isConnected) sheet(G.title, el("p", {}, G.left), el("button", { className: "btn", type: "button", onclick: () => make(shape) }, T.again)); return; }
+      const tell = (p) => { bar.value = p; }, blob = await (warm ? filmHeat(shape, { loop: tm.card.loop, says: heatSays, alive, tell }) : film(shape, { says, alive, tell })); if (!blob) { if (left && on.isConnected) sheet(G.title, el("p", {}, G.left), el("button", { className: "btn", type: "button", onclick: () => make(shape) }, T.again)); return; }
       videoReady(blob, name);
     } catch (e) { console.warn("Video:", e); if (on.isConnected) sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: () => make(shape) }, T.again)); }
     finally { document.removeEventListener("visibilitychange", gone); }
@@ -827,7 +825,7 @@ function pickCoast(coast, tz) {
 /* ---------- Temperature maps of the Valley, Puerto Rico and the country, as on marcelowx.com ---------- */
 const tm = { card: null, home: "" }; TM.use((u) => nws(u), get);
 function temps() {
-  if (!hot) return; const box = $("tview"), home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home, () => recordHeat()); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
+  if (!hot) return; const box = $("tview"), home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home, () => videoSheet()); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
   if (!tm.card.node.isConnected) box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, tape: T.film.live, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
 }
 setInterval(() => { if (!document.hidden && tab === "map" && hot) temps(); }, 10 * 6e4);
