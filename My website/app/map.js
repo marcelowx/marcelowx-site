@@ -25,7 +25,7 @@ const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.t
 export const km = (a, b) => 111.2 * Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]);
 
 /* What is on: mode "site" (one radar), "us" (all radars) or "sat" (satellite alone). sat: "off", "geo", "ir", also under the radar */
-export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, reports: false, talks: false, tropics: false, outlook: "off", oday: 0, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
+export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, reports: false, talks: false, tropics: false, outlook: "off", oday: 0, buoys: false, sea: false, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
 export const radars = []; // [id, name, state, lon, lat]
 export const siteOf = (id) => radars.find((r) => r[0] === id);
 export const nearest = (at) => radars.reduce((a, b) => (km([b[3], b[4]], at) < km([a[3], a[4]], at) ? b : a));
@@ -495,10 +495,19 @@ const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
 const wave = (g, y) => { g.beginPath(); for (let x = 5; x <= 25; x += 0.5) g[x === 5 ? "moveTo" : "lineTo"](x, y + Math.sin(((x - 5) / 20) * Math.PI * 6) * 1.25); g.stroke(); };
 
 /* ---------- Data overlays: storm reports, mesoscale discussions, the risk outlooks and the 7-day tropical outlook. Each loads only when it is on ---------- */
-const OVER = { reports: ["/api/reports", 170e3], talks: ["/api/overlays/talks", 170e3], tropics: ["/api/overlays/tropics", 9e5], risk: ["/api/risk", 6e5] }; // address, and how old it may get
+const OVER = { reports: ["/api/reports", 170e3], talks: ["/api/overlays/talks", 170e3], tropics: ["/api/overlays/tropics", 9e5], risk: ["/api/risk", 6e5], ...Object.fromEntries(["fire", "winter", "temp", "rain", "drought"].map((k) => [k, ["/api/outlook/" + k, 12e5]])), buoys: ["/api/marine/buoys", 5e5], sea: ["/api/marine/alerts", 170e3] }; // address, and how old it may get
 export const over = Object.fromEntries(Object.keys(OVER).map((k) => [k, { data: null, at: 0, asked: 0 }])); // data: null = not checked, false = could not check
 export const words = { storm: [], flood: [], talk: "", rain: "", odds: [] }, tints = { storm: [], flood: [] }; // set by the app, in its language
-const wanted = (k) => (k === "risk" ? view.outlook !== "off" : view[k]);
+/* The outlooks that come by name instead of by level: code -> color, from the least to the most. In a rain outlook "below" is drier */
+export const SHADES = {
+  fire: { elevated: "#f0a51e", dry1: "#d9b27c", dry2: "#d98a4a", critical: "#ff4a3a", extreme: "#ff5fd0" },
+  winter: { area: "#a9c7dd", minor: "#ffe45c", moderate: "#ff9b2f", major: "#ff4a3a", extreme: "#cf7bff" },
+  temp: { even: "#a9a9b4", normal: "#d5d5dc", below1: "#a8d0f7", below2: "#5aa9ff", below3: "#5b7dff", above1: "#ffc890", above2: "#ff9440", above3: "#ff5136" },
+  rain: { even: "#a9a9b4", normal: "#d5d5dc", below1: "#e6cb9c", below2: "#d3a05a", below3: "#c0803c", above1: "#a9e6ad", above2: "#57cf76", above3: "#25ad52" },
+  drought: { gone: "#7fd08a", better: "#e0cfa4", new: "#ffd84a", stays: "#c98548" },
+};
+const wanted = (k) => (k === "risk" ? view.outlook === "storm" || view.outlook === "flood" : SHADES[k] ? view.outlook === k : view[k]);
+export const waveColor = (ft) => (ft === null ? "#5a6b7d" : ft < 3 ? "#2f80c9" : ft < 6 ? "#0f9a86" : ft < 9 ? "#d98a00" : ft < 14 ? "#d9362b" : "#a02bd0"), seaColor = (sig) => ({ W: "#ff5a5a", A: "#ffb52e" })[sig] || "#4fd8d0";
 export const loadOver = (keys = Object.keys(OVER).filter(wanted)) => Promise.all(keys.map((k) => {
   const o = over[k], [url, age] = OVER[k]; if (o.busy) return o.busy; if (Date.now() - o.asked < (o.data ? age : 20e3)) return; o.asked = Date.now(); // two callers wait for the same answer
   return (o.busy = (async () => { try { o.data = await get(url, "json", 25e3); o.at = Date.now(); } catch (e) { console.warn("Overlay:", k, e); if (!o.data || Date.now() - o.at > 45 * 6e4) o.data = false; } o.busy = null; })());
@@ -506,11 +515,13 @@ export const loadOver = (keys = Object.keys(OVER).filter(wanted)) => Promise.all
 export const seen = () => (over.reports.data?.reports || []), talksNow = () => (over.talks.data?.list || []).filter((t) => t.to > Date.now()), tropicColor = (n) => (n > 60 ? "#ff3b30" : n >= 40 ? "#ff9b2f" : "#ffe04a");
 function drawOver() {
   if (!map?.getSource("outlook")) return; const on = !planned() && !floods.practice, F = (type, coordinates, properties) => ({ type: "Feature", geometry: { type, coordinates }, properties }), put = (id, list) => map.getSource(id).setData({ type: "FeatureCollection", features: list });
-  const k = view.outlook, d = on && k !== "off" && over.risk.data && over.risk.data[k]?.[view.oday];
-  put("outlook", d ? [...d.areas].sort((a, b) => a.level - b.level).map((a) => F("MultiPolygon", a.shapes, { level: a.level, color: a.level < 1 ? "#8fd19e" : tints[k][a.level], n: a.level >= 1 ? words[k][a.level] || "" : words.thunder || "" })) : []);
+  const k = view.outlook, own = SHADES[k], d = on && k !== "off" && !own && over.risk.data && over.risk.data[k]?.[view.oday], step = on && own && over[k].data && over[k].data.steps[view.oday];
+  put("outlook", step ? Object.keys(own).flatMap((c) => step.areas.filter((a) => a.c === c).map((a) => F("MultiPolygon", a.shapes, { color: own[c], n: words[k]?.[c] || "" }))) : d ? [...d.areas].sort((a, b) => a.level - b.level).map((a) => F("MultiPolygon", a.shapes, { level: a.level, color: a.level < 1 ? "#8fd19e" : tints[k][a.level], n: a.level >= 1 ? words[k][a.level] || "" : words.thunder || "" })) : []);
   put("talks", on && view.talks ? talksNow().map((t, i) => F("Polygon", [t.ring], { i, color: t.kind === "rain" ? "#4be38a" : "#ff9df0", n: `${t.kind === "rain" ? words.rain : words.talk} ${t.n}` })) : []);
   const T = on && view.tropics && over.tropics.data;
   put("tropics", T ? [...T.list.map((a, i) => ({ type: "Feature", geometry: a.geo, properties: { i, k: "area", color: tropicColor(a.seven), n: words.odds[a.seven > 60 ? 2 : a.seven >= 40 ? 1 : 0] || "" } })), ...T.ways.map((g) => ({ type: "Feature", geometry: g, properties: { k: "way" } })), ...T.spots.map((s) => F("Point", s.at, { k: "spot", color: tropicColor(s.seven), n: "" }))] : []);
+  put("sea", on && view.sea ? (over.sea.data?.list || []).map((a, i) => F("MultiPolygon", a.shapes, { i, color: seaColor(a.sig), n: words.event?.(a.event) || a.event })) : []);
+  put("buoys", on && view.buoys ? (over.buoys.data?.list || []).map((s, i) => F("Point", [s.lon, s.lat], { i, color: waveColor(s.wave), n: s.wave === null ? "" : String(Math.round(s.wave)), w: s.wave === null ? 0 : 1 })) : []);
   put("reports", on && view.reports ? seen().map((r, i) => F("Point", [r.lon, r.lat], { i, icon: "seen " + r.kind, old: Date.now() - r.t > 6 * 36e5 ? 1 : 0, rank: ["tornado", "hail", "wind"].indexOf(r.kind) < 0 ? 9 : ["tornado", "hail", "wind"].indexOf(r.kind) })) : []);
 }
 const badge = (color, glyph, ink = "#fff") => draw(26, 26, (g) => { g.beginPath(); g.arc(13, 13, 11.4, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 1.8; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = g.strokeStyle = ink; g.lineCap = g.lineJoin = "round"; g.lineWidth = 2; glyph(g); });
@@ -698,7 +709,7 @@ export async function start({ el, at, zoom, es, places, on }) {
       sources: {
         base: { type: "raster", tileSize: 256, maxzoom: 8, tiles: [GIBS + "BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"] },
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
-        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, ...Object.fromEntries(["outlook", "talks", "tropics", "reports"].map((k) => [k, { type: "geojson", data: none() }])), picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
+        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, ...Object.fromEntries(["outlook", "talks", "tropics", "reports", "sea", "buoys"].map((k) => [k, { type: "geojson", data: none() }])), picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
         towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
@@ -714,6 +725,8 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "tropics-fill", type: "fill", source: "tropics", filter: ["==", ["get", "k"], "area"], paint: { "fill-color": ["get", "color"], "fill-opacity": 0.34 } },
         { id: "tropics-line", type: "line", source: "tropics", filter: ["==", ["get", "k"], "area"], layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2.4 } },
         { id: "tropics-way", type: "line", source: "tropics", filter: ["==", ["get", "k"], "way"], paint: { "line-color": "#fff", "line-width": 2.2, "line-dasharray": [2, 1.6] } },
+        { id: "sea-fill", type: "fill", source: "sea", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.2 } },
+        { id: "sea-line", type: "line", source: "sea", layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 1.5 } },
         { id: "talks-fill", type: "fill", source: "talks", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.09 } },
         { id: "talks-case", type: "line", source: "talks", layout: { "line-join": "round" }, paint: { "line-color": "#000", "line-width": 4.6, "line-opacity": 0.75 } },
         { id: "talks-line", type: "line", source: "talks", layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2.4, "line-dasharray": [3.4, 1.8] } },
@@ -731,6 +744,10 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
         ...surfaceLayers(F, halo), ...stormLayers(F, halo),
         { id: "outlook-names", type: "symbol", source: "outlook", layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-angle": 38, "text-padding": 6 }, paint: { "text-color": ["get", "color"], ...halo } },
+        { id: "sea-names", type: "symbol", source: "sea", minzoom: 5, layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-width": 8, "text-offset": [0, 1.7], "text-padding": 8 }, paint: { "text-color": ["get", "color"], ...halo } },
+        { id: "buoys-small", type: "circle", source: "buoys", minzoom: 5, filter: ["==", ["get", "w"], 0], paint: { "circle-radius": 5.5, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.6 } },
+        { id: "buoys", type: "circle", source: "buoys", filter: ["==", ["get", "w"], 1], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 8, 6, 13], "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } },
+        { id: "buoys-n", type: "symbol", source: "buoys", filter: ["==", ["get", "w"], 1], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 11, 6, 15], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,.75)", "text-halo-width": 1.2 } },
         { id: "talks-names", type: "symbol", source: "talks", layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-angle": 38, "text-offset": [0, -0.9] }, paint: { "text-color": ["get", "color"], ...halo } },
         { id: "tropics-names", type: "symbol", source: "tropics", filter: ["==", ["geometry-type"], "Polygon"], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 17, "text-allow-overlap": true }, paint: { "text-color": "#fff", ...halo } },
         { id: "tropics-spots", type: "symbol", source: "tropics", filter: ["==", ["get", "k"], "spot"], layout: { "icon-image": "tropic spot", "icon-allow-overlap": true } },

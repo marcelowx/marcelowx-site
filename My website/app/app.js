@@ -8,7 +8,7 @@ import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
 import * as B from "./bell.js";
 import * as TM from "./temps.js";
-import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
+import { levelAt, inShape, levelIn, onPicture, sameMap, trace } from "./risk.js";
 import * as AG from "./agree.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
@@ -147,7 +147,7 @@ function counts() {
 }
 $("count").onclick = () => (W.floods.practice && view.mode !== "storm" ? floodDrill(false) : view.mode !== "storm" && open("alerts"));
 function change() { note(); titles(); legend(); W.apply(); counts(); W.run(); remember(); }
-const remember = () => keep.write("view", { mode: view.mode === "storm" ? "site" : view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, flood: view.flood, paths: view.paths, reports: view.reports, talks: view.talks, tropics: view.tropics, outlook: view.outlook, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations, isobars: view.isobars, model: view.model, field: view.field });
+const remember = () => keep.write("view", { mode: view.mode === "storm" ? "site" : view.mode, product: view.product, sat: view.sat, bolt: view.bolt, warn: view.warn, flood: view.flood, paths: view.paths, reports: view.reports, talks: view.talks, tropics: view.tropics, outlook: view.outlook, buoys: view.buoys, sea: view.sea, dots: view.dots, counties: view.counties, fronts: view.fronts, stations: view.stations, isobars: view.isobars, model: view.model, field: view.field });
 function heard(what) {
   if (what === "loading") { note(T.loading); stamp(); }
   else if (what === "fail") note(T.fail);
@@ -284,28 +284,50 @@ function overStatus(k) {
   if (k === "reports") return O.reportsN(W.seen().length);
   if (k === "talks") { const n = W.talksNow().length; return (n ? O.talksN(n) : O.talks0) + (d.missing?.length ? " " + O.part : ""); }
   if (k === "tropics") return d.list.length ? O.tropicsN(d.list.length) : O.tropics0;
+  if (k === "buoys") return O.buoysN(d.list.length);
+  if (k === "sea") return O.seaN(d.list.length);
+  if (W.SHADES[k]) { const s = d.steps[view.oday]; if (!s) return O.off; if (CLIMATE.includes(k)) return O.tapFor; const top = Object.keys(W.SHADES[k]).filter((c) => s.areas.some((a) => a.c === c)).pop(); return top ? O.top(O[k + "Names"][top]) : O.noRisk; }
   const key = k === "wet" ? "flood" : "storm", day0 = d[key]?.[view.oday]; if (!day0) return O.off; const top = Math.max(0, ...day0.areas.map((a) => a.level)); return top ? O.top(levelName(key, top)) : O.noRisk;
+}
+const OUT = { storm: "storm", wet: "flood", fire: "fire", winter: "winter", temp: "temp", rain: "rain", drought: "drought" }, CLIMATE = ["temp", "rain", "drought"], isOn = (k) => (OUT[k] ? view.outlook === OUT[k] : view[k]);
+const plainDate = (t, how) => new Intl.DateTimeFormat(loc(), { timeZone: "UTC", ...how }).format(t).replace(".", "");
+function stepName(k, s, n) { // the dates of one map of an outlook, short enough for a button
+  if (!s || !s.start) return T.ov.spans[k]?.[n] || `${T.risk.day} ${n + 1}`;
+  if (k === "fire") { const d = dayKey(s.start, HERE); return d < dayKey(Date.now(), HERE) ? day(s.start, HERE, "long") : riskName(d, HERE); }
+  if (k === "winter") return `${day(s.start, HERE)} ${T.ov.to} ${day(s.end, HERE).toLowerCase()}`.replace(/ (\w)(\w*)$/, (_, a, b) => " " + (lang === "es" ? a : a.toUpperCase()) + b);
+  if (k === "drought") return T.ov.through(plainDate(s.end, { month: "long", day: "numeric" }));
+  const a = new Date(s.start), b = new Date(s.end), M = (t, how = "short") => plainDate(t, { month: how });
+  if (n === 2) return caps(M(a, "long")); if (n === 3) return caps(`${M(a)} ${T.ov.to} ${M(b)}`);
+  return lang === "es" ? (M(a) === M(b) ? `${a.getUTCDate()} al ${b.getUTCDate()} ${M(b)}` : `${a.getUTCDate()} ${M(a)} al ${b.getUTCDate()} ${M(b)}`) : M(a) === M(b) ? `${M(a)} ${a.getUTCDate()} to ${b.getUTCDate()}` : `${M(a)} ${a.getUTCDate()} to ${M(b)} ${b.getUTCDate()}`;
 }
 const farOff = () => { const c = W.map.getCenter(); return !(c.lat > 24 && c.lat < 50 && c.lng > -126 && c.lng < -66); };
 const goTo = (points, zoom) => { if (view.mode === "site") { view.mode = "us"; view.i = 0; change(); } W.frame(points, { top: 110, bottom: 190, left: 24, right: 60 }, zoom); };
+const nearIsles = ([lng, lat]) => lng > -68.5 && lng < -64 && lat > 17 && lat < 19.5;
 async function overTurn(k) {
-  const now = () => (k === "storm" ? view.outlook === "storm" : k === "wet" ? view.outlook === "flood" : view[k]), on = !now();
-  if (k === "storm" || k === "wet") view.outlook = on ? (k === "wet" ? "flood" : "storm") : "off"; else view[k] = on;
+  const now = () => isOn(k), on = !now();
+  if (OUT[k]) { view.outlook = on ? OUT[k] : "off"; view.oday = 0; } else view[k] = on;
   if (on && (view.mode === "model" || view.mode === "storm")) { view.mode = "us"; view.i = 0; } if (on && W.floods.practice) await W.practiceFlood(false);
-  change(); overlays(); if (!on || !["storm", "wet", "talks", "tropics", "reports"].includes(k)) return;
+  change(); overlays(); if (!on || !(OUT[k] || W.over[k])) return;
   await W.loadOver(); if (!now()) return; const b = W.map.getBounds(), sees = ([x, y]) => x > b.getWest() && x < b.getEast() && y > b.getSouth() && y < b.getNorth();
-  if (k === "storm" || k === "wet") { if (farOff()) goTo([[-122, 27], [-69, 48]], 5); } // the outlooks cover only the mainland
+  if (OUT[k]) { if (farOff() && !(k === "drought" && nearIsles(Object.values(W.map.getCenter())))) goTo([[-122, 27], [-69, 48]], 5); } // the outlooks cover only the mainland
   else if (k === "talks") { const all = W.talksNow().map((t) => t.ring); if (all.length && !all.flat().some(sees)) goTo(all.flat(), 6.4); }
   else if (k === "tropics") { const all = W.over.tropics.data?.list || []; if (all.length) goTo(all.flatMap((a) => (a.geo.type === "Polygon" ? [a.geo.coordinates] : a.geo.coordinates).flat(2)), 4); }
 }
 function overlays() {
   const O = T.ov, at = $("sheet").hidden || !$("sheet-body").querySelector(".overs") ? 0 : $("sheet-body").scrollTop, focus = document.activeElement?.dataset?.k;
   const row = (k, color, name, on, status) => el("button", { className: "row over", type: "button", role: "switch", "aria-checked": String(!!on), "data-k": k, style: `--c:${color}`, onclick: () => overTurn(k) }, el("i"), el("span", {}, name, el("small", {}, status)), el("u", { "aria-hidden": "true" }));
-  const live = (k, color, name, about) => { const on = k === "storm" ? view.outlook === "storm" : k === "wet" ? view.outlook === "flood" : view[k]; return row(k, color, name, on, on ? overStatus(k) : about); }, plain = (k, color, about) => row(k, color, T[k], view[k], about);
-  const dates = view.outlook !== "off" && W.over.risk.data && W.over.risk.data[view.outlook], days = (key) => view.outlook === key && dates && el("div", { className: "opts dayrow", role: "group", "aria-label": T.risk.day }, dates.map((d, n) => el("button", { type: "button", "aria-pressed": String(view.oday === n), "data-k": "d" + n, onclick: () => { view.oday = n; change(); overlays(); } }, d ? riskName(d.date, HERE) : T.risk.day + " " + (n + 1))));
+  const live = (k, color, name, about) => { const on = isOn(k); return row(k, color, name, on, on ? overStatus(k) : about); }, plain = (k, color, about) => row(k, color, T[k], view[k], about);
+  const steps = (k) => { // the dates of an outlook, and what its colors mean
+    const all = isOn(k) && W.over[k].data && W.over[k].data.steps; if (!all) return null; const s = all[view.oday], codes = s ? Object.keys(W.SHADES[k]).filter((c) => s.areas.some((a) => a.c === c)).reverse() : [];
+    return [all.length > 1 && el("div", { className: "opts dayrow", role: "group", "aria-label": T.risk.day }, all.map((x, n) => el("button", { type: "button", "aria-pressed": String(view.oday === n), "data-k": "d" + n, onclick: () => { view.oday = n; change(); overlays(); } }, stepName(k, x, n)))),
+      all.length === 1 && s && el("p", { className: "dim small" }, stepName(k, s, 0)), codes.length > 0 && el("ul", { className: "shades" }, codes.map((c) => el("li", {}, el("i", { style: `background:${W.SHADES[k][c]}` }), O[k + "Names"][c])))];
+  };
+  const dates = (view.outlook === "storm" || view.outlook === "flood") && W.over.risk.data && W.over.risk.data[view.outlook], days = (key) => view.outlook === key && dates && el("div", { className: "opts dayrow", role: "group", "aria-label": T.risk.day }, dates.map((d, n) => el("button", { type: "button", "aria-pressed": String(view.oday === n), "data-k": "d" + n, onclick: () => { view.oday = n; change(); overlays(); } }, d ? riskName(d.date, HERE) : T.risk.day + " " + (n + 1))));
   sheet(O.title, el("div", { className: "overs" },
     el("h3", {}, O.now), plain("warn", "#ff3333", O.warnB), live("talks", "#ff9df0", O.talks, O.talksB), live("reports", "#4c3fc4", O.reports, O.reportsB), plain("flood", "#0b6fd6", O.floodB), plain("paths", "#ffffff", O.pathsB), plain("bolt", "#ffd21a", O.boltB),
-    el("h3", {}, O.next), live("storm", "#ffa366", O.storm, O.mainland), days("storm"), live("wet", "#7ddc7d", O.wet, O.mainland), days("flood"), live("tropics", "#ff9b2f", O.tropics, O.tropicsB),
+    el("h3", {}, O.next), live("storm", "#ffa366", O.storm, O.mainland), days("storm"), live("wet", "#7ddc7d", O.wet, O.mainland), days("flood"), live("fire", "#ff4a3a", O.fire, O.mainland), steps("fire"), live("winter", "#a9c7dd", O.winter, O.mainland), steps("winter"), live("tropics", "#ff9b2f", O.tropics, O.tropicsB),
+    el("h3", {}, O.sea), live("buoys", "#2f80c9", O.buoys, O.buoysB), live("sea", "#4fd8d0", O.seaAlerts, O.seaB),
+    el("h3", {}, O.climate), live("temp", "#ff9440", O.temp, O.climateB), steps("temp"), live("rain", "#57cf76", O.rain, O.climateB), steps("rain"), live("drought", "#c98548", O.drought, O.droughtB), steps("drought"),
     el("h3", {}, O.surface), plain("fronts", "#5aa2ff", O.frontsB), plain("stations", "#ff9d8a", O.stationsB), plain("isobars", "#c9c9d2", O.isobarsB)),
     el("p", { className: "dim small", style: "margin-top:14px" }, O.src));
   $("sheet-body").scrollTop = at; if (focus) $("sheet-body").querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
@@ -325,12 +347,32 @@ function talkSheet(t, button) {
     t.text && el("details", { className: "more" }, el("summary", {}, O.whole), el("div", { lang: "en" }, t.text)), el("p", { className: "dim small", style: "margin-top:12px" }, rain ? O.rainWhat : O.stormWhat), button);
   told = { title, color, lead: until, head: inSpanish(t.about), body: t.summary, foot: O.notWarning }; if (taping) W.frame(t.ring, free());
 }
+function buoySheet(s, button) {
+  const O = T.ov, name = s.name || `${O.station} ${s.id}`, wind = s.wind === null ? null : `${s.from === null || s.wind < 1 ? "" : compassAt(s.from) + " "}${Math.round(s.wind)} mph${s.gust > s.wind + 1 ? `, ${O.gusts(Math.round(s.gust))}` : ""}`;
+  const rows = [[O.waves, s.wave === null ? null : O.feet(s.wave)], [O.every, s.wave === null || s.per === null ? null : O.secs(Math.round(s.per))], [O.water, s.sea === null ? null : deg(s.sea)], [O.wind, wind], [O.air, s.air === null ? null : deg(s.air)]].filter(([, v]) => v);
+  sheet(name, el("dl", { className: "facts" }, rows.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))), el("p", { className: "dim small", style: "margin-top:12px" }, `${dated(s.t)}, ${clock(s.t).replace(/\.$/, "")}. ${O.buoyNote}`), button);
+  told = { title: name, color: W.waveColor(s.wave), lead: s.wave === null ? "" : `${O.waves}: ${O.feet(s.wave)}`, rows: rows.slice(s.wave === null ? 0 : 1) };
+}
+const compassAt = (d) => T.fl.points[Math.round((((d % 360) + 360) % 360) / 22.5) % 16];
+function seaSheet(list) {
+  const O = T.ov, f = list[0], until = (a) => (a.ends ? `${T.until} ${lang === "es" ? "el " + dated(a.ends).toLowerCase() : dated(a.ends)}, ${clock(a.ends)}` : "");
+  sheet(list.length > 1 ? O.seaAlerts : eventName(f.event), list.slice(0, 6).map((a) => { const box = el("div", { lang: "en" }, T.loading); let asked = false;
+    return el("div", { style: "margin-bottom:14px" }, el("p", { className: "untilline", style: `--c:${W.seaColor(a.sig)}` }, list.length > 1 && el("b", { style: "display:block" }, eventName(a.event)), until(a)),
+      el("details", { className: "more", ontoggle: () => { if (asked) return; asked = true; nws("https://api.weather.gov/alerts/" + a.id).then(({ properties: p }) => box.replaceChildren(el("p", { style: "font-weight:700" }, p.areaDesc), [p.description, p.instruction].filter(Boolean).join("\n\n"))).catch(() => { asked = false; box.textContent = T.ov.off; box.lang = lang; }); } }, el("summary", {}, O.notice), box)); }));
+  told = { title: eventName(f.event), color: W.seaColor(f.sig), lead: until(f) };
+}
 function tropicSheet(a) {
   const O = T.ov, made = W.over.tropics.data?.made, c = W.tropicColor(a.seven), odds = (n) => (n > 60 ? O.odds[2] : n >= 40 ? O.odds[1] : O.odds[0]);
   sheet(O.tropics, el("p", { className: "untilline", style: `--c:${c}` }, O.form(odds(a.seven))), el("dl", { className: "facts" }, [[O.in2, a.two], [O.in7, a.seven]].map(([k, n]) => el("div", {}, el("dt", {}, k), el("dd", {}, `${n}%`)))), el("p", { style: "margin-top:12px" }, O.tropicsNote), made && el("p", { className: "dim small", style: "margin-top:10px" }, O.madeBy(`${dated(made)}, ${clock(made)}`)));
   told = { title: O.tropics, color: c, lead: O.form(odds(a.seven)), rows: [[O.in2, a.two + "%"], [O.in7, a.seven + "%"]], foot: O.tropicsNote };
 }
 function outlookLine(lng, lat) { // the risk at a tapped place, for its card
+  const k = view.outlook, own = W.SHADES[k], main = lat > 24 && lat < 50 && lng > -126 && lng < -66;
+  if (own) {
+    const s = view.mode !== "model" && W.over[k].data && W.over[k].data.steps[view.oday]; if (!s || !(main || (k === "drought" && nearIsles([lng, lat])))) return null;
+    const c = Object.keys(own).filter((x) => s.areas.some((a) => a.c === x && a.shapes.some((p) => inShape([lng, lat], p)))).pop(), O = T.ov;
+    return el("p", { className: "untilline", style: `--c:${c ? own[c] : "#777"};margin-top:12px` }, `${O[k]}, ${stepName(k, s, view.oday).replace(/^./, (x) => (lang === "es" || k === "fire" || k === "drought" ? x.toLowerCase() : x))}: `, el("b", {}, (c ? O[k + "Names"][c] : O.none[k])));
+  }
   if (view.outlook === "off" || view.mode === "model" || !W.over.risk.data) return null; const d = W.over.risk.data[view.outlook]?.[view.oday]; if (!d) return null; const l = levelAt(d, [lng, lat]); if (!(lat > 24 && lat < 50 && lng > -126 && lng < -66)) return null;
   return el("p", { className: "untilline", style: `--c:${l >= 1 ? RISKS[view.outlook][l] : "#777"};margin-top:12px` }, `${view.outlook === "flood" ? T.ov.wet : T.ov.storm}, ${riskName(d.date, HERE).toLowerCase()}: ${l ? levelName(view.outlook, l) : T.risk.none.toLowerCase()}`);
 }
@@ -383,6 +425,8 @@ function tapped(e) {
   if (met.length) return reportSheet(met, toWarning);
   const way = view.paths && view.mode !== "model" && W.map.queryRenderedFeatures([[e.point.x - 13, e.point.y - 13], [e.point.x + 13, e.point.y + 13]], { layers: ["path-cells", "path", "path-tips"] }).map((f) => W.paths.list[f.properties.i]).filter(Boolean)[0];
   if (way) return pathCard(way, toWarning);
+  const spot = view.buoys && W.over.buoys.data?.list?.[[...near2("buoys", 13), ...near2("buoys-small", 13)][0]?.properties.i]; if (spot) return buoySheet(spot, toWarning);
+  const sea = view.sea && !cards.length ? [...new Set(near2("sea-fill", 1).map((f) => f.properties.i))].map((i) => W.over.sea.data?.list?.[i]).filter(Boolean) : []; if (sea.length) return seaSheet(sea);
   const talk = view.talks && W.talksNow()[near2("talks-fill", 1)[0]?.properties.i], toTalk = talk && el("button", { className: "btn plain", type: "button", onclick: () => talkSheet(talk) }, `${talk.kind === "rain" ? T.ov.rainTalk : T.ov.stormTalk} ${talk.n}`);
   if (talk && !cards.length) return talkSheet(talk);
   const brew = view.tropics && W.over.tropics.data?.list?.[near2("tropics-fill", 1)[0]?.properties.i]; if (brew && !cards.length) return tropicSheet(brew);
@@ -1052,7 +1096,7 @@ shortPage(); addEventListener("resize", shortPage);
 
 /* ---------- Words that are always on screen, and the start ---------- */
 function words() {
-  Object.assign(W.words, { storm: T.risk.stormNames, flood: T.risk.floodNames, thunder: T.risk.plain, talk: T.ov.md, rain: T.ov.mpd, odds: T.ov.odds }); Object.assign(W.tints, { storm: RISKS.storm, flood: RISKS.flood });
+  Object.assign(W.words, { storm: T.risk.stormNames, flood: T.risk.floodNames, thunder: T.risk.plain, talk: T.ov.md, rain: T.ov.mpd, odds: T.ov.odds, event: eventName, ...Object.fromEntries(Object.keys(W.SHADES).map((k) => [k, T.ov[k + "Names"]])) }); Object.assign(W.tints, { storm: RISKS.storm, flood: RISKS.flood });
   document.documentElement.lang = lang;
   for (const b of document.querySelectorAll("#tabs button")) b.querySelector("span").textContent = T.tabs[b.value];
   for (const [id, k] of [["b-layers", "layers"], ["b-me", "me"], ["b-tilt", "tilt"], ["b-storm", "storms"], ["sheet-x", "close"], ["b-video", "saveVideo"], ["time", "time"], ["map", "map"]]) $(id).setAttribute("aria-label", T[k]);
