@@ -56,7 +56,7 @@ export function readBuoys(text, names = {}, now = Date.now(), hours = []) {
   for (const l of lines) {
     if (l[0] === "#") continue; const c = l.trim().split(/\s+/), v = (h) => { const n = parseFloat(c[k[h]]); return Number.isFinite(n) ? n : null; }, lat = v("LAT"), lon = v("LON"), t = Date.UTC(c[3], c[4] - 1, c[5], c[6], c[7]);
     if (!(lat > 8 && lat < 60 && lon > -170 && lon < -50) || !(now - t < 3 * 36e5)) continue; const old = past.get(c[0]) || {}, wave = v("WVHT") ?? old.wave ?? null, sea = v("WTMP") ?? old.sea ?? null, wind = v("WSPD"); if (wave === null && sea === null) continue; const r1 = (x, f) => (x === null ? null : Math.round(x * f * 10) / 10);
-    out.push({ id: c[0], name: names[c[0].toLowerCase()] || "", lat, lon, t, wave: r1(wave, 3.28084), per: v("DPD") ?? (wave === null ? null : old.per ?? null), sea: sea === null ? null : Math.round(sea * 1.8 + 32), wind: r1(wind, 2.23694), gust: r1(v("GST"), 2.23694), from: v("WDIR"), air: v("ATMP") === null ? null : Math.round(v("ATMP") * 1.8 + 32) });
+    out.push({ id: c[0], name: (names[c[0].toLowerCase()] || "").replace(/^\d{5,} - /, ""), lat, lon, t, wave: r1(wave, 3.28084), per: v("DPD") ?? (wave === null ? null : old.per ?? null), sea: sea === null ? null : Math.round(sea * 1.8 + 32), wind: r1(wind, 2.23694), gust: r1(v("GST"), 2.23694), from: v("WDIR"), air: v("ATMP") === null ? null : Math.round(v("ATMP") * 1.8 + 32) });
   }
   return out;
 }
