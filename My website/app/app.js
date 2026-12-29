@@ -7,6 +7,7 @@ import { MODELS, FIELDS, mixAt } from "./fields.js";
 import * as W from "./map.js";
 import { rain, strikes, plan } from "./nowcast.js";
 import * as B from "./bell.js";
+import * as TM from "./temps.js";
 import { levelAt, levelIn, onPicture, sameMap, trace } from "./risk.js";
 import * as AG from "./agree.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
@@ -481,12 +482,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()), regionPick(),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
+    el("div", { id: "family" }), el("div", { id: "temps" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("div", { id: "agree" }), el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  family(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
+  family(); temps(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -807,6 +808,14 @@ function pickCoast(coast, tz) {
   sheet(T.otherBeaches, el("p", { className: "dim" }, T.lowerNote), el("div", {}, rows.map(({ c, d }) => el("button", { className: "row", type: "button", "aria-current": c === sea.pick ? "true" : undefined, onclick: () => { sea.pick = c; shut(); drawBeach(coast, tz); $("b-coast")?.focus({ preventScroll: true }); $("beach").scrollIntoView({ block: "start" }); } },
     el("i", { style: `--c:${RISK[d.level]}` }), el("span", {}, c[lang === "es" ? 4 : 3], el("small", {}, `${beachDayName(d)}: ${T.riskWord[d.level].toLowerCase()}${d.day?.surf ? `, ${T.surf.toLowerCase()} ${feet(d.day.surf)}` : ""}`), c[5] && el("small", {}, c[5]))))));
 }
+
+/* ---------- Temperature maps of the Valley, Puerto Rico and the country, as on marcelowx.com ---------- */
+const tm = { card: null, home: "" }; TM.use((u) => nws(u), get);
+function temps() {
+  const box = $("temps"); if (!box) return; const home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
+  box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
+}
+setInterval(() => { if (!document.hidden && tab === "forecast" && $("temps")?.firstChild) temps(); }, 10 * 6e4);
 
 /* ---------- Family places: the weather and the alerts of the people you care about, on one card ---------- */
 const FACES = { home: "🏠", mom: "💐", dad: "🏡", grand: "👵", work: "💼", school: "🎒" }, MOST = 8;

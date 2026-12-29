@@ -9,11 +9,12 @@ import air from "../netlify/functions/air.mjs";
 import risk from "../netlify/functions/risk.mjs";
 import floods from "../netlify/functions/floods.mjs";
 import tracks from "../netlify/functions/tracks.mjs";
+import temps from "../netlify/functions/temps.mjs";
 import overlays from "../netlify/functions/overlays.mjs";
 export { Watch } from "./watch.mjs"; // phone alerts
 
 const SITE = "https://marcelowx.com", SHORTS = ["https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-2IFehFse-CisJiPlqO9QA", SITE + "/youtube-shorts.xml"]; // YouTube often refuses Cloudflare, so the website's own copy is the second choice
-const FEEDS = [[flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [air, ["/api/air"]], [floods, ["/api/floods", "/api/reports"]], [overlays, ["/api/overlays/:what"]], [tracks, ["/api/tracks/:radar"]], [risk, ["/api/risk", "/api/ghwo/:hazard/:day"]], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"]]]
+const FEEDS = [[temps, ["/api/temps"]], [flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [air, ["/api/air"]], [floods, ["/api/floods", "/api/reports"]], [overlays, ["/api/overlays/:what"]], [tracks, ["/api/tracks/:radar"]], [risk, ["/api/risk", "/api/ghwo/:hazard/:day"]], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"]]]
   .flatMap(([run, paths]) => paths.map((p) => [run, new URLPattern({ pathname: p })]));
 
 /* The feeds say how long Netlify may keep an answer. Cloudflare's cache reads its own header, and only max-age lets it answer while it refreshes */
