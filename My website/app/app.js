@@ -56,21 +56,23 @@ addEventListener("keydown", (e) => {
 });
 
 /* ---------- Tabs ---------- */
-function open(name) {
+function open(name, byTab) {
+  if (hot && name === "map" && !byTab) heat(false); // something asked to see a place on the map
   tab = name; shut();
   for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === "s-" + name);
   for (const b of document.querySelectorAll("#tabs button")) b.value === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-  view.awake = name === "map" && !!W.map; if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
+  view.awake = name === "map" && !hot && !!W.map; if (name === "map" && hot) temps(); if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
   if (name === "forecast") forecast(); if (name === "alerts") alerts(); if (name === "marcelo") marcelo();
 }
-$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) open(b.value); };
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) open(b.value, true); };
 
 /* ---------- Map screen ---------- */
 const sfc = () => view.mode === "us" && view.fronts && view.stations; // the surface map: fronts and stations over the U.S. radar
+let hot = false; // the temperature maps are on, in the place of the map
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
-  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
+  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (hot ? "temp" : sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
   $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
@@ -155,8 +157,13 @@ function heard(what) {
   else if (what === "overlays") { if (!$("sheet").hidden && $("sheet-body").querySelector(".overs")) overlays(); }
   else { counts(); if ((what === "warnings" || what === "floods") && tab === "alerts") alerts(); }
 }
+function heat(on) { // changes between the map and the temperature maps
+  hot = on; $("s-map").classList.toggle("heat", on); $("tview").hidden = !on; view.awake = !on && !!W.map; titles(); if (on) temps(); else if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
+}
 $("quick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.value === "temp") { if (view.mode === "storm") { view.mode = "site"; change(); } return hot || heat(true); }
+  if (hot) { heat(false); if (b.getAttribute("aria-pressed") === "true") return; } // back to the same map, where it was
   if (b.value === "sal") return sal() ? seeAtlantic() : openSal();
   if (sal()) { // back to where the map was before
     pickModel("hrrr"); W.map.jumpTo(beforeSal || { center: [place.lon, place.lat], zoom: 6.6 }); beforeSal = null;
@@ -482,12 +489,12 @@ async function forecast() {
     el("h1", { style: "font-size:inherit" }, placeButton()), regionPick(),
     el("div", { className: "card" }, el("div", { className: "now" }, el("span", { className: "big" }, deg(temp)), el("span", { className: "pic", "aria-hidden": "true" }, s[0]), el("p", { className: "sky" }, s[1]), el("p", { className: "dim small" }, obs ? T.obs(obs.station.split(",")[0], clock(Date.parse(obs.timestamp), tz)) : T.est)),
       facts.length ? el("dl", { className: "facts" }, facts.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null),
-    el("div", { id: "family" }), el("div", { id: "temps" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
+    el("div", { id: "family" }), el("h2", {}, T.around), el("div", { className: "card", id: "around" }), el("div", { id: "take-here" }), el("div", { id: "myday" }), el("div", { id: "risk" }), el("div", { id: "air" }), el("div", { id: "beach" }),
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
     el("div", { id: "agree" }), el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
-  family(); temps(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
+  family(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
 const hourName = (iso, tz) => { const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(/\s/g, " "); return lang === "es" ? s.replace("AM", "a.m.").replace("PM", "p.m.") : s; };
@@ -812,10 +819,10 @@ function pickCoast(coast, tz) {
 /* ---------- Temperature maps of the Valley, Puerto Rico and the country, as on marcelowx.com ---------- */
 const tm = { card: null, home: "" }; TM.use((u) => nws(u), get);
 function temps() {
-  const box = $("temps"); if (!box) return; const home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
-  box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
+  if (!hot) return; const box = $("tview"), home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
+  if (!tm.card.node.isConnected) box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
 }
-setInterval(() => { if (!document.hidden && tab === "forecast" && $("temps")?.firstChild) temps(); }, 10 * 6e4);
+setInterval(() => { if (!document.hidden && tab === "map" && hot) temps(); }, 10 * 6e4);
 
 /* ---------- Family places: the weather and the alerts of the people you care about, on one card ---------- */
 const FACES = { home: "🏠", mom: "💐", dad: "🏡", grand: "👵", work: "💼", school: "🎒" }, MOST = 8;
@@ -1029,6 +1036,13 @@ function marcelo() {
   videos ? showVideos() : loadVideos().then(() => videos.length && showVideos()).catch(() => {});
 }
 
+/* ---------- iPhone: an icon added with the see-through status bar gets a page shorter than the screen (WebKit bug 313800), with an empty strip under it ---------- */
+function shortPage() {
+  const p = el("div", { style: "position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)" }); document.body.append(p); const top = p.offsetHeight; p.remove();
+  document.documentElement.classList.toggle("shortpage", B.apple() && B.installed() && innerHeight > innerWidth && top > 20 && screen.height - innerHeight > 25);
+}
+shortPage(); addEventListener("resize", shortPage);
+
 /* ---------- Words that are always on screen, and the start ---------- */
 function words() {
   Object.assign(W.words, { storm: T.risk.stormNames, flood: T.risk.floodNames, thunder: T.risk.plain, talk: T.ov.md, rain: T.ov.mpd, odds: T.ov.odds }); Object.assign(W.tints, { storm: RISKS.storm, flood: RISKS.flood });
@@ -1047,6 +1061,6 @@ function words() {
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
   try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
   catch (e) { W.loadFloods(); console.error(e); if (!W.map) return note(T.old); throw e; }
-  view.awake = tab === "map"; pinMe(); W.map.on("click", tapped);
+  view.awake = tab === "map" && !hot; pinMe(); W.map.on("click", tapped);
   window.APP = { map: W.map, view, change };
 })();
