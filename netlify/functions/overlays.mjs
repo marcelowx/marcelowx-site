@@ -8,11 +8,11 @@ export function moment(s, now) { const n = new Date(now), of = (m) => Date.UTC(n
 const flat = (s) => (s || "").replace(/\s+/g, " ").trim(), paras = (s) => (s || "").replace(/\r/g, "").trim().split(/\n\s*\n/).map(flat).filter(Boolean).join("\n\n");
 /* One discussion as the centers write it -> { kind, n, areas, about, from, to, chance, summary, text, ring } or null */
 export function readTalk(raw, now = Date.now()) {
-  const s = raw.replace(/\r/g, ""), id = /Mesoscale (Precipitation )?Discussion\s+(\d+)/i.exec(s), when = /Valid\s+(\d{6})Z\s*-\s*(\d{6})Z/.exec(s), spots = /LAT\.\.\.LON((?:\s+\d{8})+)/.exec(s); if (!id || !when || !spots) return null;
+  const s = raw.replace(/\r/g, ""), id = /Mesoscale (Precipitation )?Discussion\s+(\d+)/i.exec(s), when = /Valid\s+(\d{6})Z\s*-\s*(\d{6})Z/i.exec(s), spots = /LAT\.\.\.LON((?:\s+\d{8})+)/i.exec(s); if (!id || !when || !spots) return null;
   const ring = spots[1].trim().split(/\s+/).map((c) => { const lat = +c.slice(0, 4) / 100, lon = +c.slice(4) / 100; return [-(lon < 50 ? lon + 100 : lon), lat]; }); if (ring.length < 3) return null;
   if (ring[0].join() !== ring.at(-1).join()) ring.push(ring[0]);
-  const part = (re) => flat(re.exec(s)?.[1]), body = /SUMMARY\.\.\.([\s\S]*?)(?=\n\s*\n)/.exec(s), more = /DISCUSSION\.\.\.([\s\S]*?)(?=\n\s*\.\.[A-Za-z/ ]+\.\.|\n\s*\.\.\.Please see|\n\s*ATTN\.\.\.)/.exec(s);
-  return { kind: id[1] ? "rain" : "storm", n: +id[2], areas: part(/Areas affected\.\.\.([\s\S]*?)\n\s*\n/i).replace(/\.\.\./g, ", "), about: part(/Concerning\.\.\.([\s\S]*?)\n\s*\n/i).replace(/\.\.\./g, ", "), from: moment(when[1], now), to: moment(when[2], now), chance: +(/Probability of Watch Issuance\.\.\.\s*(\d+)/i.exec(s)?.[1] ?? -1), summary: flat(body?.[1]), text: paras(more?.[1]).slice(0, 6000), ring };
+  const part = (re) => flat(re.exec(s)?.[1]), body = /^\s*SUMMARY\.\.\.([\s\S]*?)(?=\n\s*\n)/im.exec(s), more = /^\s*DISCUSSION\.\.\.([\s\S]*?)(?=\n\s*\.\.[A-Za-z/ ]+\.\.|\n\s*\.\.\.Please see|\n\s*ATTN\.\.\.)/im.exec(s);
+  return { kind: id[1] ? "rain" : "storm", n: +id[2], areas: part(/Areas affected\.\.\.([\s\S]*?)\n\s*\n/i).replace(/\.\.\./g, ", "), about: part(/Concerning\.\.\.([\s\S]*?)\n\s*\n/i).replace(/\.\.\./g, ", "), from: moment(when[1], now), to: moment(when[2], now), chance: +(/Probability of Watch Issuance\.\.\.\s*(\d+)/i.exec(s)?.[1] ?? -1), summary: flat(body?.[1]), text: paras(more?.[1]).replace(/\n\n[A-Z][\w'./ -]{1,24}$/, '').slice(0, 6000), ring };
 }
 export const readTalks = (text, now = Date.now()) => { const seen = new Set(); return text.split(/[\x01\x03]/).map((t) => readTalk(t, now)).filter((t) => t && t.to > now && t.from < now + 36e5 && !seen.has(t.kind + t.n) && seen.add(t.kind + t.n)); };
 const plain = (html) => (/<pre[^>]*>([\s\S]*?)<\/pre>/i.exec(html)?.[1] || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
