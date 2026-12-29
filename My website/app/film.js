@@ -75,6 +75,32 @@ function card(g, [w, h], shape, k) {
   g.fillStyle = "rgba(12,12,16,.93)"; g.beginPath(); g.roundRect(X, Y, W0, H, 28); g.fill(); g.save(); g.clip(); g.fillStyle = k.color; g.fillRect(X, Y, 12, H); g.restore();
   for (const [words, weight, px, color, x, at, most] of todo) { g.font = face(weight, px); const n = g.measureText(words).width; if (n > most) g.font = face(weight, Math.floor((px * most) / n)); g.fillStyle = color; g.fillText(words, X + pad + x, Y + at); }
 }
+/* The temperature maps (temps.js), drawn at the size of the video. "was" remembers the colors, so they fade as in the app */
+const paths = new Map(), rgb = (s) => (/\d/.test(s) ? s.match(/[\d.]+/g).slice(0, 3).map(Number) : [35, 40, 45]);
+function chart(g, [w, h], shape, p, was, now) {
+  const tall = shape === "tall", k = Math.min((tall ? w - 100 : 1180) / p.size[0], (tall ? 900 : 640) / p.size[1]), W1 = p.size[0] * k, H1 = p.size[1] * k, X = (w - W1) / 2, Y = tall ? 880 - H1 / 2 : 212 + (640 - H1) / 2, tint = p.cold ? "24,78,138" : "179,0,0";
+  g.fillStyle = "#07090b"; g.fillRect(0, 0, w, h); const glow = g.createRadialGradient(w / 2, Y + H1 / 2, 0, w / 2, Y + H1 / 2, W1 * 0.62); glow.addColorStop(0, `rgba(${tint},.42)`); glow.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  if (was.id !== p.id) { was.id = p.id; was.c = p.shapes.map(([, f]) => ({ a: rgb(f), b: rgb(f), f, t: -9e9 })); }
+  const mix = (c) => { const u = Math.min(1, (now - c.t) / 1500), e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; return c.a.map((v, i) => v + (c.b[i] - v) * e); };
+  g.save(); g.translate(X, Y); g.scale(k, k); g.lineJoin = "round"; const P = p.shapes.map(([d]) => { if (!paths.has(d)) paths.set(d, new Path2D(d)); return paths.get(d); });
+  g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 5 / k; P.forEach((x) => g.stroke(x)); // the light edge around the land
+  P.forEach((x, i) => { const c = was.c[i], f = p.shapes[i][1]; if (f !== c.f) { c.a = mix(c); c.b = rgb(f); c.f = f; c.t = now; } g.fillStyle = `rgb(${mix(c).map(Math.round)})`; g.fill(x); });
+  g.strokeStyle = "rgba(7,9,11,.8)"; g.lineWidth = 1.3; P.forEach((x) => g.stroke(x)); g.restore();
+  for (const [x, y] of p.dots) for (const [r, color] of [[11, "#07090b"], [7.5, "#fff"]]) { g.beginPath(); g.arc(X + (x / 100) * W1, Y + (y / 100) * H1, r, 0, 7); g.fillStyle = color; g.fill(); }
+  g.textAlign = "center"; g.textBaseline = "middle"; const [big, small] = p.px.map((x) => x * W1);
+  for (const c of p.cities) {
+    const [x, y, a, b] = c.box.map((v) => v * W1); g.beginPath(); g.roundRect(X + x, Y + y, a, b, b * 0.28); g.fillStyle = "rgba(5,5,5,.92)"; g.fill(); g.lineWidth = Math.max(3, b * 0.075); g.strokeStyle = "#fff"; g.stroke(); g.font = face(800, big); g.fillStyle = "#fff"; g.fillText(c.num, X + x + a / 2, Y + y + b * 0.54);
+    const [q, r, s, t] = c.under.map((v) => v * W1); text(g, c.name, X + q + s / 2, Y + r + t / 2, 700, small);
+  }
+  if (tall && p.steps.length > 1) { // the days, with the one on screen marked
+    const S = w - 160, H = Math.max(...p.steps.map((s) => s.box[1] + s.box[3])), z = Math.min(1, 200 / (H * S));
+    for (const s of p.steps) {
+      const [x, y, a, b] = s.box.map((v) => v * S), T = 1385 + y * z, B = b * z, px = Math.min(31, a / 4.9), mid = 80 + x + a / 2; g.beginPath(); g.roundRect(80 + x, T, a, B, 16); g.fillStyle = s.on ? `rgb(${tint})` : "#15191d"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = s.on ? "#fff" : "rgba(255,255,255,.22)"; g.stroke();
+      g.fillStyle = "#fff"; g.font = face(700, px); g.fillText(s.top, mid, T + B / 2 - px * 0.52); g.font = face(700, px * 0.84); g.fillStyle = s.on ? "#fff" : "#cfcfcf"; g.fillText(s.under, mid, T + B / 2 + px * 0.62);
+    }
+  }
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+}
 const stage = () => document.getElementById("map");
 async function settled(limit, alive) { const end = Date.now() + limit; do { await pause(40); W.map.triggerRepaint(); } while (alive() && Date.now() < end && !W.map.areTilesLoaded()); }
 const shot = (g, w, h) => new Promise((ok, no) => { const late = setTimeout(() => no(Error("the map did not draw")), 6000); W.map.once("render", () => { clearTimeout(late); g.fillStyle = "#070b12"; g.fillRect(0, 0, w, h); g.drawImage(W.map.getCanvas(), 0, 0, w, h); ok(); }); W.map.triggerRepaint(); }); // read right after it is drawn, before the browser clears it
@@ -113,9 +139,9 @@ export async function film(shape, { says, tell, alive }) {
 }
 
 /* Live: records the map as it is moved, zoomed and played, up to `most` seconds. Only the map and the brand, never the buttons or the location dot.
-   says(): as above. tell(seconds). -> { stop(), done: a promise of the Blob, or null when nothing was recorded } */
-export async function live({ says, tell, most = 60 }) {
-  const { map } = W, box = stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
+   says(): as above. tell(seconds). scene(): the temperature maps' picture, when they are recorded instead of the map. -> { stop(), done: a promise of the Blob, or null when nothing was recorded } */
+export async function live({ says, tell, scene, most = 60 }) {
+  const { map } = W, was = {}, box = scene ? document.documentElement : stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
   const [{ Muxer, ArrayBufferTarget }] = await Promise.all([import("./lib/mp4-muxer.js"), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]);
   const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
   const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
@@ -127,18 +153,20 @@ export async function live({ says, tell, most = 60 }) {
   };
   const drawn = () => { // right after the map is drawn, before the browser clears it
     if (!on || !due) return; due = false; const now = performance.now(); if (encoder.encodeQueueSize > 3) return; // the phone is busy: this frame is skipped, the time stays right
-    const m = map.getCanvas(), k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k; words(now);
-    g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); g.drawImage(over, 0, 0);
+    words(now); if (scene) { const p = scene(); if (!p && !count) return; if (p) chart(g, size, shape, p, was, now); } else {
+    const m = map.getCanvas(), k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k;
+    g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); }
+    g.drawImage(over, 0, 0);
     if (!count) t0 = now; const t = Math.max(last + 1, Math.round((now - t0) * 1e3)); last = t; count++;
     const v = new VideoFrame(c, { timestamp: t, duration: Math.round(1e6 / FPS) }), key = now - keyed > 2000; if (key) keyed = now; encoder.encode(v, { keyFrame: key }); v.close();
     tell((now - t0) / 1e3); if (now - t0 > most * 1e3) stop();
   };
-  let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; map.triggerRepaint(); } tick = requestAnimationFrame(step); };
+  let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; if (scene) drawn(); else map.triggerRepaint(); } tick = requestAnimationFrame(step); };
   const hidden = () => document.hidden && stop(); // leaving the app ends it and keeps what there is
   async function stop() {
-    if (!on) return; on = false; cancelAnimationFrame(tick); map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
+    if (!on) return; on = false; cancelAnimationFrame(tick); if (!scene) map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
     try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; if (count < 5) return end(null); mux.finalize(); end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); end(null); }
   }
-  map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
+  if (!scene) map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
   return { stop, done };
 }

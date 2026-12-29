@@ -228,18 +228,26 @@ function videoReady(blob, name) {
 }
 /* Live recording: the map stays in the person's hands, and only it is recorded */
 let taping = null;
+const heatKey = el("div", {}, el("canvas", { width: 300, height: 4 }), el("div", { className: "ends" }, el("span"), el("span"))); // the temperature colors, for the video
+const heatSays = () => {
+  const p = tm.card.picture() || {}, [a, b] = heatKey.querySelectorAll("span");
+  if (p.scale && a.textContent !== p.scale[0]) { [a.textContent, b.textContent] = p.scale; const g = heatKey.firstChild.getContext("2d"); for (let x = 0; x < 300; x++) { g.fillStyle = TM.colorOf(x / 3); g.fillRect(x, 0, 1, 4); } }
+  return { title: p.title || "", time: p.when || "", under: "", badge: p.now ? T.live : T.fcst, box: heatKey, card: null, credit: `${T.film.data}: ${p.source || ""}` };
+};
+async function recordHeat() { const { canFilm, live } = await import("./film.js"); if (!(await canFilm())) return sheet(T.film.title, el("p", {}, T.film.old)); if (tm.card.picture()) record(live); }
 async function record(live) {
-  if (taping) return; const G = T.film, name = $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
+  if (taping) return; const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
   const but = (words, icon, act, cls) => el("button", { type: "button", "aria-label": words, className: cls || "", onclick: act }, icon);
   let at = -1; const clean = () => { taping = null; lift(); bar.hidden = true; bar.replaceChildren(); document.body.classList.remove("taping"); W.map.resize(); };
   try {
-    const t = await live({ says, tell: (s) => { const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
-    bar.replaceChildren(el("p", {}, el("i", { "aria-hidden": "true" }), "REC ", time, el("span", {}, " / 1:00")), but(G.out, "−", () => zoom(-1)), but(G.in, "+", () => zoom(1)), but(G.stop, G.stop, () => t.stop(), "stop"));
+    const t = await live({ says: warm ? heatSays : says, scene: warm ? tm.card.picture : undefined, tell: (s) => { const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
+    bar.replaceChildren(el("p", {}, el("i", { "aria-hidden": "true" }), "REC ", time, el("span", {}, " / 1:00")), ...(warm ? [] : [but(G.out, "−", () => zoom(-1)), but(G.in, "+", () => zoom(1))]), but(G.stop, G.stop, () => t.stop(), "stop"));
     bar.hidden = false; document.body.classList.add("taping"); bar.querySelector(".stop").focus({ preventScroll: true });
     const blob = await t.done; clean(); blob ? videoReady(blob, name) : sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again));
   } catch (e) { console.warn("Live video:", e); clean(); sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again)); }
 }
 async function videoSheet() {
+  if (hot) return sheet(T.film.title, el("button", { className: "btn rec", type: "button", onclick: recordHeat }, el("i", { "aria-hidden": "true" }), T.film.live), el("p", { className: "small", style: "margin-top:8px" }, T.film.liveT));
   if (!W.map || !W.frames().length) return; if (W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, { canFilm, film, live } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
   const pick = (shape) => el("button", { type: "button", className: shape, onclick: () => make(shape) }, el("i", { "aria-hidden": "true" }), el("span", {}, G[shape], el("small", {}, G[shape + "For"])));
   sheet(G.title, el("button", { className: "btn rec", type: "button", onclick: () => record(live) }, el("i", { "aria-hidden": "true" }), G.live), el("p", { className: "small", style: "margin-top:8px" }, G.liveB),
@@ -819,8 +827,8 @@ function pickCoast(coast, tz) {
 /* ---------- Temperature maps of the Valley, Puerto Rico and the country, as on marcelowx.com ---------- */
 const tm = { card: null, home: "" }; TM.use((u) => nws(u), get);
 function temps() {
-  if (!hot) return; const box = $("tview"), home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
-  if (!tm.card.node.isConnected) box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
+  if (!hot) return; const box = $("tview"), home = { rgv: "rgv", pr: "pr" }[regionOf(place)] || "us"; tm.card ||= TM.card(el, home, () => recordHeat()); if (home !== tm.home) { tm.home = home; tm.card.go(home); } // it follows the place, until another map is chosen by hand
+  if (!tm.card.node.isConnected) box.replaceChildren(tm.card.node); tm.card.start({ ...T.tm, tape: T.film.live, locale: loc() }, deg, (t, tz) => clock(t, tz, true));
 }
 setInterval(() => { if (!document.hidden && tab === "map" && hot) temps(); }, 10 * 6e4);
 
