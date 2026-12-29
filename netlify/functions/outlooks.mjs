@@ -65,10 +65,13 @@ async function alerts() {
   for (const { properties: p, geometry } of f) { const id = /urn:oid:[\w.]+$/.exec(p.url || "")?.[0], ends = Date.parse(p.ends || p.expiration) || null, s = shapes(geometry); if (!id || !s.length || (ends && ends < now)) continue; const a = all.get(id) || { id, event: p.prod_type, sig: p.sig, ends, shapes: [] }; a.shapes.push(...s); all.set(id, a); }
   return [{ at: now, list: [...all.values()] }, 180];
 }
+/* /api/outlook/check-winter and the like: the same reading, told in a few lines, to see that a feed is well */
+const brief = (d) => (d.steps ? { steps: d.steps.map((s) => s && { from: s.start && new Date(s.start).toISOString(), to: s.end && new Date(s.end).toISOString(), issued: s.issued && new Date(s.issued).toISOString(), areas: Object.fromEntries(s.areas.map((a) => [a.c, a.shapes.length])) }) } : { n: d.list.length, some: d.list.filter((x) => !x.id || /^(4105[2-6]|42020|42085|PTIT2|urn)/.test(x.id)).slice(0, 12).map(({ shapes, ...x }) => ({ ...x, ...(shapes ? { shapes: shapes.length } : {}) })), ...(d.list[0]?.event ? { kinds: d.list.reduce((a, x) => ({ ...a, [x.event]: (a[x.event] || 0) + 1 }), {}) } : {}) });
 export default async (req, { params }) => {
-  const run = RUNS[params.what], sea = { buoys, alerts }[params.sea]; if (!run && !sea) return new Response("Not here", { status: 404 });
+  const told = /^check-/.test(params.what || params.sea), name = (params.what || params.sea || "").replace(/^check-/, ""), run = params.what && RUNS[name], sea = params.sea && { buoys, alerts }[name]; if (!run && !sea) return new Response("Not here", { status: 404 });
   try {
     let d, keep; if (sea) [d, keep] = await sea(); else { const steps = await Promise.all(run()); if (!steps.some(Boolean)) throw Error("no answer"); d = { steps }; keep = steps.every(Boolean) ? 1200 : 60; }
+    const size = told && JSON.stringify(d).length; if (told) return new Response(JSON.stringify({ size, ...brief(d) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     return new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json", "Cache-Control": "no-cache", "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${keep}, stale-while-revalidate=300`, "Netlify-Vary": "query=none" } });
   } catch (e) { console.error("outlooks", params.what || params.sea, String(e)); return new Response("This isn't available right now.", { status: 502, headers: { "Cache-Control": "no-store" } }); }
 };
