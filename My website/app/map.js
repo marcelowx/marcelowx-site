@@ -25,7 +25,7 @@ const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.t
 export const km = (a, b) => 111.2 * Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]);
 
 /* What is on: mode "site" (one radar), "us" (all radars) or "sat" (satellite alone). sat: "off", "geo", "ir", also under the radar */
-export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
+export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, reports: false, talks: false, tropics: false, outlook: "off", oday: 0, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
 export const radars = []; // [id, name, state, lon, lat]
 export const siteOf = (id) => radars.find((r) => r[0] === id);
 export const nearest = (at) => radars.reduce((a, b) => (km([b[3], b[4]], at) < km([a[3], a[4]], at) ? b : a));
@@ -483,7 +483,7 @@ export async function loadFloods() {
 }
 export async function practiceFlood(on) { // March 27, 2025: the real reports from the Rio Grande Valley
   if (on) { const d = await get("/app/data/flood-2025.json"); Object.assign(floods, { list: d.reports, at: d.at, practice: true }); } else Object.assign(floods, real, { practice: false });
-  drawFloods(); drawPaths(); tell("floods");
+  drawFloods(); drawPaths(); drawOver(); tell("floods");
 }
 const drawFloods = () => map?.getSource("floods")?.setData(view.flood && !planned() && floods.list ? { type: "FeatureCollection", features: floods.list.map((r, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [r.lon, r.lat] }, properties: { i, icon: floodNow() - r.t < 6 * 36e5 ? "flood new" : "flood old", age: floodNow() - r.t } })) } : none());
 const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
@@ -493,6 +493,38 @@ const floodArt = (color) => draw(30, 30, (g) => { // a car in the water
   g.lineWidth = 2.1; g.lineCap = "round"; for (const y of [18.7, 23]) { g.strokeStyle = color; g.lineWidth = 4.4; wave(g, y); g.strokeStyle = "#fff"; g.lineWidth = 2; wave(g, y); }
 });
 const wave = (g, y) => { g.beginPath(); for (let x = 5; x <= 25; x += 0.5) g[x === 5 ? "moveTo" : "lineTo"](x, y + Math.sin(((x - 5) / 20) * Math.PI * 6) * 1.25); g.stroke(); };
+
+/* ---------- Data overlays: storm reports, mesoscale discussions, the risk outlooks and the 7-day tropical outlook. Each loads only when it is on ---------- */
+const OVER = { reports: ["/api/reports", 170e3], talks: ["/api/overlays/talks", 170e3], tropics: ["/api/overlays/tropics", 9e5], risk: ["/api/risk", 6e5] }; // address, and how old it may get
+export const over = Object.fromEntries(Object.keys(OVER).map((k) => [k, { data: null, at: 0, asked: 0 }])); // data: null = not checked, false = could not check
+export const words = { storm: [], flood: [], talk: "", rain: "", odds: [] }, tints = { storm: [], flood: [] }; // set by the app, in its language
+const wanted = (k) => (k === "risk" ? view.outlook !== "off" : view[k]);
+export const loadOver = (keys = Object.keys(OVER).filter(wanted)) => Promise.all(keys.map((k) => {
+  const o = over[k], [url, age] = OVER[k]; if (o.busy) return o.busy; if (Date.now() - o.asked < (o.data ? age : 20e3)) return; o.asked = Date.now(); // two callers wait for the same answer
+  return (o.busy = (async () => { try { o.data = await get(url, "json", 25e3); o.at = Date.now(); } catch (e) { console.warn("Overlay:", k, e); if (!o.data || Date.now() - o.at > 45 * 6e4) o.data = false; } o.busy = null; })());
+})).then(() => { drawOver(); tell("overlays"); });
+export const seen = () => (over.reports.data?.reports || []), talksNow = () => (over.talks.data?.list || []).filter((t) => t.to > Date.now()), tropicColor = (n) => (n > 60 ? "#ff3b30" : n >= 40 ? "#ff9b2f" : "#ffe04a");
+function drawOver() {
+  if (!map?.getSource("outlook")) return; const on = !planned() && !floods.practice, F = (type, coordinates, properties) => ({ type: "Feature", geometry: { type, coordinates }, properties }), put = (id, list) => map.getSource(id).setData({ type: "FeatureCollection", features: list });
+  const k = view.outlook, d = on && k !== "off" && over.risk.data && over.risk.data[k]?.[view.oday];
+  put("outlook", d ? [...d.areas].sort((a, b) => a.level - b.level).map((a) => F("MultiPolygon", a.shapes, { level: a.level, color: a.level < 1 ? "#8fd19e" : tints[k][a.level], n: a.level >= 1 ? words[k][a.level] || "" : words.thunder || "" })) : []);
+  put("talks", on && view.talks ? talksNow().map((t, i) => F("Polygon", [t.ring], { i, color: t.kind === "rain" ? "#4be38a" : "#ff9df0", n: `${t.kind === "rain" ? words.rain : words.talk} ${t.n}` })) : []);
+  const T = on && view.tropics && over.tropics.data;
+  put("tropics", T ? [...T.list.map((a, i) => ({ type: "Feature", geometry: a.geo, properties: { i, k: "area", color: tropicColor(a.seven), n: words.odds[a.seven > 60 ? 2 : a.seven >= 40 ? 1 : 0] || "" } })), ...T.ways.map((g) => ({ type: "Feature", geometry: g, properties: { k: "way" } })), ...T.spots.map((s) => F("Point", s.at, { k: "spot", color: tropicColor(s.seven), n: "" }))] : []);
+  put("reports", on && view.reports ? seen().map((r, i) => F("Point", [r.lon, r.lat], { i, icon: "seen " + r.kind, old: Date.now() - r.t > 6 * 36e5 ? 1 : 0, rank: ["tornado", "hail", "wind"].indexOf(r.kind) < 0 ? 9 : ["tornado", "hail", "wind"].indexOf(r.kind) })) : []);
+}
+const badge = (color, glyph, ink = "#fff") => draw(26, 26, (g) => { g.beginPath(); g.arc(13, 13, 11.4, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 1.8; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = g.strokeStyle = ink; g.lineCap = g.lineJoin = "round"; g.lineWidth = 2; glyph(g); });
+const strokes = (g, list) => { g.beginPath(); for (const [x, y, ...rest] of list) { g.moveTo(x, y); for (let i = 0; i < rest.length; i += 2) g.lineTo(rest[i], rest[i + 1]); } g.stroke(); }, disc = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const SEEN = {
+  tornado: () => badge("#d3141d", (g) => strokes(g, [[7, 7.6, 19, 7.6], [8.6, 11, 17.4, 11], [10.6, 14.4, 16.6, 14.4], [12.4, 17.6, 15.2, 17.6], [13.2, 20, 13.6, 20]])),
+  hail: () => badge("#0c8a4a", (g) => { disc(g, 9.6, 10.4, 2.9); disc(g, 16.8, 11.6, 2.3); disc(g, 12.8, 17, 2.6); }),
+  wind: () => badge("#4c3fc4", (g) => { strokes(g, [[6.4, 11, 15, 11], [6.4, 14.6, 18.6, 14.6], [8.4, 18.2, 13.6, 18.2]]); g.beginPath(); g.arc(15, 8.8, 2.2, 1.57, -2.6, true); g.stroke(); }),
+  winter: () => badge("#d9f1ff", (g) => { for (const a of [0, 1.047, 2.094]) { const x = Math.cos(a) * 7, y = Math.sin(a) * 7; strokes(g, [[13 - x, 13 - y, 13 + x, 13 + y]]); } }, "#0b4f86"),
+  rain: () => badge("#0a7f96", (g) => { g.beginPath(); g.moveTo(13, 5.8); g.quadraticCurveTo(18.6, 13, 18, 15.6); g.arc(13, 15.4, 5, 0.1, 3.04); g.quadraticCurveTo(7.4, 13, 13, 5.8); g.fill(); }),
+  bolt: () => badge("#ffd21a", (g) => { g.beginPath(); g.moveTo(14.6, 5.4); g.lineTo(8.4, 14); g.lineTo(12.4, 14); g.lineTo(11, 20.6); g.lineTo(17.6, 11.6); g.lineTo(13.6, 11.6); g.closePath(); g.fill(); }, "#1a1a1a"),
+  slide: () => badge("#8a5a2b", (g) => { g.beginPath(); g.moveTo(5.6, 18.6); g.lineTo(11.4, 8); g.lineTo(20.4, 18.6); g.closePath(); g.fill(); }),
+  fire: () => badge("#e2570c", (g) => { g.beginPath(); g.moveTo(13.4, 5.2); g.quadraticCurveTo(19.4, 11, 18, 16); g.quadraticCurveTo(16.4, 20.4, 12.8, 20.2); g.quadraticCurveTo(7.6, 19.6, 8, 14.6); g.quadraticCurveTo(9.4, 15.4, 10.4, 13); g.quadraticCurveTo(12.8, 10, 13.4, 5.2); g.fill(); }),
+};
 
 /* A tapped warning: the whole area moves into the part of the map that the card leaves free, and its towns get their names */
 export function frame(points, pad, maxZoom = 10.4) { // moves the map until these points fill the part that is free. -> the zoom it ends at
@@ -627,9 +659,9 @@ export function marks() {
   if (view.fronts || view.stations) loadSurface();
   if (view.mode !== "model") { if (view.isobars && view.mode !== "storm") loadIsobars(); else map.getSource("mlines").setData(none()); }
   map.setPaintProperty("dots", "circle-color", ["case", ["==", ["get", "id"], view.mode === "site" ? view.site : ""], "#ff3333", "#fff"]);
-  drawWarnings(); drawFloods(); loadPaths(); loadFlashes(); map.triggerRepaint();
+  drawWarnings(); drawFloods(); drawOver(); loadOver(); loadPaths(); loadFlashes(); map.triggerRepaint();
 }
-export function refresh(force) { if (map && view.awake && !document.hidden && (force || Date.now() - asked > 80e3)) { apply(false); loadWarnings(); if (Date.now() - real.at > 170e3) loadFloods(); } }
+export function refresh(force) { if (map && view.awake && !document.hidden && (force || Date.now() - asked > 80e3)) { apply(false); loadWarnings(); if (Date.now() - real.at > 170e3) loadFloods(); loadOver(); } }
 
 /* ---------- The map itself ---------- */
 const labelsFor = (es) => ({ type: "FeatureCollection", features: [
@@ -666,7 +698,7 @@ export async function start({ el, at, zoom, es, places, on }) {
       sources: {
         base: { type: "raster", tileSize: 256, maxzoom: 8, tiles: [GIBS + "BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"] },
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
-        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
+        ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, ...Object.fromEntries(["outlook", "talks", "tropics", "reports"].map((k) => [k, { type: "geojson", data: none() }])), picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
         towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
@@ -675,8 +707,16 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "ground", type: "background", paint: { "background-color": "#070b12" } },
         { id: "base", type: "raster", source: "base", paint: { "raster-brightness-max": 0.66, "raster-saturation": -0.12, "raster-contrast": 0.06, "raster-fade-duration": 200 } },
         { id: "under-radar", type: "background", paint: { "background-color": "#000", "background-opacity": 0 } },
+        { id: "outlook-fill", type: "fill", source: "outlook", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.32 } },
+        { id: "outlook-line", type: "line", source: "outlook", layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2 } },
         { id: "county", type: "line", source: "counties", minzoom: 5.6, paint: { "line-color": "rgba(255,255,255,.27)", "line-width": 0.8 } },
         line("edge", "edge", "rgba(255,255,255,.66)", ["interpolate", ["linear"], ["zoom"], 3, 0.7, 7, 1.5]), line("state", "state", "rgba(255,255,255,.72)", ["interpolate", ["linear"], ["zoom"], 3, 0.7, 7, 1.6]),
+        { id: "tropics-fill", type: "fill", source: "tropics", filter: ["==", ["get", "k"], "area"], paint: { "fill-color": ["get", "color"], "fill-opacity": 0.34 } },
+        { id: "tropics-line", type: "line", source: "tropics", filter: ["==", ["get", "k"], "area"], layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2.4 } },
+        { id: "tropics-way", type: "line", source: "tropics", filter: ["==", ["get", "k"], "way"], paint: { "line-color": "#fff", "line-width": 2.2, "line-dasharray": [2, 1.6] } },
+        { id: "talks-fill", type: "fill", source: "talks", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.09 } },
+        { id: "talks-case", type: "line", source: "talks", layout: { "line-join": "round" }, paint: { "line-color": "#000", "line-width": 4.6, "line-opacity": 0.75 } },
+        { id: "talks-line", type: "line", source: "talks", layout: { "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2.4, "line-dasharray": [3.4, 1.8] } },
         { id: "warn-fill", type: "fill", source: "warnings", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } },
         { id: "warn-case", type: "line", source: "warnings", paint: { "line-color": "#000", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 6.5, 5.5], "line-opacity": 0.85 }, layout: { "line-join": "round" } },
         { id: "warn-line", type: "line", source: "warnings", paint: { "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6.5, 2.8] }, layout: { "line-join": "round" } },
@@ -690,6 +730,11 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "towns", type: "symbol", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 15], "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.55, "text-padding": 5, "symbol-sort-key": ["get", "z"] }, paint: { "text-color": "#fff", ...halo } },
         { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
         ...surfaceLayers(F, halo), ...stormLayers(F, halo),
+        { id: "outlook-names", type: "symbol", source: "outlook", layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-angle": 38, "text-padding": 6 }, paint: { "text-color": ["get", "color"], ...halo } },
+        { id: "talks-names", type: "symbol", source: "talks", layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-angle": 38, "text-offset": [0, -0.9] }, paint: { "text-color": ["get", "color"], ...halo } },
+        { id: "tropics-names", type: "symbol", source: "tropics", filter: ["==", ["geometry-type"], "Polygon"], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": 17, "text-allow-overlap": true }, paint: { "text-color": "#fff", ...halo } },
+        { id: "tropics-spots", type: "symbol", source: "tropics", filter: ["==", ["get", "k"], "spot"], layout: { "icon-image": "tropic spot", "icon-allow-overlap": true } },
+        { id: "reports", type: "symbol", source: "reports", layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.62, 6.5, 0.9, 9, 1.1], "icon-allow-overlap": ["step", ["zoom"], false, 6.5, true], "icon-padding": 0, "symbol-sort-key": ["get", "rank"] }, paint: { "icon-opacity": ["case", ["==", ["get", "old"], 1], 0.62, 1] } },
         { id: "path-case", type: "line", source: "paths", filter: ["==", ["get", "k"], "line"], layout: { "line-cap": "round" }, paint: { "line-color": "#000", "line-width": 5, "line-opacity": 0.8 } },
         { id: "path", type: "line", source: "paths", filter: ["==", ["get", "k"], "line"], layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": 2.4 } },
         { id: "path-ticks", type: "circle", source: "paths", minzoom: 6.4, filter: ["==", ["get", "k"], "tick"], paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#000", "circle-stroke-width": 1.5 } },
@@ -705,6 +750,8 @@ export async function start({ el, at, zoom, es, places, on }) {
   const { H, ...marksArt } = frontArt(); for (const k in marksArt) map.addImage("front " + k, draw(marksArt[k][0], H, marksArt[k][1]), { pixelRatio: 3 });
   for (let k = 0; k < 7; k++) map.addImage("hurricane " + k, spiral(k), { pixelRatio: 3 });
   for (let k = 0; k < 5; k++) map.addImage("sky " + k, skyArt(k), { pixelRatio: 3 });
+  for (const [k, art] of Object.entries(SEEN)) map.addImage("seen " + k, art(), { pixelRatio: 3 });
+  map.addImage("tropic spot", draw(20, 20, (g) => { g.lineCap = "round"; for (const [c, w] of [["#000", 7], ["#fff", 3.6]]) { g.strokeStyle = c; g.lineWidth = w; strokes(g, [[5, 5, 15, 15], [15, 5, 5, 15]]); } }), { pixelRatio: 3 });
   map.addImage("town dot", draw(9, 9, (g) => { g.beginPath(); g.arc(4.5, 4.5, 3, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.4; g.strokeStyle = "#000"; g.stroke(); }), { pixelRatio: 3 });
   map.addImage("path tip", arrowArt(), { pixelRatio: 3 }); map.addImage("flood new", floodArt("#0b6fd6"), { pixelRatio: 3 }); map.addImage("flood old", floodArt("#5d7186"), { pixelRatio: 3 });
   map.addLayer(radarLayer, "county"); map.addLayer(bolts);
