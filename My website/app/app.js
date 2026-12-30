@@ -72,14 +72,14 @@ const sfc = () => view.mode === "us" && view.fronts && view.stations; // the sur
 let hot = false; // the temperature maps are on, in the place of the map
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? (view.sat === "geo" ? T.geo : T.sky.names[view.sat][0]) : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${modelIs()}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? (view.sat === "geo" ? T.geo : T.sky.names[view.sat][0]) : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
   for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (hot ? "temp" : sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
   $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
   $("skyrow").hidden = view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
   $("span").hidden = !((view.mode === "site" && view.product !== "total") || view.mode === "us") || sfc(); $("span").setAttribute("aria-label", T.spanIs); for (const b of $("span").children) { b.textContent = b.value + " h"; b.setAttribute("aria-label", T.spanOf(+b.value)); b.setAttribute("aria-pressed", String(b.value === view.span)); }
-  $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
+  $("mseg").setAttribute("aria-label", T.modelName); $("mseg").lastElementChild.textContent = T.aiEuro; $("mseg").lastElementChild.setAttribute("aria-label", T.aiEuro + ", AIFS"); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
 const nameOf = (d) => (d.id === "al152017" ? "María" : d.name);
@@ -189,6 +189,7 @@ $("quick").onclick = (e) => {
 const sal = () => view.mode === "model" && view.model === "dust"; // the Saharan layer has its own button
 let beforeSal = null;
 function openSal() { if (!sal()) beforeSal = { center: W.map.getCenter(), zoom: W.map.getZoom(), pitch: W.map.getPitch() }; view.mode = "model"; view.sat = "off"; view.i = 0; pickModel("dust"); change(); seeAtlantic(); }
+const modelIs = () => (view.model === "aifs" ? T.aiEuro : MODELS[view.model].name);
 const guess = () => view.mode === "model" && view.model === "ecmwf" && view.field === "refl"; // the Euro's radar is worked out from its rain
 function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(m)) view.field = m === "hrrr" ? "refl" : m === "dust" ? "dust" : "rain6"; }
 /* Hurricanes */
@@ -220,12 +221,12 @@ $("mseg").onclick = (e) => {
   if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr && b.value === "hrrr") { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }
   pickModel(b.value); change();
 };
-$("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${MODELS[view.model].name}: ${T[view.model + "Is"]}. ${T.modelNote}`),
+$("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small", style: "margin-bottom:12px" }, `${modelIs()}: ${T[view.model + "Is"]}. ${T.modelNote}`), /^ai/.test(view.model) && el("p", { className: "dim small", style: "margin-bottom:12px" }, T.aiNote),
   el("div", { className: "opts" }, Object.keys(FIELDS).filter((k) => FIELDS[k].models.includes(view.model)).map((k) => el("button", { type: "button", "aria-pressed": String(k === view.field), onclick: () => { view.field = k; shut(); change(); } }, T.fields[k], el("small", {}, k === "refl" ? T.reflIs[view.model] : T.about2[k])))));
 $("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
 $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
 /* Save video: the loop on screen, with Marcelo's brand (film.js makes it) */
-const credit = () => (view.mode === "model" && view.model === "ecmwf" && !sal() ? "ECMWF open data, CC BY 4.0" : ""); // only the sources whose license asks for their name
+const credit = () => (view.mode === "model" && ["ecmwf", "aifs"].includes(view.model) && !sal() ? "ECMWF open data, CC BY 4.0" : ""); // only the sources whose license asks for their name
 const says = () => { const f = W.frames()[view.i], t = view.mode === "storm" ? f?.data.issued : f?.t; return { title: $("map-title").textContent, time: t ? caps(new Intl.DateTimeFormat(loc(), { weekday: "short", month: "short", day: "numeric", ...(view.mode === "storm" && W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true) : "", under: $("under").textContent, badge: view.mode === "model" ? T.fcst : view.mode === "storm" && W.storm.practice ? T.drill : "", box: $("key"), card: told, credit: credit() && `${T.film.data}: ${credit()}` }; };
 let filming = 0, filmUrl = "";
 function videoReady(blob, name, talk, voiced, check) { // talk: it was recorded with the voice. check: how the sound went, shown only when no voice was heard
