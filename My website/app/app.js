@@ -217,7 +217,7 @@ $("mfield").onclick = () => sheet(T.pickField, el("p", { className: "dim small",
 $("go").onclick = () => { view.playing = !view.playing; playButton(); if (view.playing && view.i >= W.frames().length - 1) W.show(0); W.run(); };
 $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show(+e.target.value); };
 /* Save video: the loop on screen, with Marcelo's brand (film.js makes it) */
-const credit = () => (view.mode === "storm" ? "National Hurricane Center" : view.mode === "model" ? (view.model === "ecmwf" && !sal() ? "ECMWF open data, CC BY 4.0" : "NOAA") : view.mode === "sat" ? "NOAA GOES, NASA" : ""); // radar carries no source line, only Marcelo's name
+const credit = () => (view.mode === "model" && view.model === "ecmwf" && !sal() ? "ECMWF open data, CC BY 4.0" : ""); // only the sources whose license asks for their name
 const says = () => { const f = W.frames()[view.i], t = view.mode === "storm" ? f?.data.issued : f?.t; return { title: $("map-title").textContent, time: t ? caps(new Intl.DateTimeFormat(loc(), { weekday: "short", month: "short", day: "numeric", ...(view.mode === "storm" && W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true) : "", under: $("under").textContent, badge: view.mode === "model" ? T.fcst : view.mode === "storm" && W.storm.practice ? T.drill : "", box: $("key"), card: told, credit: credit() && `${T.film.data}: ${credit()}` }; };
 let filming = 0, filmUrl = "";
 function videoReady(blob, name) {
@@ -233,7 +233,7 @@ const heatKey = el("div", {}, el("canvas", { width: 300, height: 4 }), el("div",
 const heatSays = () => {
   const p = tm.card.picture() || {}, [a, b] = heatKey.querySelectorAll("span");
   if (p.scale && a.textContent !== p.scale[0]) { [a.textContent, b.textContent] = p.scale; const g = heatKey.firstChild.getContext("2d"); for (let x = 0; x < 300; x++) { g.fillStyle = TM.colorOf(x / 3); g.fillRect(x, 0, 1, 4); } }
-  return { title: p.title || "", time: p.when || "", under: "", badge: p.now ? T.live : T.fcst, box: heatKey, card: null, credit: `${T.film.data}: ${p.source || ""}` };
+  return { title: p.title || "", time: p.when || "", under: "", badge: p.now ? T.live : T.fcst, box: heatKey, card: null, credit: p.source ? `${T.film.data}: ${p.source}` : "" };
 };
 async function record(live) {
   if (taping) return; const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
