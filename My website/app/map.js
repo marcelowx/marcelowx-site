@@ -135,11 +135,12 @@ const radarLayer = {
     if (list.some((g) => g.fresh)) map.triggerRepaint();
   },
 };
-export function valueAt([lon, lat]) { // what the radar sees at a point: null = outside or not on, 0 = nothing
+export function valueAt([lon, lat], all) { // all: also what is too little to have a color
+  // what the radar sees at a point: null = outside or not on, 0 = nothing
   if (view.mode === "model") {
     const f = forecast.list[view.i], [w, s, e, n] = modelBox(), [x, y] = metres(lon, lat); if (!f || !f.data) return null;
     const c = Math.floor(((x - w) / (e - w)) * f.w), r = Math.floor(((n - y) / (n - s)) * f.h), v = c < 0 || r < 0 || c >= f.w || r >= f.h ? 0 : f.data[r * f.w + c], F = FIELDS[view.field];
-    if (!v) return null; const x1 = F.code.get(v); return F.none !== undefined && x1 < (F.radar ? FLOOR : F.none) ? 0 : { field: view.field, value: x1 };
+    if (!v) return null; const x1 = F.code.get(v); return !all && F.none !== undefined && x1 < (F.radar ? FLOOR : F.none) ? 0 : { field: view.field, value: x1 };
   }
   const f = scans()[view.i];
   if (view.mode !== "site" || !f || !f.data || view.product === "total") return null;
@@ -204,13 +205,13 @@ async function loadModel(first) {
 }
 const asLines = (l) => ({ type: "FeatureCollection", features: (l?.lines || []).map(([v, c]) => ({ type: "Feature", properties: { v: String(v), bold: v % 20 === 0 ? 1 : 0 }, geometry: { type: "LineString", coordinates: c } })) });
 const asCenters = (l) => ({ type: "FeatureCollection", features: (l?.centers || []).map(([x, y, v, k]) => ({ type: "Feature", properties: { n: k, mb: v, rank: k === "H" ? -v : v - 2030 }, geometry: { type: "Point", coordinates: [x, y] } })) });
-/* The temperature maps of the models carry their numbers: one at each town that has room, and it changes with the hour */
+/* The temperature and wind gust maps of the models carry their numbers: one at each town that has room, and it changes with the hour */
 let spots = [], mine = null; // mine: where the red dot of the person's place is, so it does not cover a number
 export const markMine = (at) => { mine = at; drawNumbers(); };
-const numbered = () => view.mode === "model" && view.field === "temp";
+const numbered = () => view.mode === "model" && (view.field === "temp" || view.field === "gust");
 export function drawNumbers() {
   if (!map?.getSource("numbers") || !numbered()) return;
-  map.getSource("numbers").setData({ type: "FeatureCollection", features: spots.map(([p, z]) => { const v = valueAt([p[1], p[2]]), f = v && v.value; return { type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[2]] }, properties: { n: p[0], z, named: Math.max(z, p[4]), up: mine && km([p[1], p[2]], mine) < 20 ? 1 : 0, v: v ? Math.round(surface.celsius ? ((f - 32) * 5) / 9 : f) + "°" : "" } }; }) });
+  map.getSource("numbers").setData({ type: "FeatureCollection", features: spots.map(([p, z]) => { const v = valueAt([p[1], p[2]], true), f = v && v.value; return { type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[2]] }, properties: { n: p[0], z, named: Math.max(z, p[4]), up: mine && km([p[1], p[2]], mine) < 20 ? 1 : 0, v: !v ? "" : v.field === "gust" ? String(Math.round(f)) : Math.round(surface.celsius ? ((f - 32) * 5) / 9 : f) + "°" } }; }) });
 }
 function modelLines() { drawNumbers(); const f = forecast.list[view.i]; if (f) { map.getSource("mlines").setData(asLines(f.lines)); map.getSource("mcenters").setData(asCenters(f.lines)); } }
 export const isobars = { at: 0, key: "" };
