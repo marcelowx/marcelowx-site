@@ -161,14 +161,14 @@ export async function film(shape, { says, tell, alive }) {
 
 /* Live: records the map as it is moved, zoomed and played, up to `most` seconds. Only the map and the brand, never the buttons or the location dot.
    says(): as above. tell(seconds). scene(): the temperature maps' picture, when they are recorded instead of the map. voice: the open microphone (voice.js), or nothing. -> { stop(), done: a promise of the Blob, or null when nothing was recorded, voiced(): whether a voice was heard } */
-export async function live({ says, tell, scene, voice, most = 60 }) {
+export async function live({ says, tell, scene, voice, most = 90 }) {
   const { map } = W, was = {}, box = scene ? document.documentElement : stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
   const [{ Muxer, ArrayBufferTarget }] = await Promise.all([import("./lib/mp4-muxer.js"), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]);
   const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
   const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
   const shots = []; // joined with the voice at the end, so a problem with the sound never costs the video
   let voiced = false, notes = [], wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
-  const encoder = new VideoEncoder({ output: (chunk, meta) => shots.push([chunk, meta]), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
+  const encoder = new VideoEncoder({ output: (chunk, meta) => shots.push([chunk, meta]), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, bitrate: 7e6, latencyMode: "realtime" });
   const words = (now) => { // the writing is drawn again only when it changes
     if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount, JSON.stringify(s.card)].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null); if (s.card) card(o, size, shape, s.card);
   };
