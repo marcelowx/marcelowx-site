@@ -80,8 +80,8 @@ export function toMap(model, g) {
 const timeOf = (run, h) => Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8), +run.slice(8, 10) + h);
 
 async function latest(model) {
-  const now = new Date(), step = { hrrr: 1, gfs: 6, ecmwf: 12, aigfs: 6, aifs: 6, dust: 6 }[model], last = MODELS[model].hours.at(-1), t0 = Math.floor(now / 36e5 / step) * step, tries = [];
-  for (let k = 0; k < { 1: 6, 6: 4, 12: 3 }[step]; k++) tries.push(new Date((t0 - k * step) * 36e5).toISOString().slice(0, 13).replace(/\D/g, ""));
+  const now = new Date(), step = { hrrr: 1, gfs: 6, ecmwf: 12, aigfs: 6, aifs: 6, dust: 6 }[model], last = MODELS[model].hours.at(-1), t0 = Math.floor(now / 36e5 / step) * step, tries = []; // AIGFS arrives many hours late
+  for (let k = 0; k < (model === "aigfs" ? 9 : { 1: 6, 6: 4, 12: 3 }[step]); k++) tries.push(new Date((t0 - k * step) * 36e5).toISOString().slice(0, 13).replace(/\D/g, ""));
   const there = (url) => fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8e3) }).then((r) => r.ok, () => false);
   if (ECMWF[model]) for (const home of EURO) { const ok = await Promise.all(tries.map((run) => there(home + euroPath(run, last, model) + ".index"))), run = tries[ok.indexOf(true)]; if (run) return { model, run, start: timeOf(run, 0) }; }
   const ok = ECMWF[model] ? [] : await Promise.all(tries.map(async (run) => (await Promise.all((model === "aigfs" ? ["", ":500 mb:"] : [""]).map((x) => there(FILE[model](run, last, x) + ".idx")))).every(Boolean)));
