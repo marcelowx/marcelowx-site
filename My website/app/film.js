@@ -167,7 +167,7 @@ export async function live({ says, tell, scene, voice, most = 60 }) {
   const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
   const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
   const shots = []; // joined with the voice at the end, so a problem with the sound never costs the video
-  let voiced = false, wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
+  let voiced = false, notes = [], wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
   const encoder = new VideoEncoder({ output: (chunk, meta) => shots.push([chunk, meta]), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
   const words = (now) => { // the writing is drawn again only when it changes
     if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount, JSON.stringify(s.card)].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null); if (s.card) card(o, size, shape, s.card);
@@ -185,11 +185,11 @@ export async function live({ says, tell, scene, voice, most = 60 }) {
   let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; if (scene) drawn(); else map.triggerRepaint(); } tick = requestAnimationFrame(step); };
   const hidden = () => document.hidden && stop(); // leaving the app ends it and keeps what there is
   async function stop() {
-    if (!on) return; on = false; cancelAnimationFrame(tick); if (!scene) map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
-    try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; const said = await voice?.stop(); if (count < 5) return end(null);
-      const join = (sound) => { const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, ...(sound && { audio: { codec: sound.name, numberOfChannels: 1, sampleRate: sound.rate }, firstTimestampBehavior: "offset" }), fastStart: "in-memory" }); for (const [k, m] of shots) mux.addVideoChunk(k, m); if (sound) for (const [k, m] of sound.chunks) mux.addAudioChunk(k, m); mux.finalize(); return target; };
-      let target; if (said?.chunks.length) try { target = join(said); voiced = said.heard; } catch (e) { console.warn("Voice:", e); } target ||= join(null); end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); voice?.close(); end(null); }
+    if (!on) return; on = false; const sound = count ? voice?.stop() : null; cancelAnimationFrame(tick); if (!scene) map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
+    try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; const said = await sound; if (count < 5) return end(null);
+      const join = (sound) => { const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, ...(sound && { audio: { codec: sound.name, numberOfChannels: 1, sampleRate: sound.rate }, firstTimestampBehavior: "offset" }), fastStart: "in-memory" }); for (const [k, m] of shots) mux.addVideoChunk(k, m); if (sound) for (const [k, m, at] of sound.chunks) mux.addAudioChunk(k, m, at); mux.finalize(); return target; };
+      let target; if (said?.chunks.length) try { target = join(said); voiced = said.heard; } catch (e) { console.warn("Voice:", e); said.notes.push(`join ${e.message}`.slice(0, 80)); } target ||= join(null); notes = said?.notes || []; end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); voice?.close(); end(null); }
   }
   if (!scene) map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
-  return { stop, done, voiced: () => voiced };
+  return { stop, done, voiced: () => voiced, notes: () => notes };
 }
