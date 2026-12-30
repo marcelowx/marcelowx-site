@@ -228,11 +228,11 @@ $("time").oninput = (e) => { view.playing = false; playButton(); W.run(); W.show
 const credit = () => (view.mode === "model" && view.model === "ecmwf" && !sal() ? "ECMWF open data, CC BY 4.0" : ""); // only the sources whose license asks for their name
 const says = () => { const f = W.frames()[view.i], t = view.mode === "storm" ? f?.data.issued : f?.t; return { title: $("map-title").textContent, time: t ? caps(new Intl.DateTimeFormat(loc(), { weekday: "short", month: "short", day: "numeric", ...(view.mode === "storm" && W.storm.practice ? { year: "numeric" } : {}) }).format(t)) + ", " + clock(t, undefined, true) : "", under: $("under").textContent, badge: view.mode === "model" ? T.fcst : view.mode === "storm" && W.storm.practice ? T.drill : "", box: $("key"), card: told, credit: credit() && `${T.film.data}: ${credit()}` }; };
 let filming = 0, filmUrl = "";
-function videoReady(blob, name) {
+function videoReady(blob, name, talk, voiced) { // talk: it was recorded with the voice
   const G = T.film;
   if (filmUrl) URL.revokeObjectURL(filmUrl); filmUrl = URL.createObjectURL(blob); const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, ""), file = new File([blob], `MarceloWXTV-${plain}.mp4`, { type: "video/mp4" }), share = !!navigator.canShare?.({ files: [file] }), said = el("p", { className: "small", role: "status" });
   const phone = matchMedia("(pointer:coarse)").matches, down = el("a", { className: share && phone ? "btn plain" : "btn", href: filmUrl, download: file.name }, G.download);
-  sheet(G.ready, el("div", { className: "film" }, el("video", { src: filmUrl, controls: true, autoplay: true, muted: true, loop: true, playsInline: true, "aria-label": name }),
+  sheet(G.ready, el("div", { className: "film" }, el("video", { src: filmUrl, controls: true, autoplay: !talk, muted: !talk, loop: !talk, playsInline: true, "aria-label": name }), talk && el("p", { className: voiced ? "small" : "small warn", role: "status" }, voiced ? G.hear : G.unheard),
     share && el("button", { className: "btn", type: "button", onclick: async () => { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== "AbortError") { console.warn("Share:", e); said.textContent = G.noShare; if (!down.isConnected) said.after(down); } } } }, G.share), said, share && phone ? el("p", { className: "dim small", style: "margin-top:10px" }, G.save) : down, el("button", { className: "btn plain", type: "button", onclick: videoSheet }, G.other)));
 }
 /* Live recording: the map stays in the person's hands, and only it is recorded */
@@ -243,21 +243,27 @@ const heatSays = () => {
   if (p.scale && a.textContent !== p.scale[0]) { [a.textContent, b.textContent] = p.scale; const g = heatKey.firstChild.getContext("2d"); for (let x = 0; x < 300; x++) { g.fillStyle = TM.colorOf(x / 3); g.fillRect(x, 0, 1, 4); } }
   return { title: p.title || "", time: p.when || "", under: "", badge: p.now ? T.live : T.fcst, box: heatKey, card: null, credit: p.source ? `${T.film.data}: ${p.source}` : "" };
 };
-async function record(live) {
-  if (taping) return; const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg>';
+async function record(live, openMic) { // openMic: with the voice
+  if (taping) return; let mic = null;
+  if (openMic) {
+    taping = {}; try { mic = await openMic(); } catch (e) { console.warn("Microphone:", e); return sheet(T.film.title, el("p", {}, e.name === "NotAllowedError" ? T.film.micNo : T.film.micFail), el("button", { className: "btn", type: "button", onclick: () => record(live, openMic) }, T.again), el("button", { className: "btn plain", type: "button", onclick: () => record(live) }, T.film.quiet)); } finally { taping = null; }
+  }
+  const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
   const but = (words, icon, act, cls) => el("button", { type: "button", "aria-label": words, className: cls || "", onclick: act }, icon);
-  let at = -1; const clean = () => { taping = null; lift(); bar.hidden = true; bar.replaceChildren(); document.body.classList.remove("taping"); W.map.resize(); };
+  const ear = mic && el("span", { className: "ear", role: "img", "aria-label": G.micOn, innerHTML: MIC });
+  let at = -1; const clean = () => { taping = null; mic?.close(); lift(); bar.hidden = true; bar.replaceChildren(); document.body.classList.remove("taping"); W.map.resize(); };
   try {
-    const t = await live({ says: warm ? heatSays : says, scene: warm ? tm.card.picture : undefined, tell: (s) => { const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
-    bar.replaceChildren(el("p", {}, el("i", { "aria-hidden": "true" }), "REC ", time, el("span", {}, " / 1:00")), ...(warm ? [] : [but(G.out, "−", () => zoom(-1)), but(G.in, "+", () => zoom(1))]), but(G.stop, G.stop, () => t.stop(), "stop"));
+    const t = await live({ says: warm ? heatSays : says, scene: warm ? tm.card.picture : undefined, voice: mic, tell: (s) => { ear?.style.setProperty("--loud", mic.level().toFixed(2)); const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
+    bar.replaceChildren(el("p", { className: mic ? "talk" : "" }, el("i", { "aria-hidden": "true" }), ear, "REC ", time, el("span", {}, " / 1:00")), ...(warm ? [] : [but(G.out, "−", () => zoom(-1)), but(G.in, "+", () => zoom(1))]), but(G.stop, G.stop, () => t.stop(), "stop"));
     bar.hidden = false; document.body.classList.add("taping"); bar.querySelector(".stop").focus({ preventScroll: true });
-    const blob = await t.done; clean(); blob ? videoReady(blob, name) : sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again));
+    const blob = await t.done; clean(); blob ? videoReady(blob, name, !!mic, t.voiced()) : sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again));
   } catch (e) { console.warn("Live video:", e); clean(); sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again)); }
 }
 async function videoSheet() {
-  const warm = hot; if (warm ? !tm.card.picture() : !W.map || !W.frames().length) return; if (!warm && W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, { canFilm, film, filmHeat, live } = await import("./film.js"); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
+  const warm = hot; if (warm ? !tm.card.picture() : !W.map || !W.frames().length) return; if (!warm && W.floods.practice) await W.practiceFlood(false); /* a practice never goes into a video with today's date */ const G = T.film, [{ canFilm, film, filmHeat, live }, { canTalk, openMic }] = await Promise.all([import("./film.js"), import("./voice.js")]), talks = await canTalk(); if (!(await canFilm())) return sheet(G.title, el("p", {}, G.old));
   const pick = (shape) => el("button", { type: "button", className: shape, onclick: () => make(shape) }, el("i", { "aria-hidden": "true" }), el("span", {}, G[shape], el("small", {}, G[shape + "For"])));
-  sheet(G.title, el("button", { className: "btn rec", type: "button", onclick: () => record(live) }, el("i", { "aria-hidden": "true" }), G.live), el("p", { className: "small", style: "margin-top:8px" }, warm ? G.liveT : G.liveB),
+  sheet(G.title, el("button", { className: "btn rec", type: "button", onclick: () => record(live) }, el("i", { "aria-hidden": "true" }), G.live), talks && el("button", { className: "btn rec talk", type: "button", onclick: () => record(live, openMic) }, el("span", { className: "ear", innerHTML: MIC }), G.talk), el("p", { className: "small", style: "margin-top:8px" }, warm ? G.liveT : G.liveB), talks && el("p", { className: "small", style: "margin-top:8px" }, G.talkB),
     el("h3", { style: "margin-top:20px" }, G.loop), el("p", { className: "small" }, G.what(warm ? tm.card.picture().title : $("map-title").textContent).replace("..", ".")), el("div", { className: "opts shapes", style: "margin-top:12px" }, pick("tall"), pick("wide")), !warm && el("p", { className: "dim small", style: "margin-top:12px" }, G.tip));
   async function make(shape) {
     const mine = ++filming, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = el("progress", { max: 1, value: 0, "aria-label": G.making }), on = el("div", { className: "film" }, el("p", { role: "status" }, G.making), bar, el("p", { className: "dim small" }, G.stay), el("button", { className: "btn plain", type: "button", onclick: shut }, G.cancel));

@@ -160,15 +160,15 @@ export async function film(shape, { says, tell, alive }) {
 }
 
 /* Live: records the map as it is moved, zoomed and played, up to `most` seconds. Only the map and the brand, never the buttons or the location dot.
-   says(): as above. tell(seconds). scene(): the temperature maps' picture, when they are recorded instead of the map. -> { stop(), done: a promise of the Blob, or null when nothing was recorded } */
-export async function live({ says, tell, scene, most = 60 }) {
+   says(): as above. tell(seconds). scene(): the temperature maps' picture, when they are recorded instead of the map. voice: the open microphone (voice.js), or nothing. -> { stop(), done: a promise of the Blob, or null when nothing was recorded, voiced(): whether a voice was heard } */
+export async function live({ says, tell, scene, voice, most = 60 }) {
   const { map } = W, was = {}, box = scene ? document.documentElement : stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
   const [{ Muxer, ArrayBufferTarget }] = await Promise.all([import("./lib/mp4-muxer.js"), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]);
   const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
   const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
-  const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, fastStart: "in-memory" });
-  let wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
-  const encoder = new VideoEncoder({ output: (chunk, meta) => mux.addVideoChunk(chunk, meta), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
+  const shots = []; // joined with the voice at the end, so a problem with the sound never costs the video
+  let voiced = false, wrong = null, on = true, due = false, t0 = 0, last = -1, count = 0, keyed = -9e9, wrote = "", looked = -9e9, tick = 0, end; const done = new Promise((ok) => { end = ok; });
+  const encoder = new VideoEncoder({ output: (chunk, meta) => shots.push([chunk, meta]), error: (e) => { wrong = e; stop(); } }); encoder.configure({ ...setup, latencyMode: "realtime" });
   const words = (now) => { // the writing is drawn again only when it changes
     if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount, JSON.stringify(s.card)].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null); if (s.card) card(o, size, shape, s.card);
   };
@@ -178,7 +178,7 @@ export async function live({ says, tell, scene, most = 60 }) {
     const m = map.getCanvas(), k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k;
     g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); }
     g.drawImage(over, 0, 0);
-    if (!count) t0 = now; const t = Math.max(last + 1, Math.round((now - t0) * 1e3)); last = t; count++;
+    if (!count) { t0 = now; voice?.start(); } const t = Math.max(last + 1, Math.round((now - t0) * 1e3)); last = t; count++;
     const v = new VideoFrame(c, { timestamp: t, duration: Math.round(1e6 / FPS) }), key = now - keyed > 2000; if (key) keyed = now; encoder.encode(v, { keyFrame: key }); v.close();
     tell((now - t0) / 1e3); if (now - t0 > most * 1e3) stop();
   };
@@ -186,8 +186,10 @@ export async function live({ says, tell, scene, most = 60 }) {
   const hidden = () => document.hidden && stop(); // leaving the app ends it and keeps what there is
   async function stop() {
     if (!on) return; on = false; cancelAnimationFrame(tick); if (!scene) map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
-    try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; if (count < 5) return end(null); mux.finalize(); end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); end(null); }
+    try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; const said = await voice?.stop(); if (count < 5) return end(null);
+      const join = (sound) => { const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, ...(sound && { audio: { codec: sound.name, numberOfChannels: 1, sampleRate: sound.rate }, firstTimestampBehavior: "offset" }), fastStart: "in-memory" }); for (const [k, m] of shots) mux.addVideoChunk(k, m); if (sound) for (const [k, m] of sound.chunks) mux.addAudioChunk(k, m); mux.finalize(); return target; };
+      let target; if (said?.chunks.length) try { target = join(said); voiced = said.heard; } catch (e) { console.warn("Voice:", e); } target ||= join(null); end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); voice?.close(); end(null); }
   }
   if (!scene) map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
-  return { stop, done };
+  return { stop, done, voiced: () => voiced };
 }

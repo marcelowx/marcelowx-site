@@ -12,6 +12,6 @@ writeFileSync(at("public/_headers"), `/*
   Cache-Control: no-cache
 /app/*
   Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; frame-src 'none'
-  Permissions-Policy: camera=(), microphone=(), geolocation=(self)
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(self)
 `);
 console.log(readdirSync(at("public"), { recursive: true }).length, "files");
