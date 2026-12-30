@@ -273,7 +273,7 @@ $("b-me").onclick = async () => {
     W.map.flyTo({ center: [at.lon, at.lat], zoom: 7.6 });
   } catch { note(T.denied); setTimeout(() => $("note").textContent === T.denied && note(), 3500); }
 };
-function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); }
+function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); W.markMine([place.lon, place.lat]); }
 
 $("b-layers").onclick = layers;
 /* Data overlays: what can be laid over the radar and satellite. Each row turns one on or off and says what there is now */
@@ -1080,7 +1080,7 @@ function marcelo() {
     el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
     el("h2", {}, T.settings),
     el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); bell.at = 0; bellSync(); })),
-      el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) W.drawSurface(); legend(); marcelo(); }))),
+      el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) { W.drawSurface(); W.drawNumbers(); } legend(); marcelo(); }))),
     el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
   takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});
   const showVideos = () => reel.replaceChildren(el("h2", {}, T.videos), el("div", { className: "vids" }, videos.map((v) => el("a", { href: "https://www.youtube.com/shorts/" + v.id, target: "_blank", rel: "noopener" }, el("img", { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: "", loading: "lazy" }), el("span", {}, v.title)))));

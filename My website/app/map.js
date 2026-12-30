@@ -204,7 +204,15 @@ async function loadModel(first) {
 }
 const asLines = (l) => ({ type: "FeatureCollection", features: (l?.lines || []).map(([v, c]) => ({ type: "Feature", properties: { v: String(v), bold: v % 20 === 0 ? 1 : 0 }, geometry: { type: "LineString", coordinates: c } })) });
 const asCenters = (l) => ({ type: "FeatureCollection", features: (l?.centers || []).map(([x, y, v, k]) => ({ type: "Feature", properties: { n: k, mb: v, rank: k === "H" ? -v : v - 2030 }, geometry: { type: "Point", coordinates: [x, y] } })) });
-function modelLines() { const f = forecast.list[view.i]; if (f) { map.getSource("mlines").setData(asLines(f.lines)); map.getSource("mcenters").setData(asCenters(f.lines)); } }
+/* The temperature maps of the models carry their numbers: one at each town that has room, and it changes with the hour */
+let spots = [], mine = null; // mine: where the red dot of the person's place is, so it does not cover a number
+export const markMine = (at) => { mine = at; drawNumbers(); };
+const numbered = () => view.mode === "model" && view.field === "temp";
+export function drawNumbers() {
+  if (!map?.getSource("numbers") || !numbered()) return;
+  map.getSource("numbers").setData({ type: "FeatureCollection", features: spots.map(([p, z]) => { const v = valueAt([p[1], p[2]]), f = v && v.value; return { type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[2]] }, properties: { n: p[0], z, named: Math.max(z, p[4]), up: mine && km([p[1], p[2]], mine) < 20 ? 1 : 0, v: v ? Math.round(surface.celsius ? ((f - 32) * 5) / 9 : f) + "°" : "" } }; }) });
+}
+function modelLines() { drawNumbers(); const f = forecast.list[view.i]; if (f) { map.getSource("mlines").setData(asLines(f.lines)); map.getSource("mcenters").setData(asCenters(f.lines)); } }
 export const isobars = { at: 0, key: "" };
 async function loadIsobars() { // for the surface map: the newest GFS run, at the hour that is closest to now
   try {
@@ -596,10 +604,10 @@ const skyArt = (cover) => draw(14, 14, (g) => { // the circle fills up with the 
   if (cover > 0) { g.beginPath(); g.moveTo(7, 7); g.arc(7, 7, 4.8, -Math.PI / 2, -Math.PI / 2 + (Math.min(cover, 4) / 4) * 2 * Math.PI); g.closePath(); g.fillStyle = "#fff"; g.fill(); }
   g.beginPath(); g.arc(7, 7, 4.8, 0, 7); g.lineWidth = 1.6; g.strokeStyle = "#fff"; g.stroke();
 });
-export const thin = (list) => { // the zoom from which each station has room, the ones with a pressure first
-  const order = [...list].sort((a, b) => (b[9] !== null) - (a[9] !== null) || (a[0][0] === "K" || a[0][0] === "T" ? 0 : 1) - (b[0][0] === "K" || b[0][0] === "T" ? 0 : 1) || (a[0] < b[0] ? -1 : 1)), zoom = new Map();
+export const thin = (list, order, room = 74) => { // the zoom from which each station has room, the ones with a pressure first
+  const zoom = new Map(); order ||= [...list].sort((a, b) => (b[9] !== null) - (a[9] !== null) || (a[0][0] === "K" || a[0][0] === "T" ? 0 : 1) - (b[0][0] === "K" || b[0][0] === "T" ? 0 : 1) || (a[0] < b[0] ? -1 : 1));
   for (let z = 2; z <= 10; z += 0.5) {
-    const cell = 74 / (512 * 2 ** z), used = new Map(), xy = (s) => [(s[1] + 180) / 360, 0.5 - Math.asinh(Math.tan((s[2] * Math.PI) / 180)) / (2 * Math.PI)], put = (x, y) => { const k = Math.floor(x / cell) + "," + Math.floor(y / cell); used.has(k) ? used.get(k).push([x, y]) : used.set(k, [[x, y]]); };
+    const cell = room / (512 * 2 ** z), used = new Map(), xy = (s) => [(s[1] + 180) / 360, 0.5 - Math.asinh(Math.tan((s[2] * Math.PI) / 180)) / (2 * Math.PI)], put = (x, y) => { const k = Math.floor(x / cell) + "," + Math.floor(y / cell); used.has(k) ? used.get(k).push([x, y]) : used.set(k, [[x, y]]); };
     for (const s of order) if (zoom.has(s)) put(...xy(s));
     for (const s of order) {
       if (zoom.has(s)) continue;
@@ -664,6 +672,7 @@ export function apply(first = true) { // reads "view" and loads what it asks for
 export function marks() {
   const on = (id, yes) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", yes ? "visible" : "none");
   on("dots", view.dots && !planned()); on("dot-names", view.dots && !planned()); on("county", view.counties);
+  for (const id of ["towns", "town-dots"]) on(id, !numbered()); for (const id of ["number-names", "numbers"]) on(id, numbered()); drawNumbers();
   const fronts = view.fronts && !planned(), stations = view.stations && !planned();
   for (const id of ["front-under", "front", "front-stationary", "front-dash", "front-marks", "centers"]) on(id, fronts);
   for (const id of ["st-barb", "st-sky", "st-t", "st-d", "st-p"]) on(id, stations);
@@ -697,7 +706,7 @@ function surfaceLayers(F, halo) {
   ];
 }
 export async function start({ el, at, zoom, es, places, on }) {
-  tell = on;
+  tell = on; { const list = [...places].sort((a, b) => a[4] - b[4]), z = thin(list, list, 50); spots = list.filter((p) => z.has(p)).map((p) => [p, z.get(p)]); }
   const line = (id, k, color, width) => ({ id, type: "line", source: "lines", filter: ["==", ["get", "k"], k], paint: { "line-color": color, "line-width": width }, layout: { "line-join": "round" } });
   const F = ["Inter Display Bold"], halo = { "text-halo-color": "rgba(0,0,0,.92)", "text-halo-width": 1.7, "text-halo-blur": 0.4 };
   const point = (c, properties) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties });
@@ -711,7 +720,7 @@ export async function start({ el, at, zoom, es, places, on }) {
         lines: { type: "geojson", data: "/radar/borders.json" }, counties: { type: "geojson", data: none() }, warnings: { type: "geojson", data: none() }, seas: { type: "geojson", data: labelsFor(es) },
         ...Object.fromEntries(["cone", "ww", "ens", "models", "ends", "past", "dots", "track", "points", "now"].map((k) => ["h-" + k, { type: "geojson", data: none() }])), mlines: { type: "geojson", data: none() }, mcenters: { type: "geojson", data: none() }, fronts: { type: "geojson", data: none() }, centers: { type: "geojson", data: none() }, stations: { type: "geojson", data: none() }, floods: { type: "geojson", data: none() }, ...Object.fromEntries(["outlook", "talks", "tropics", "reports", "sea", "buoys"].map((k) => [k, { type: "geojson", data: none() }])), picked: { type: "geojson", data: none() }, paths: { type: "geojson", data: none() },
         dots: { type: "geojson", data: { type: "FeatureCollection", features: radars.map((r) => point([r[3], r[4]], { id: r[0], n: r[0].toUpperCase() })) } },
-        towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
+        numbers: { type: "geojson", data: none() }, towns: { type: "geojson", data: { type: "FeatureCollection", features: places.map((p) => point([p[1], p[2]], { n: p[0], z: p[4] })) } },
       },
       sky: { "sky-color": "#04070d", "horizon-color": "#2d66ab", "fog-color": "#0a1422", "sky-horizon-blend": 0.75, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75, "atmosphere-blend": 0 },
       layers: [
@@ -741,6 +750,8 @@ export async function start({ el, at, zoom, es, places, on }) {
         { id: "picked-names", type: "symbol", source: "picked", filter: ["==", ["geometry-type"], "Point"], layout: { "icon-image": "town dot", "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.5, "text-padding": 2, "symbol-sort-key": ["get", "i"] }, paint: { "text-color": "#fff", ...halo } },
         { id: "town-dots", type: "circle", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], paint: { "circle-radius": 3, "circle-color": "#b30000", "circle-stroke-color": "#fff", "circle-stroke-width": 1.6 } },
         { id: "towns", type: "symbol", source: "towns", filter: ["<=", ["get", "z"], ["zoom"]], layout: { "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 15], "text-variable-anchor": ["bottom", "top", "right", "left"], "text-radial-offset": 0.55, "text-padding": 5, "symbol-sort-key": ["get", "z"] }, paint: { "text-color": "#fff", ...halo } },
+        { id: "number-names", type: "symbol", source: "numbers", filter: ["<=", ["get", "named"], ["zoom"]], layout: { visibility: "none", "text-field": ["get", "n"], "text-font": F, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 12.5, 7, 14.5], "text-anchor": "top", "text-offset": [0, 1.02], "text-padding": 0, "text-line-height": 1, "symbol-sort-key": ["get", "named"] }, paint: { "text-color": "#fff", ...halo } },
+        { id: "numbers", type: "symbol", source: "numbers", filter: ["<=", ["get", "z"], ["zoom"]], layout: { visibility: "none", "text-field": ["get", "v"], "text-font": ["Inter Display ExtraBold"], "text-size": ["interpolate", ["linear"], ["zoom"], 3, 17, 7, 21], "text-line-height": 1, "text-offset": ["case", ["==", ["get", "up"], 1], ["literal", [0, -0.95]], ["literal", [0, 0]]], "text-allow-overlap": true, "text-padding": 0 }, paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,.95)", "text-halo-width": 2, "text-halo-blur": 0.3 } },
         { id: "iso-names", type: "symbol", source: "mlines", layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "v"], "text-font": F, "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 2 } },
         ...surfaceLayers(F, halo), ...stormLayers(F, halo),
         { id: "outlook-names", type: "symbol", source: "outlook", layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["get", "n"], "text-font": F, "text-size": 13, "text-max-angle": 38, "text-padding": 6 }, paint: { "text-color": ["get", "color"], ...halo } },
