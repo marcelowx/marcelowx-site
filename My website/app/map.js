@@ -6,7 +6,7 @@ import { N as NEAR } from "./nowcast.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
 import { tracks, apart } from "./tracks.js";
-import { STAR, spotIn, meshOf, linesOf, clean, blend } from "./sky.js";
+import { STAR, DISK, CLOSE, lookAt, within, meshOf, linesOf, clean, blend } from "./sky.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
 
 const NWS = "https://opengeo.ncep.noaa.gov/geoserver/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
@@ -68,7 +68,7 @@ async function getScan(id, kind, t) {
   if (kind === "rain") hideOthers(f, types, gap, 780);
   return { t: at, id: t, rough: kind === "rain" && (!types || gap > 0), fresh: true, ...f };
 }
-function drop(f) { const gl = map.painter?.context?.gl; if (f.tex && gl) gl.deleteTexture(f.tex); f.data = f.tex = null; }
+function drop(f) { const gl = map.painter?.context?.gl; f.parts?.forEach(drop); if (f.tex && gl) gl.deleteTexture(f.tex); f.data = f.tex = null; }
 let job = 0;
 async function loadSite(first) {
   const mine = ++job, id = view.site, kind = view.product, key = id + " " + kind;
@@ -367,41 +367,60 @@ function clearSat() { satJob++; setReel("sat", []); satOn = ""; dropGoes(); }
 /* The satellite's other bands: NOAA's own pictures (netlify/functions/goes.mjs), without their lines (sky.js), bent onto the map */
 const goes = { list: [], key: "", kind: "", lines: {} };
 function dropGoes() { goes.list.forEach(drop); goes.list = []; goes.key = goes.kind = ""; }
-const oneBand = async (side, band, t, big, [x0, y0]) => { // -> its pixels, 1250 x 750
-  const d = new Date(t).toISOString().replace(/\D/g, "").slice(0, 12), r = await fetch(`/api/goes/${side}/${band}/${d}/${big ? 2500 : 1250}`, { signal: AbortSignal.timeout(25e3) }); if (!r.ok) throw Error(band + " " + r.status);
-  const pic = await createImageBitmap(await r.blob()), c = document.createElement("canvas"); c.width = 1250; c.height = 750; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(pic, -x0, -y0); pic.close(); return g.getImageData(0, 0, 1250, 750).data;
+/* Two pictures for each moment: the whole Earth below ("base"), and over the U.S., Mexico and the Caribbean a sharper one with soft edges ("sharp").
+   A piece: { wide: pixels across the whole picture, x, y, w, h: the part of it that is used, box: that part in the satellite's angles } */
+const piece = (wide, tall, all, x, y, w, h) => ({ wide, x, y, w, h, id: [wide, x, y, w].join(), box: [all[0] + (x / wide) * all[2], all[1] + (y / tall) * all[3], (w / wide) * all[2], (h / tall) * all[3]] });
+const oneBand = async (side, band, t, p) => { // -> the pixels of a piece
+  const d = new Date(t + (p.wide === 1808 ? 0 : 6e4)).toISOString().replace(/\D/g, "").slice(0, 12), r = await fetch(`/api/goes/${side}/${band}/${d}/${p.wide}`, { signal: AbortSignal.timeout(25e3) }); if (!r.ok) throw Error(band + " " + r.status);
+  const pic = await createImageBitmap(await r.blob()), c = document.createElement("canvas"); c.width = p.w; c.height = p.h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(pic, -p.x, -p.y); pic.close(); return g.getImageData(0, 0, p.w, p.h).data;
 };
-const starWants = () => { // which satellite, and the wide picture or a piece of the sharp one
-  const c = map.getCenter(), side = c.lng < -114 ? "west" : "east", big = map.getZoom() >= 5.2, at = big && spotIn(side, c.lng, c.lat), step = (v, top) => Math.max(0, Math.min(top, Math.round(v / 150) * 150));
-  if (at) for (const f of goes.list.slice(-1)) if (goes.kind === view.sat && f.big && f.side === side) { const x = at[0] * 2500 - f.x0, y = at[1] * 1500 - f.y0; if (x > 330 && x < 920 && y > 200 && y < 550) return { side, big, x0: f.x0, y0: f.y0 }; } // the piece on screen still does
-  return { side, big: !!at, x0: at ? step(at[0] * 2500 - 625, 1250) : 0, y0: at ? step(at[1] * 1500 - 375, 750) : 0 };
+const shrink = (d, p, n) => { // a smaller copy, so the loop fits in a phone's memory
+  if (p.w <= n) return { w: p.w, h: p.h, data: d }; const a = document.createElement("canvas"), b = document.createElement("canvas"); a.width = p.w; a.height = p.h; b.width = b.height = n; a.getContext("2d").putImageData(new ImageData(d, p.w, p.h), 0, 0);
+  const g = b.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(a, 0, 0, n, n); return { w: n, h: n, data: g.getImageData(0, 0, n, n).data };
+};
+const starWants = () => { // which satellite, and which pieces for this view
+  const m = map.getCenter(), side = m.lng < -114 ? "west" : "east", box = map.getContainer(), W = box.clientWidth, Hh = box.clientHeight, old = goes.kind === view.sat && goes.side === side && goes.want, step = (v, k, top) => Math.max(0, Math.min(top, Math.round(v / k) * k)), seen = [];
+  for (let j = 0; j <= 6; j++) for (let i = 0; i <= 4; i++) { const p = map.unproject([(W * i) / 4, (Hh * j) / 6]); seen.push(lookAt(side, p.lng, Math.max(-85, Math.min(85, p.lat)))); }
+  const inside = (p) => seen.every((q) => { if (!q) return false; const [x, y] = within(q, p.box); return x > 0.01 && x < 0.99 && y > 0.01 && y < 0.99; }), whole = piece(1808, 1808, DISK, 0, 0, 1808, 1808), mid = lookAt(side, m.lng, m.lat); let base = whole, sharp = null;
+  if (mid) {
+    const [u, v] = within(mid, DISK), part = piece(1808, 1808, DISK, step(u * 1808 - 550, 50, 708), step(v * 1808 - 550, 50, 708), 1100, 1100); if (old && old.base.w === 1100 && inside(old.base)) base = old.base; else if (inside(part)) base = part;
+    const all = CLOSE[side], [a, b] = within(mid, all); if (a > -0.2 && a < 1.2 && b > -0.2 && b < 1.5) {
+      sharp = piece(1250, 750, all, 0, 0, 1250, 750); if (map.getZoom() >= 5.2) { const x = a * 2500, y = b * 1500, o = old && old.sharp?.wide === 2500 && old.sharp; sharp = o && (x - o.x > 330 || !o.x) && (x - o.x < 920 || o.x === 1250) && (y - o.y > 200 || !o.y) && (y - o.y < 550 || o.y === 750) ? o : piece(2500, 1500, all, step(x - 625, 150, 1250), step(y - 375, 150, 750), 1250, 750); }
+    }
+  }
+  return { side, base, sharp, key: [side, base.id, sharp?.id].join(" ") };
 };
 async function loadStar(first, mine) {
-  const kind = view.sat, { side, big, x0, y0 } = starWants(), place = [side, big, x0, y0].join(), key = kind + " " + place, looped = view.mode === "sat"; setReel("sat", []); satOn = "";
+  const kind = view.sat, want = starWants(), { side, base, sharp } = want, key = kind + " " + want.key, looped = view.mode === "sat"; setReel("sat", []); satOn = "";
   if (goes.kind !== kind) dropGoes(); if (looped && !goes.list.length) tell("loading");
+  const lines = (p, t) => { const id = side + p.id; if (!goes.lines[id] && Object.keys(goes.lines).length > 9) goes.lines = {}; return (goes.lines[id] ||= oneBand(side, "05", t, p).then((d) => linesOf(d, p.w, p.h)).catch((e) => { delete goes.lines[id]; throw e; })); };
+  const make = async (p, at, newest) => { const mask = await lines(p, newest), all = []; for (const b of STAR[kind]) all.push(oneBand(side, b, at, p).then((d) => clean(d, p.w, p.h, mask, +b < 7 ? "gray" : b === "07" ? "short" : "", p.x, p.y, p.wide))); const got = await Promise.all(all), d = got.length > 1 ? blend(got) : got[0], s = shrink(d, p, p.wide === 1808 && innerWidth < 900 ? 1100 : 1808); return { ...s, data: new Uint8Array(s.data.buffer), box: p.box, fresh: true }; };
   try {
     const { t } = await get(`/api/goes/${side}/${STAR[kind][0]}/latest`, "json", 20e3); if (mine !== satJob) return;
-    const same = goes.key === key, times = Array.from({ length: looped ? 9 : 1 }, (_, i) => t - i * 6e5), old = goes.list, wasLast = first || !same || view.i >= old.length - 1; let next = same ? old.filter((f) => times.includes(f.t) || (drop(f), false)) : []; const todo = times.filter((x) => !next.some((f) => f.t === x));
-    const lines = await (goes.lines[place] ||= oneBand(side, "05", t, big, [x0, y0]).then((d) => linesOf(d, 1250, 750)).catch((e) => { delete goes.lines[place]; throw e; })); if (mine !== satJob) return;
-    if (Object.keys(goes.lines).length > 6) goes.lines = { [place]: goes.lines[place] };
-    const put = () => { const was = goes.list[view.i], stay = same && was && next.includes(was); if (goes.list !== next) { goes.list.forEach((f) => next.includes(f) || drop(f)); } next.sort((a, b) => a.t - b.t); goes.list = next; goes.key = key; goes.kind = kind; if (looped) { const i = next.findIndex((f) => f.t >= (was ? was.t : 0)); view.i = first && !was || wasLast && !view.playing || i < 0 ? next.length - 1 : stay ? next.indexOf(was) : i; } tell("frames"); map.triggerRepaint(); };
+    const same = goes.key === key, times = Array.from({ length: looped ? (kind === "dlc" ? 6 : 9) : 1 }, (_, i) => t - i * 6e5), old = goes.list, wasLast = first || !same || view.i >= old.length - 1; let next = same ? old.filter((f) => times.includes(f.t) || (drop(f), false)) : []; const todo = times.filter((x) => !next.some((f) => f.t === x));
+    const put = () => { const was = goes.list[view.i], stay = same && was && next.includes(was); if (goes.list !== next) { goes.list.forEach((f) => next.includes(f) || drop(f)); } next.sort((a, b) => a.t - b.t); goes.list = next; Object.assign(goes, { key, kind, side, want }); if (looped) { const i = next.findIndex((f) => f.t >= (was ? was.t : 0)); view.i = first && !was || wasLast && !view.playing || i < 0 ? next.length - 1 : stay ? next.indexOf(was) : i; } tell("frames"); map.triggerRepaint(); };
     if (next.length && !todo.length) return put(); let bad = 0;
-    const work = async () => { while (todo.length && mine === satJob) { const at = todo.shift(); try { const p = await Promise.all(STAR[kind].map((b) => oneBand(side, b, at, big, [x0, y0]).then((d) => clean(d, 1250, 750, lines, +b < 7 ? "gray" : b === "07" ? "short" : "", x0, y0, big ? 2500 : 1250)))); if (mine !== satJob) return; next.push({ t: at, w: 1250, h: 750, data: new Uint8Array((p.length > 1 ? blend(p) : p[0]).buffer), fresh: true, side, big, x0, y0 }); put(); } catch (e) { bad++; console.warn("Satellite:", kind, e); } } };
+    const work = async () => { while (todo.length && mine === satJob) { const at = todo.shift(); try { const [low, high] = await Promise.all([make(base, at, t), sharp && make(sharp, at, t).catch((e) => { console.warn("Satellite, sharp:", kind, e); return null; })]); if (mine !== satJob) return; next.push({ t: at, side, parts: [low, high].filter(Boolean) }); put(); } catch (e) { bad++; console.warn("Satellite:", kind, e); } } };
     if (todo.length > 1) { const [one] = todo.splice(0, 1), rest = todo.splice(0); todo.push(one); await work(); todo.push(...rest); await Promise.all([work(), work()]); } else await work(); // the newest first, alone
     if (mine === satJob && bad && !goes.list.length) throw Error("no pictures");
   } catch (e) { console.warn("Satellite:", e); if (mine === satJob && !goes.list.length) { if (looped) tell("fail"); setTimeout(() => mine === satJob && loadSat(first), 15e3); } }
 }
 const goesLayer = {
   id: "goes", type: "custom", renderingMode: "2d",
-  onAdd(_, gl) { Object.assign(this, build(gl, VERT, "precision mediump float;varying highp vec2 v;uniform highp vec4 cut;uniform sampler2D a;void main(){highp vec2 t=(v-cut.xy)/cut.zw;if(t.x<0.||t.y<0.||t.x>1.||t.y>1.)discard;gl_FragColor=texture2D(a,t);}", ["m", "a", "cut"])); this.at = [gl.getAttribLocation(this.p, "p"), gl.getAttribLocation(this.p, "q")]; this.mesh = {}; },
+  onAdd(_, gl) { // the edge of the Earth and the edges of the sharp picture fade
+    Object.assign(this, build(gl, VERT, `precision highp float;varying vec2 v;uniform vec4 cut,edge;uniform sampler2D a;
+      void main(){vec2 t=(v-cut.xy)/cut.zw;if(t.x<0.||t.y<0.||t.x>1.||t.y>1.)discard;float k=1.-smoothstep(.476,.489,length(v)/.303744);
+      if(edge.z>0.){vec2 q=(v-edge.xy)/edge.zw,s=min(t,1.-t),e=min(q,1.-q);k*=smoothstep(0.,.05,min(min(s.x,s.y),min(e.x,e.y)));}gl_FragColor=texture2D(a,t)*k;}`, ["m", "a", "cut", "edge"]));
+    this.at = [gl.getAttribLocation(this.p, "p"), gl.getAttribLocation(this.p, "q")]; this.mesh = {};
+  },
   render(gl, args) {
     const list = goes.list, f = list[view.mode === "sat" ? view.i : list.length - 1]; if (!f || !STAR[view.sat] || planned()) return; gl.activeTexture(gl.TEXTURE0); let sent = 0;
-    for (const g of [f, ...list]) if (g.fresh && g.data && sent++ < 1) { fill(gl, (g.tex = gl.createTexture()), gl.RGBA, g.w, g.h, g.data, gl.LINEAR); g.fresh = false; g.data = null; }
+    for (const g of [f, ...list]) for (const p of g.parts) if (p.fresh && (g === f || sent++ < 1)) { fill(gl, (p.tex = gl.createTexture()), gl.RGBA, p.w, p.h, p.data, gl.LINEAR); p.fresh = false; p.data = null; }
     const m = (this.mesh[f.side] ||= (() => { const { at, tri } = meshOf(f.side), p = gl.createBuffer(), i = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW); return { p, i, n: tri.length }; })());
     gl.useProgram(this.p); gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); this.at.forEach((a, k) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 16, k * 8); });
-    gl.uniformMatrix4fv(this.u.m, false, args.defaultProjectionData.mainMatrix); const W = f.big ? 2500 : 1250; gl.uniform4f(this.u.cut, f.x0 / W, f.y0 / (W * 0.6), 1250 / W, 1250 / W);
-    gl.bindTexture(gl.TEXTURE_2D, f.tex); gl.uniform1i(this.u.a, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE);
-    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); this.at.forEach((a) => gl.disableVertexAttribArray(a)); if (list.some((g) => g.fresh)) map.triggerRepaint();
+    gl.uniformMatrix4fv(this.u.m, false, args.defaultProjectionData.mainMatrix); gl.uniform1i(this.u.a, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE);
+    f.parts.forEach((p, i) => { const [l, t, w, h] = CLOSE[f.side]; gl.uniform4f(this.u.cut, ...p.box); gl.uniform4f(this.u.edge, l, t, i ? w : 0, h * 0.966); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); });
+    this.at.forEach((a) => gl.disableVertexAttribArray(a)); if (list.some((g) => g.parts.some((p) => p.fresh))) map.triggerRepaint();
   },
 };
 export const satTime = () => (view.mode !== "sat" && view.sat !== "off" ? (STAR[view.sat] ? goes.list : reels.sat.list).at(-1)?.t || null : null);
@@ -833,6 +852,6 @@ export async function start({ el, at, zoom, es, places, on }) {
   setInterval(refresh, 45e3); setInterval(() => view.awake && !document.hidden && loadFlashes(), 50e3);
   document.addEventListener("visibilitychange", () => { refresh(); run(); });
   map.on("webglcontextrestored", () => location.reload());
-  map.on("moveend", () => { tell("moved"); if (view.mode !== "site") loadPaths(); if (STAR[view.sat] && goes.kind === view.sat && !planned() && view.mode !== "us") { const w = starWants(); if (goes.key !== view.sat + " " + [w.side, w.big, w.x0, w.y0].join()) loadSat(false); } if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
+  map.on("moveend", () => { tell("moved"); if (view.mode !== "site") loadPaths(); if (STAR[view.sat] && goes.kind === view.sat && !planned() && view.mode !== "us") { const w = starWants(); if (goes.key !== view.sat + " " + w.key) loadSat(false); } if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
   return map;
 }

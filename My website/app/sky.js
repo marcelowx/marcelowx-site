@@ -5,21 +5,20 @@
 export const STAR = { dlc: ["05", "03", "02"], ...Object.fromEntries("01 03 04 05 06 07 08 09 10 11 12 14 15 16".split(" ").map((b) => ["b" + b, [b]])) };
 export const sunny = (kind) => kind === "dlc" || /^b0[1-6]$/.test(kind); // these need daylight
 
-/* Where a place is in the picture, 0 to 1 from its top left corner. From the GOES-R user's guide (fixed grid). null: the satellite can't see it */
-const SEES = { east: { lon: -75, x: -0.10136 }, west: { lon: -137, x: -0.07 } }, WIDE = 0.14, TALL = 0.084, TOP = 0.12824;
-const H = 42164160, A = 6378137, B = 6356752.31414, E2 = 1 - (B * B) / (A * A), rad = Math.PI / 180;
-export function spotIn(side, lon, lat) {
-  const { lon: at, x: left } = SEES[side], l = (lon - at) * rad, c = Math.atan(((B * B) / (A * A)) * Math.tan(lat * rad)), r = B / Math.sqrt(1 - E2 * Math.cos(c) ** 2);
+/* Where the satellite looks to see a place: two small angles, to the right and down from the middle of the Earth. From the GOES-R user's guide (fixed grid). null: it can't see it */
+const OVER = { east: -75, west: -137 }, H = 42164160, A = 6378137, B = 6356752.31414, E2 = 1 - (B * B) / (A * A), rad = Math.PI / 180;
+export function lookAt(side, lon, lat) {
+  const l = (lon - OVER[side]) * rad, c = Math.atan(((B * B) / (A * A)) * Math.tan(lat * rad)), r = B / Math.sqrt(1 - E2 * Math.cos(c) ** 2);
   const x = H - r * Math.cos(c) * Math.cos(l), y = -r * Math.cos(c) * Math.sin(l), z = r * Math.sin(c); if (H * (H - x) < y * y + ((A * A) / (B * B)) * z * z) return null;
-  return [(Math.asin(-y / Math.hypot(x, y, z)) - left) / WIDE, (TOP - Math.atan(z / x)) / TALL];
+  return [Math.asin(-y / Math.hypot(x, y, z)), -Math.atan(z / x)];
 }
-/* The part of the map that the picture covers, cut in small triangles: [mercator x, y (0 to 1), picture x, y] */
+/* What each picture covers, in those angles: [left, top, width, height] */
+export const DISK = [-0.151872, -0.151872, 0.303744, 0.303744], CLOSE = { east: [-0.10136, -0.12824, 0.14, 0.084], west: [-0.07, -0.12824, 0.14, 0.084] };
+export const within = ([x, y], [l, t, w, h]) => [(x - l) / w, (y - t) / h];
+/* All that the satellite sees, cut in small triangles: [mercator x, y (0 to 1), its angles] */
 export function meshOf(side) {
-  const [w, e] = side === "east" ? [-130, -52] : [-179.9, -98], [s, n] = [14, 57], step = 0.5, cols = Math.round((e - w) / step), rows = Math.round((n - s) / step), at = [], tri = [], ok = [];
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-    const lon = w + ((e - w) * i) / cols, lat = n - ((n - s) * j) / rows, q = spotIn(side, lon, lat); ok.push(!!q);
-    at.push((lon + 180) / 360, 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI), ...(q || [-9, -9]));
-  }
+  const w = Math.max(-180, OVER[side] - 80), e = OVER[side] + 80, s = -80, n = 80, cols = e - w, rows = n - s, at = [], tri = [], ok = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const lon = w + i, lat = n - j, q = lookAt(side, lon, lat); ok.push(!!q); at.push((lon + 180) / 360, 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI), ...(q || [9, 9])); }
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (ok[a] && ok[b] && ok[c]) tri.push(a, b, c); if (ok[b] && ok[c] && ok[d]) tri.push(b, c, d); }
   return { at: new Float32Array(at), tri: new Uint16Array(tri) };
 }
@@ -40,7 +39,7 @@ export function clean(d, w, h, bad, look, x0 = 0, y0 = 0, wide = 1250) {
   }
   const gray = look === "gray"; if (look === "short") for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], more = (r + g) / 2 - b; if (more > 4 && more < 64 && Math.abs(r - g) < 14) d[k] = d[k + 1] = d[k + 2] = (r + g + b) / 3; } // the glow that the yellow lines leave on gray
   if (gray) for (let k = 0; k < d.length; k += 4) d[k] = d[k + 1] = d[k + 2] = Math.round(d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11);
-  const [lx, ly, size, under] = wide > 1250 ? [87, 1396, 80, 1469] : [52, 685, 43, 725], foot = under - y0, cx = lx - x0, cy = ly - y0, rr = size ** 2; // where NOAA puts the logo and the caption
+  const [lx, ly, size, under] = wide === 1808 ? [89, 1704, 80, 1778] : wide > 1250 ? [87, 1396, 80, 1469] : [52, 685, 43, 725], foot = under - y0, cx = lx - x0, cy = ly - y0, rr = size ** 2; // where NOAA puts the logo and the caption
   for (let y = Math.max(0, Math.floor(cy - size)); y < h; y++) for (let x = 0; x < w; x++) if (y >= foot || (x - cx) ** 2 + (y - cy) ** 2 < rr) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);
   return d;
 }
