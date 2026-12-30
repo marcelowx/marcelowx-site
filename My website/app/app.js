@@ -27,6 +27,8 @@ const art = (path) => { const s = document.createElementNS("http://www.w3.org/20
 
 /* ---------- Settings that stay on this phone ---------- */
 let lang = keep.read("lang", null) || (/^es/i.test(navigator.language) ? "es" : "en"), T = TEXT[lang], celsius = keep.read("celsius", false);
+/* Simple or Pro: how much the map screen shows. Someone who used the app before this choice existed keeps everything until they choose */
+let level = keep.read("level", null), asked = !!level; level ||= keep.read("view", null) ? "pro" : "simple"; const pro = () => level === "pro";
 const inPR = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/Puerto_Rico";
 let place = keep.read("place", null) || (inPR ? { name: "San Juan", lat: 18.4655, lon: -66.1057 } : { name: "Harlingen", lat: 26.1906, lon: -97.6961 });
 let places = [], tab = "map";
@@ -72,13 +74,13 @@ const sfc = () => view.mode === "us" && view.fronts && view.stations; // the sur
 let hot = false; // the temperature maps are on, in the place of the map
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${modelIs()}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? (view.sat === "geo" ? T.geo : T.sky.names[view.sat][0]) : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
-  for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (hot ? "temp" : sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
+  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : pro() ? `${modelIs()}: ${T.fields[view.field]}` : T.fields[view.field] : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? (view.sat === "geo" ? T.geo : T.sky.names[view.sat][0]) : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  for (const b of $("quick").children) { const easy = !pro() && b.value === "model"; b.hidden = !pro() && b.value === "sfc"; b.textContent = easy ? T.level.future : T.quick[b.value]; b.setAttribute("aria-label", easy ? T.fields.refl : T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (hot ? "temp" : sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
-  $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
-  $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
-  $("skyrow").hidden = view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
-  $("span").hidden = !((view.mode === "site" && view.product !== "total") || view.mode === "us") || sfc(); $("span").setAttribute("aria-label", T.spanIs); for (const b of $("span").children) { b.textContent = b.value + " h"; b.setAttribute("aria-label", T.spanOf(+b.value)); b.setAttribute("aria-pressed", String(b.value === view.span)); }
+  $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info; $("s-models").hidden = $("b-tilt").hidden = !pro(); $("b-level").textContent = T.level.names[level]; $("b-level").setAttribute("aria-label", `${T.level.mode}: ${T.level.names[level]}`); document.body.classList.toggle("simple", !pro());
+  $("mrow").hidden = !pro() || view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
+  $("skyrow").hidden = !pro() || view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
+  $("span").hidden = !pro() || !((view.mode === "site" && view.product !== "total") || view.mode === "us") || sfc(); $("span").setAttribute("aria-label", T.spanIs); for (const b of $("span").children) { b.textContent = b.value + " h"; b.setAttribute("aria-label", T.spanOf(+b.value)); b.setAttribute("aria-pressed", String(b.value === view.span)); }
   $("mseg").setAttribute("aria-label", T.modelName); $("mseg").lastElementChild.textContent = T.aiEuro; $("mseg").lastElementChild.setAttribute("aria-label", T.aiEuro + ", AIFS"); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
@@ -105,7 +107,7 @@ function stamp() {
   const run = isModel && f && W.forecast.start;
   const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
   if (view.mode === "storm") return stormStamp(f, list);
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, view.mode === "sat" && f && (sunny(view.sat) || view.sat === "b02") && sunAt(f.t, ...W.map.getCenter().toArray()) < 0 && T.sky.night, run && `${T.run}: ${dated(run)}, ${clock(run)}`, run && guess() && T.reflEst].filter(Boolean).join(" · ");
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, view.mode === "sat" && f && (sunny(view.sat) || view.sat === "b02") && sunAt(f.t, ...W.map.getCenter().toArray()) < 0 && T.sky.night, run && pro() && `${T.run}: ${dated(run)}, ${clock(run)}`, run && guess() && T.reflEst].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
@@ -113,7 +115,7 @@ function stamp() {
   if (past && view.warn && W.warned.list?.length) $("under").textContent = [$("under").textContent, T.warnNow].filter(Boolean).join(" · ");
   const s = $("time"); s.max = Math.max(1, list.length - 1); s.value = view.i; s.disabled = list.length < 2;
   s.style.setProperty("--p", (list.length > 1 ? (view.i / (list.length - 1)) * 100 : 100) + "%"); s.setAttribute("aria-valuetext", $("clock").textContent);
-  $("ago").textContent = !f ? "" : isModel ? (f.hour < 48 ? `+${f.hour} h` : `+${(f.hour / 24).toFixed(f.hour % 24 ? 1 : 0)} d`) : f === last ? T.latest : ago(last.t - f.t);
+  $("ago").textContent = !f ? "" : isModel && !pro() && !sal() ? (f.t - Date.now() < 18e5 ? T.now : f.t - Date.now() < 1728e5 ? `+${Math.round((f.t - Date.now()) / 36e5)} h` : `+${Math.round((f.t - Date.now()) / 864e5)} d`) : isModel ? (f.hour < 48 ? `+${f.hour} h` : `+${(f.hour / 24).toFixed(f.hour % 24 ? 1 : 0)} d`) : f === last ? T.latest : ago(last.t - f.t);
   $("play").hidden = view.mode === "site" && view.product === "total";
 }
 function playButton() { $("go").setAttribute("aria-label", view.playing ? T.pause : T.play); $("go").firstElementChild.innerHTML = view.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'; }
@@ -142,7 +144,7 @@ function legend() {
   if (kind === "total") return box.replaceChildren(strip([[180, 180, 180], [150, 150, 150], [0, 255, 255], [0, 180, 180], [0, 255, 0], [30, 140, 30], [255, 0, 255], [170, 40, 160], [0, 0, 255], [80, 40, 130], [255, 255, 0], [255, 200, 0], [255, 160, 0], [255, 80, 0], [255, 0, 0], [170, 0, 0], [220, 130, 130], [255, 255, 255]]), ends("0.1", "1", "2", "3", "6", "9", "12", "15 " + T.inches));
   const t = colorTable(kind), at = (i) => [...t.subarray(i * 4, i * 4 + 3)], wind = kind === "velocity";
   box.replaceChildren(strip(Array.from({ length: 240 }, (_, x) => at(wind ? Math.max(2, Math.min(255, Math.round(129 + ((x / 119.5 - 1) * 80) / 1.11847))) : Math.round((15 + (x / 239) * 53 + 10) * 3)))),
-    wind ? ends("80", T.toward, "0 mph", T.away, "80") : ends("15", "25", "35", "45", "55", "65 dBZ"));
+    wind ? ends("80", T.toward, "0 mph", T.away, "80") : pro() ? ends("15", "25", "35", "45", "55", "65 dBZ") : ends(...T.level.rain));
 }
 function counts() {
   if (view.mode === "storm") return; $("count").classList.remove("drill");
@@ -160,6 +162,7 @@ function heard(what) {
   else if (what === "fail") note(T.fail);
   else if (what === "frames") { if (W.frames().length) note(); titles(); W.run(); counts(); }
   else if (what === "frame") stamp();
+  else if (what === "moved" && !pro() && view.mode === "model" && !sal() && (view.model === "hrrr") !== W.covered("hrrr", W.map.getCenter().toArray())) { pickModel(view.model === "hrrr" ? "gfs" : "hrrr"); change(); } // the future radar goes on wherever the map goes
   else if (what === "surface") { stamp(); if (sfc() && W.surface.fronts === false && W.surface.stations === false) { note(T.sfcFail); setTimeout(() => $("note").textContent === T.sfcFail && note(), 4000); } }
   else if (what === "overlays") { if (!$("sheet").hidden && $("sheet-body").querySelector(".overs")) overlays(); }
   else { counts(); if ((what === "warnings" || what === "floods") && tab === "alerts") alerts(); }
@@ -181,6 +184,7 @@ $("quick").onclick = (e) => {
   if (wanted === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
   const was = view.mode; view.mode = wanted; view.i = 0;
   if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat" || view.mode === "model") view.sat = "off";
+  if (view.mode === "model" && !pro()) { view.model = "hrrr"; view.field = "refl"; }
   if (view.mode === "model") { if (!W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "hrrr" ? 5 : 4 }); return; }
   if (view.mode === "site") view.site = W.nearest(Object.values(W.map.getCenter()))[0];
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
@@ -196,7 +200,7 @@ function pickModel(m) { view.model = m; if (!FIELDS[view.field].models.includes(
 const pointTime = (t) => `${day(t)} ${hourName(new Date(t).toISOString())}`;
 const drill = () => { shut(); W.storm.models = false; view.playing = true; playButton(); W.openStorm("al152017", Array.from({ length: 13 }, (_, i) => i + 8), true, pointTime); opened(); };
 function follow(s) { shut(); const n = parseInt(s.adv, 10), before = Array.from({ length: Math.min(7, n - 1) }, (_, i) => String(n - Math.min(7, n - 1) + i)); view.playing = false; playButton(); W.openStorm(s.id, [...before, s.adv.replace(/^0+/, "")], false, pointTime); opened(); }
-function opened() { titles(); legend(); $("hop").hidden = true; }
+function opened() { if (!pro()) W.storm.models = false; titles(); legend(); $("hop").hidden = true; }
 async function stormList() {
   const now = el("div", {}, el("p", { className: "dim" }, T.loading));
   sheet(T.storms, now, el("h3", {}, T.drillTitle), el("p", { className: "dim small" }, T.drillNote), el("button", { className: "btn plain", type: "button", onclick: drill }, T.drillBtn), el("p", { className: "dim small", style: "margin-top:14px" }, T.coneNote), el("p", { className: "dim small" }, T.src));
@@ -290,7 +294,25 @@ $("b-me").onclick = async () => {
 };
 function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); W.markMine([place.lon, place.lat]); }
 
-$("b-layers").onclick = layers;
+$("b-layers").onclick = () => (pro() ? layers() : overlays());
+$("b-level").onclick = () => levels();
+/* What Simple mode leaves out. Pro comes back just as it was */
+const EXTRA = ["product", "sat", "talks", "buoys", "fronts", "stations", "isobars", "outlook", "dots", "counties", "model", "field", "span"], EASY = ["off", "storm", "flood", "winter"];
+function ease() {
+  if (sfc()) view.fronts = view.stations = false; Object.assign(view, { product: "rain", talks: false, buoys: false, fronts: false, stations: false, isobars: false, dots: false, counties: true, span: "1" }); W.storm.models = false;
+  view.sat = view.mode === "sat" ? "geo" : "off"; if (!EASY.includes(view.outlook)) { view.outlook = "off"; view.oday = 0; } if (view.model !== "dust") { view.model = "hrrr"; view.field = "refl"; }
+}
+function setLevel(to) {
+  const was = level; level = to; asked = true; view.ahead = to === "simple"; keep.write("level", to); shut(); if (was === to) return titles();
+  if (to === "simple") { keep.write("view-pro", Object.fromEntries(EXTRA.map((k) => [k, view[k]]))); ease(); if (W.map?.getPitch() > 1) $("b-tilt").click(); }
+  else { const old = keep.read("view-pro", {}); if (sal()) { delete old.model; delete old.field; } if (view.mode !== "sat") delete old.sat; else if (old.sat === "off") old.sat = "geo"; Object.assign(view, old); W.storm.models = true; }
+  if (view.mode === "model" && !sal() && W.map && !W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); view.i = 0; if (view.mode === "storm") { titles(); legend(); W.drawStorm(); remember(); } else if (W.map) change(); else { titles(); legend(); remember(); }
+  if (tab === "forecast") forecast(); if (tab === "marcelo") marcelo();
+}
+function levels(first) {
+  const L = T.level, card = (k) => el("button", { type: "button", "aria-pressed": String(!first && level === k), onclick: () => setLevel(k) }, el("b", {}, L.names[k]), el("small", {}, L.about[k]));
+  sheet(first ? L.first : L.mode, el("div", { className: "levels" }, card("simple"), card("pro")), el("p", { className: "dim small", style: "margin-top:12px" }, L.change));
+}
 /* Data overlays: what can be laid over the radar and satellite. Each row turns one on or off and says what there is now */
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const levelName = (k, l) => (l < 1 ? T.risk.plain : `${T.risk.levels[l] || T.ov.level(l)}: ${T.risk[k === "flood" ? "floodNames" : "stormNames"][l]}`);
@@ -338,7 +360,10 @@ function overlays() {
       all.length === 1 && s && el("p", { className: "dim small" }, stepName(k, s, 0)), codes.length > 0 && el("ul", { className: "shades" }, codes.map((c) => el("li", {}, el("i", { style: `background:${W.SHADES[k][c]}` }), O[k + "Names"][c])))];
   };
   const dates = (view.outlook === "storm" || view.outlook === "flood") && W.over.risk.data && W.over.risk.data[view.outlook], days = (key) => view.outlook === key && dates && el("div", { className: "opts dayrow", role: "group", "aria-label": T.risk.day }, dates.map((d, n) => el("button", { type: "button", "aria-pressed": String(view.oday === n), "data-k": "d" + n, onclick: () => { view.oday = n; change(); overlays(); } }, d ? riskName(d.date, HERE) : T.risk.day + " " + (n + 1))));
-  sheet(O.title, el("div", { className: "overs" },
+  if (!pro()) sheet(T.layers, el("div", { className: "overs" }, el("h3", {}, O.now), plain("warn", "#ff3333", O.warnB), plain("flood", "#0b6fd6", O.floodB), live("reports", "#4c3fc4", O.reports, O.reportsB), plain("bolt", "#ffd21a", O.boltB), plain("paths", "#ffffff", O.pathsB),
+    el("h3", {}, O.next), live("storm", "#ffa366", O.storm, O.mainland), days("storm"), live("wet", "#7ddc7d", O.wet, O.mainland), days("flood"), live("winter", "#a9c7dd", O.winter, O.mainland), steps("winter"), live("tropics", "#ff9b2f", O.tropics, O.tropicsB), el("h3", {}, O.sea), live("sea", "#4fd8d0", O.seaAlerts, O.seaB)),
+    el("button", { className: "btn plain into", type: "button", style: "margin-top:16px", onclick: () => levels() }, el("span", {}, T.level.more, el("small", {}, T.level.about.pro)), el("b", { "aria-hidden": "true" }, "›")), el("p", { className: "dim small", style: "margin-top:14px" }, O.src));
+  else sheet(O.title, el("div", { className: "overs" },
     el("h3", {}, O.now), plain("warn", "#ff3333", O.warnB), live("talks", "#ff9df0", O.talks, O.talksB), live("reports", "#4c3fc4", O.reports, O.reportsB), plain("flood", "#0b6fd6", O.floodB), plain("paths", "#ffffff", O.pathsB), plain("bolt", "#ffd21a", O.boltB),
     el("h3", {}, O.next), live("storm", "#ffa366", O.storm, O.mainland), days("storm"), live("wet", "#7ddc7d", O.wet, O.mainland), days("flood"), live("fire", "#ff4a3a", O.fire, O.mainland), steps("fire"), live("winter", "#a9c7dd", O.winter, O.mainland), steps("winter"), live("tropics", "#ff9b2f", O.tropics, O.tropicsB),
     el("h3", {}, O.sea), live("buoys", "#2f80c9", O.buoys, O.buoysB), live("sea", "#4fd8d0", O.seaAlerts, O.seaB),
@@ -567,7 +592,7 @@ async function forecast() {
     ...(hour.length ? [el("h2", {}, T.next), el("ul", { className: "hours", tabIndex: 0, "aria-label": T.next }, hour.map((p, i) => el("li", {}, i ? hourName(p.startTime, tz) : T.now, el("span", { "aria-hidden": "true" }, sky(p, !p.isDaytime)[0]), el("b", {}, deg(p.temperature)), el("em", {}, (p.probabilityOfPrecipitation?.value || 0) >= 10 ? p.probabilityOfPrecipitation.value + "%" : ""))))] : []),
     el("h2", {}, T.seven),
     el("ul", { className: "card days" }, days.map((p) => { const k = p.startTime.slice(0, 10), d = new Date(k + "T12:00:00Z"), q = sky(p), pop = p.probabilityOfPrecipitation?.value || 0; return el("li", {}, el("span", { className: "d" }, day(d, "UTC"), el("small", {}, new Intl.DateTimeFormat(loc(), { timeZone: "UTC", month: lang === "es" ? "short" : "numeric", day: "numeric" }).format(d))), el("span", { className: "i", "aria-hidden": "true" }, q[0]), el("span", { className: "s" }, q[1], pop >= 10 ? el("em", {}, `${T.chance} ${pop}%`) : null), el("span", { className: "t" }, el("span", { "aria-label": `${T.low} ${lows[k] ?? ""}`, role: "text" }, deg(lows[k])), el("b", { "aria-label": `${T.high} ${p.temperature}`, role: "text" }, deg(p.temperature)))); })),
-    el("div", { id: "agree" }), el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
+    pro() && el("div", { id: "agree" }), el("p", { className: "dim small", style: "margin-top:12px" }, T.updated(`${day(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)} ${clock(Date.parse(week.properties.updateTime || week.properties.generatedAt), tz)}`)));
   family(); around(); myDay(); risk(); air(); beachDay(); agree(); page.scrollTop = mark;
   const area = areaOf(state); if (area) takes().then((all) => { const t = all.find((x) => x.id === area), h = $("take-here"); if (t && h) h.replaceChildren(takeCard(t, `${T.take}: ${t.name}`)); }).catch(() => {});
 }
@@ -1102,7 +1127,7 @@ function marcelo() {
     mine, reel, el("h2", {}, T.more),
     el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
     el("h2", {}, T.settings),
-    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); bell.at = 0; bellSync(); })),
+    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.level.mode), pick([["simple", T.level.names.simple], ["pro", T.level.names.pro]], level, setLevel)), el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); bell.at = 0; bellSync(); })),
       el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) { W.drawSurface(); W.drawNumbers(); } legend(); marcelo(); }))),
     el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
   takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});
@@ -1128,9 +1153,9 @@ function words() {
 (async () => {
   const [p, r] = await Promise.all([get("/app/data/places.json"), get("/app/data/radars.json")]);
   places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (view.mode === "storm") view.mode = "site"; if (view.model === "dust") { if (view.mode === "model") view.mode = "site"; pickModel("hrrr"); } W.surface.celsius = celsius;
-  view.site = W.nearest([place.lon, place.lat])[0];
+  if (!pro()) ease(); view.ahead = !pro(); view.site = W.nearest([place.lon, place.lat])[0];
   if (view.mode === "model" && !W.covered(view.model, [place.lon, place.lat])) pickModel("gfs");
-  note(T.loading); words(); fromBell(location.hash) || loadAlerts(); bellSync(); setInterval(() => document.hidden || loadAlerts(), 120e3);
+  note(T.loading); words(); if (!fromBell(location.hash)) { loadAlerts(); if (!asked) levels(true); } bellSync(); setInterval(() => document.hidden || loadAlerts(), 120e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadAlerts(); if (tab === "forecast") forecast(); } });
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
   try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }

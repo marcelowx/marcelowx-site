@@ -216,7 +216,7 @@ export async function dustAhead([lon, lat]) { // -> [{ t, v }], one a day, early
   if (!out.length) throw Error("no dust maps"); return out;
 }
 async function loadModel(first) {
-  const mine = ++modelJob, { model, field } = view, key = model + " " + field;
+  const mine = ++modelJob, { model, field, ahead } = view, key = model + " " + field + (ahead ? " ahead" : ""); // ahead: only the hours to come (Simple mode)
   if (forecast.key !== key) { const f = forecast.list[view.i]; forecast.hold = f && !view.playing ? f.t : null; forecast.list.forEach(drop); // the same moment stays on screen, to compare two models or maps
     forecast.list = []; forecast.key = key; view.i = 0; }
   if (!forecast.list.length) { tell("loading"); map.getSource("mlines").setData(none()); map.getSource("mcenters").setData(none()); }
@@ -224,7 +224,7 @@ async function loadModel(first) {
     const { run, start } = await get(`/api/model/${model}/latest`, "json", 20e3); if (mine !== modelJob) return;
     if (forecast.run !== run) { forecast.list.forEach(drop); forecast.list = []; view.i = 0; }
     forecast.run = run; forecast.start = start;
-    const missing = hoursOf(model, field).filter((h) => !forecast.list.some((f) => f.hour === h)); let bad = 0;
+    const missing = hoursOf(model, field).filter((h) => (!ahead || start + h * 36e5 > Date.now() - 18e5) && !forecast.list.some((f) => f.hour === h)); let bad = 0;
     const off = (t) => Math.abs(t - forecast.hold); if (forecast.hold) missing.sort((a, b) => off(start + a * 36e5) - off(start + b * 36e5));
     const next = async () => {
       while (missing.length && mine === modelJob) {
