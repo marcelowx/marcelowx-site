@@ -61,7 +61,7 @@ LEGAL = {
 <p><strong>Do not rely on this site for decisions that protect life or property.</strong> The forecasts, maps, videos and articles here are for general information and education. Forecasts are uncertain, conditions change quickly, and maps or data can be delayed, incomplete, wrong or unavailable.</p>
 <p>In dangerous weather, follow the National Weather Service, the National Hurricane Center and your local emergency officials. In an emergency in the United States or Puerto Rico, call 911.</p>
 <h2>Independent site</h2>
-<p>This is a personal site. Its content is mine and does not speak for NBC23, CBS4, their owners, any other employer or client, or any government agency. Showing data from an agency or company does not mean it endorses this site.</p>
+<p>This is a personal site. Its content is mine and does not speak for any employer or client, or any government agency. Showing data from an agency or company does not mean it endorses this site.</p>
 <h2>Using my content</h2>
 <p>Unless noted otherwise, the articles, videos, graphics, photos and MarceloWXTV name and branding belong to me. You may:</p>
 <ul>
@@ -95,7 +95,7 @@ LEGAL = {
 <p><strong>No dependas de este sitio para decisiones que protegen vidas o propiedad.</strong> Los pronósticos, mapas, videos y artículos son para información general y educación. Todo pronóstico tiene incertidumbre, las condiciones cambian rápido y los mapas o datos pueden estar atrasados, incompletos, equivocados o no disponibles.</p>
 <p>Ante tiempo peligroso, sigue al Servicio Nacional de Meteorología, al Centro Nacional de Huracanes y a las autoridades locales de manejo de emergencias. En una emergencia en Estados Unidos o Puerto Rico, llama al 911.</p>
 <h2>Sitio independiente</h2>
-<p>Este es un sitio personal. Su contenido es mío y no representa a NBC23, CBS4, sus dueños, ningún otro patrono o cliente, ni a ninguna agencia de gobierno. Mostrar datos de una agencia o empresa no significa que esta respalde el sitio.</p>
+<p>Este es un sitio personal. Su contenido es mío y no representa a ningún patrono o cliente, ni a ninguna agencia de gobierno. Mostrar datos de una agencia o empresa no significa que esta respalde el sitio.</p>
 <h2>Uso de mi contenido</h2>
 <p>Salvo que se indique otra cosa, los artículos, videos, gráficas, fotos y el nombre y la marca MarceloWXTV me pertenecen. Puedes:</p>
 <ul>
