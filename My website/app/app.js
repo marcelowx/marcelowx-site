@@ -9,6 +9,7 @@ import { rain, strikes, plan } from "./nowcast.js";
 import * as B from "./bell.js";
 import * as TM from "./temps.js";
 import { levelAt, inShape, levelIn, onPicture, sameMap, trace } from "./risk.js";
+import { sunny, sunAt } from "./sky.js";
 import * as AG from "./agree.js";
 import { COAST, readSurf, judge, dayKey, localTime, AT_SEA } from "./beach.js";
 const { view, get } = W;
@@ -71,11 +72,12 @@ const sfc = () => view.mode === "us" && view.fronts && view.stations; // the sur
 let hot = false; // the temperature maps are on, in the place of the map
 function titles() {
   const s = W.siteOf(view.site), name = s ? s[1] : "";
-  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? T[view.sat === "ir" ? "ir" : "geo"] : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
+  $("map-title").textContent = hot ? T.tm.title : view.mode === "storm" ? stormName() : view.mode === "model" ? sal() ? T.fields.dust : `${MODELS[view.model].name}: ${T.fields[view.field]}` : sfc() ? T.sfc : view.mode === "us" ? T.mosaic : view.mode === "sat" ? (view.sat === "geo" ? T.geo : T.sky.names[view.sat][0]) : `${view.product === "rain" ? T.radar : T[view.product]}: ${name}`;
   for (const b of $("quick").children) { b.textContent = T.quick[b.value]; b.setAttribute("aria-label", T.quickLong[b.value]); b.setAttribute("aria-pressed", String(b.value === (hot ? "temp" : sfc() ? "sfc" : sal() ? "sal" : view.mode))); }
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
   $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
+  $("srow").hidden = view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
   $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
@@ -101,7 +103,7 @@ function stamp() {
   const run = isModel && f && W.forecast.start;
   const under = W.satTime(), an = !isModel && view.fronts && W.surface.fronts; // the fronts, and a satellite under the radar, have their own times
   if (view.mode === "storm") return stormStamp(f, list);
-  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, run && `${T.run}: ${dated(run)}, ${clock(run)}`, run && guess() && T.reflEst].filter(Boolean).join(" · ");
+  $("under").textContent = [an && `${T.analysis}: ${clock(an.valid, undefined, true)}`, under && `${T.sat}: ${clock(under, undefined, true)}`, view.mode === "sat" && f && (sunny(view.sat) || view.sat === "b02") && sunAt(f.t, ...W.map.getCenter().toArray()) < 0 && T.sky.night, run && `${T.run}: ${dated(run)}, ${clock(run)}`, run && guess() && T.reflEst].filter(Boolean).join(" · ");
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
@@ -126,12 +128,13 @@ function legend() {
   }
   if (sfc()) return $("key").replaceChildren(el("div", { className: "kinds" }, ["cold", "warm", "stationary", "occluded", "trough"].map((k) => el("span", {}, el("i", { className: "line", style: `background:${k === "stationary" ? `linear-gradient(90deg,${W.FRONTS.cold} 50%,${W.FRONTS.warm} 50%)` : W.FRONTS[k]}` }), T.frontKinds[k])), [["stT", "#ff9d8a"], ["stD", "#7dea8f"], ["stP", "#ffe08a"]].map(([k, c]) => el("span", {}, el("b", { style: `color:${c}` }, k === "stP" ? "249" : k === "stT" ? "61" : "45"), T[k]))));
   const kind = view.mode === "us" || view.mode === "model" ? "rain" : view.mode === "sat" ? view.sat : view.product, box = $("key"), ends = (...t) => el("div", { className: "ends" }, t.map((x) => el("span", {}, x)));
-  if (kind === "geo") return box.replaceChildren();
+  if (/^b(0[89]|10)$/.test(kind)) return box.replaceChildren(strip([[255, 120, 0], [255, 215, 0], [255, 255, 0], [120, 120, 30], [0, 0, 130], [70, 70, 170], [150, 150, 210], [255, 255, 255], [200, 220, 200], [120, 170, 110], [60, 130, 60]].flatMap((c) => Array(6).fill(c))), ends(T.sky.dry, T.sky.moist));
+  if (kind === "geo" || kind === "dlc" || kind === "fire" || /^b0[1-7]$/.test(kind)) return box.replaceChildren();
   if (kind === "types") {
     const seen = new Set();
     return box.replaceChildren(el("div", { className: "kinds" }, KINDS.filter((k) => !seen.has(k[2]) && seen.add(k[2])).sort((a) => (a[2] === "other" ? 1 : -1)).map((k) => el("span", {}, el("i", { style: `background:rgb(${k[1]})` }), T.kinds[k[2]]))));
   }
-  if (kind === "ir") return box.replaceChildren(strip([[60, 60, 60], [120, 120, 120], [185, 185, 185], [120, 215, 235], [20, 90, 170], [0, 60, 130], [0, 200, 60], [90, 230, 0], [240, 240, 0], [255, 110, 0], [225, 0, 0], [60, 0, 0]].flatMap((c) => Array(6).fill(c))), ends(T.tops, T.colder));
+  if (kind === "ir" || /^b1[1-6]$/.test(kind)) return box.replaceChildren(strip([[60, 60, 60], [120, 120, 120], [185, 185, 185], [120, 215, 235], [20, 90, 170], [0, 60, 130], [0, 200, 60], [90, 230, 0], [240, 240, 0], [255, 110, 0], [225, 0, 0], [60, 0, 0]].flatMap((c) => Array(6).fill(c))), ends(T.tops, T.colder));
   if (kind === "total") return box.replaceChildren(strip([[180, 180, 180], [150, 150, 150], [0, 255, 255], [0, 180, 180], [0, 255, 0], [30, 140, 30], [255, 0, 255], [170, 40, 160], [0, 0, 255], [80, 40, 130], [255, 255, 0], [255, 200, 0], [255, 160, 0], [255, 80, 0], [255, 0, 0], [170, 0, 0], [220, 130, 130], [255, 255, 255]]), ends("0.1", "1", "2", "3", "6", "9", "12", "15 " + T.inches));
   const t = colorTable(kind), at = (i) => [...t.subarray(i * 4, i * 4 + 3)], wind = kind === "velocity";
   box.replaceChildren(strip(Array.from({ length: 240 }, (_, x) => at(wind ? Math.max(2, Math.min(255, Math.round(129 + ((x / 119.5 - 1) * 80) / 1.11847))) : Math.round((15 + (x / 239) * 53 + 10) * 3)))),
@@ -385,10 +388,18 @@ function layers() {
     el("button", { className: "btn plain into", type: "button", onclick: overlays }, el("span", {}, T.ov.title, el("small", {}, T.ov.hint)), el("b", { "aria-hidden": "true" }, "›")),
     group(T.local, ["rain", "velocity", "types", "total"].map((k) => [T[k], view.mode === "site" && view.product === k, local(k)])),
     group(T.national, [[T.rain, view.mode === "us", () => { if (view.mode === "sat") view.sat = "off"; view.mode = "us"; view.i = 0; }]]),
-    group(T.sat, [[T.geoB, view.sat === "geo", sat("geo")], [T.irB, view.sat === "ir", sat("ir")], [T.off, view.sat === "off", sat("off")]]),
+    group(T.sat, [[T.geoB, view.sat === "geo", sat("geo")], [T.irB, view.sat === "ir", sat("ir")], ...(view.sat !== "off" && view.sat !== "geo" && view.sat !== "ir" ? [[T.sky.names[view.sat][0], true, () => {}]] : []), [T.off, view.sat === "off", sat("off")]]),
+    el("button", { className: "btn plain into", type: "button", style: "margin-top:10px", onclick: skies }, el("span", {}, T.sky.pick, el("small", {}, T.sky.hint)), el("b", { "aria-hidden": "true" }, "›")),
     group(T.extras, [["dots", "dots"], ["counties", "counties"]].map(([k]) => [T[k], view[k], () => (view[k] = !view[k])])));
   $("sheet-body").scrollTop = at; if (focus >= 0) $("sheet-body").querySelectorAll("button")[focus]?.focus({ preventScroll: true });
 }
+/* Every kind of satellite picture, in the order of the satellite's own bands */
+const SKIES = [["made", ["geo", "dlc", "fire"]], ["light", ["b01", "b02", "b03", "b04", "b05", "b06"]], ["short", ["b07"]], ["vapor", ["b08", "b09", "b10"]], ["long", ["b11", "b12", "ir", "b14", "b15", "b16"]]];
+function skies() {
+  const S = T.sky, pick = (k) => { view.sat = k; view.i = 0; if (view.mode === "model" || view.mode === "storm") view.mode = "sat"; change(); shut(); };
+  sheet(S.pick, el("div", { className: "skies" }, SKIES.flatMap(([g, list]) => [el("h3", {}, S.groups[g]), g === "light" && el("p", { className: "dim small" }, S.day), el("div", { className: "opts" }, list.map((k) => el("button", { type: "button", "aria-pressed": String(view.sat === k), "data-k": k, onclick: () => pick(k) }, S.names[k][0], el("small", {}, S.names[k][1]))))])));
+}
+$("sfield").onclick = skies;
 const DIRS = () => (lang === "es" ? "N NE E SE S SO O NO" : "N NE E SE S SW W NW").split(" ");
 function stationCard(id) {
   const s = W.surface.stations?.stations.find((x) => x[0] === id); if (!s) return;

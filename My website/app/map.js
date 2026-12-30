@@ -6,6 +6,7 @@ import { N as NEAR } from "./nowcast.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
 import { tracks, apart } from "./tracks.js";
+import { STAR, spotIn, meshOf, linesOf, clean, blend } from "./sky.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
 
 const NWS = "https://opengeo.ncep.noaa.gov/geoserver/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
@@ -334,11 +335,11 @@ async function loadMosaic(first) {
     if (mine === usJob && view.mode === "us" && !reels.mosaic.list.length) { tell("fail"); setTimeout(() => mine === usJob && view.mode === "us" && loadMosaic(first), 15e3); }
   }
 }
-const SATS = { geo: ["GeoColor", 7], ir: ["Band13_Clean_Infrared", 6] };
+const SATS = { geo: ["GeoColor", 7], ir: ["Band13_Clean_Infrared", 6], b02: ["Band2_Red_Visible_1km", 7], fire: ["FireTemp", 7] };
 let satJob = 0, satOn = "";
 async function loadSat(first) {
   const mine = ++satJob, kind = view.sat;
-  if (kind === "off") return clearSat();
+  if (kind === "off") return clearSat(); if (STAR[kind]) return loadStar(first, mine); if (goes.list.length) dropGoes();
   const side = map.getCenter().lng < -114 ? "West" : "East", [band, top] = SATS[kind], layer = `GOES-${side}_ABI_${band}`, set = `GoogleMapsCompatible_Level${top}`;
   if (first && view.mode === "sat") tell("loading");
   try {
@@ -361,8 +362,49 @@ async function loadSat(first) {
     if (mine === satJob && !reels.sat.list.length) { if (view.mode === "sat") tell("fail"); setTimeout(() => mine === satJob && loadSat(first), 15e3); }
   }
 }
-function clearSat() { satJob++; setReel("sat", []); satOn = ""; }
-export const satTime = () => (view.mode !== "sat" && view.sat !== "off" && reels.sat.list.length ? reels.sat.list.at(-1).t : null);
+function clearSat() { satJob++; setReel("sat", []); satOn = ""; dropGoes(); }
+
+/* The satellite's other bands: NOAA's own pictures (netlify/functions/goes.mjs), without their lines (sky.js), bent onto the map */
+const goes = { list: [], key: "", kind: "", lines: {} };
+function dropGoes() { goes.list.forEach(drop); goes.list = []; goes.key = goes.kind = ""; }
+const oneBand = async (side, band, t, big, [x0, y0]) => { // -> its pixels, 1250 x 750
+  const d = new Date(t).toISOString().replace(/\D/g, "").slice(0, 12), r = await fetch(`/api/goes/${side}/${band}/${d}/${big ? 2500 : 1250}`, { signal: AbortSignal.timeout(25e3) }); if (!r.ok) throw Error(band + " " + r.status);
+  const pic = await createImageBitmap(await r.blob()), c = document.createElement("canvas"); c.width = 1250; c.height = 750; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(pic, -x0, -y0); pic.close(); return g.getImageData(0, 0, 1250, 750).data;
+};
+const starWants = () => { // which satellite, and the wide picture or a piece of the sharp one
+  const c = map.getCenter(), side = c.lng < -114 ? "west" : "east", big = map.getZoom() >= 5.2, at = big && spotIn(side, c.lng, c.lat), step = (v, top) => Math.max(0, Math.min(top, Math.round(v / 150) * 150));
+  if (at) for (const f of goes.list.slice(-1)) if (goes.kind === view.sat && f.big && f.side === side) { const x = at[0] * 2500 - f.x0, y = at[1] * 1500 - f.y0; if (x > 330 && x < 920 && y > 200 && y < 550) return { side, big, x0: f.x0, y0: f.y0 }; } // the piece on screen still does
+  return { side, big: !!at, x0: at ? step(at[0] * 2500 - 625, 1250) : 0, y0: at ? step(at[1] * 1500 - 375, 750) : 0 };
+};
+async function loadStar(first, mine) {
+  const kind = view.sat, { side, big, x0, y0 } = starWants(), place = [side, big, x0, y0].join(), key = kind + " " + place, looped = view.mode === "sat"; setReel("sat", []); satOn = "";
+  if (goes.kind !== kind) dropGoes(); if (looped && !goes.list.length) tell("loading");
+  try {
+    const { t } = await get(`/api/goes/${side}/${STAR[kind][0]}/latest`, "json", 20e3); if (mine !== satJob) return;
+    const same = goes.key === key, times = Array.from({ length: looped ? 9 : 1 }, (_, i) => t - i * 6e5), old = goes.list, wasLast = first || !same || view.i >= old.length - 1; let next = same ? old.filter((f) => times.includes(f.t) || (drop(f), false)) : []; const todo = times.filter((x) => !next.some((f) => f.t === x));
+    const lines = await (goes.lines[place] ||= oneBand(side, "05", t, big, [x0, y0]).then((d) => linesOf(d, 1250, 750)).catch((e) => { delete goes.lines[place]; throw e; })); if (mine !== satJob) return;
+    if (Object.keys(goes.lines).length > 6) goes.lines = { [place]: goes.lines[place] };
+    const put = () => { const was = goes.list[view.i], stay = same && was && next.includes(was); if (goes.list !== next) { goes.list.forEach((f) => next.includes(f) || drop(f)); } next.sort((a, b) => a.t - b.t); goes.list = next; goes.key = key; goes.kind = kind; if (looped) { const i = next.findIndex((f) => f.t >= (was ? was.t : 0)); view.i = first && !was || wasLast && !view.playing || i < 0 ? next.length - 1 : stay ? next.indexOf(was) : i; } tell("frames"); map.triggerRepaint(); };
+    if (next.length && !todo.length) return put(); let bad = 0;
+    const work = async () => { while (todo.length && mine === satJob) { const at = todo.shift(); try { const p = await Promise.all(STAR[kind].map((b) => oneBand(side, b, at, big, [x0, y0]).then((d) => clean(d, 1250, 750, lines, +b < 7 ? "gray" : b === "07" ? "short" : "", x0, y0, big ? 2500 : 1250)))); if (mine !== satJob) return; next.push({ t: at, w: 1250, h: 750, data: new Uint8Array((p.length > 1 ? blend(p) : p[0]).buffer), fresh: true, side, big, x0, y0 }); put(); } catch (e) { bad++; console.warn("Satellite:", kind, e); } } };
+    if (todo.length > 1) { const [one] = todo.splice(0, 1), rest = todo.splice(0); todo.push(one); await work(); todo.push(...rest); await Promise.all([work(), work()]); } else await work(); // the newest first, alone
+    if (mine === satJob && bad && !goes.list.length) throw Error("no pictures");
+  } catch (e) { console.warn("Satellite:", e); if (mine === satJob && !goes.list.length) { if (looped) tell("fail"); setTimeout(() => mine === satJob && loadSat(first), 15e3); } }
+}
+const goesLayer = {
+  id: "goes", type: "custom", renderingMode: "2d",
+  onAdd(_, gl) { Object.assign(this, build(gl, VERT, "precision mediump float;varying highp vec2 v;uniform highp vec4 cut;uniform sampler2D a;void main(){highp vec2 t=(v-cut.xy)/cut.zw;if(t.x<0.||t.y<0.||t.x>1.||t.y>1.)discard;gl_FragColor=texture2D(a,t);}", ["m", "a", "cut"])); this.at = [gl.getAttribLocation(this.p, "p"), gl.getAttribLocation(this.p, "q")]; this.mesh = {}; },
+  render(gl, args) {
+    const list = goes.list, f = list[view.mode === "sat" ? view.i : list.length - 1]; if (!f || !STAR[view.sat] || planned()) return; gl.activeTexture(gl.TEXTURE0); let sent = 0;
+    for (const g of [f, ...list]) if (g.fresh && g.data && sent++ < 1) { fill(gl, (g.tex = gl.createTexture()), gl.RGBA, g.w, g.h, g.data, gl.LINEAR); g.fresh = false; g.data = null; }
+    const m = (this.mesh[f.side] ||= (() => { const { at, tri } = meshOf(f.side), p = gl.createBuffer(), i = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW); return { p, i, n: tri.length }; })());
+    gl.useProgram(this.p); gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); this.at.forEach((a, k) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 16, k * 8); });
+    gl.uniformMatrix4fv(this.u.m, false, args.defaultProjectionData.mainMatrix); const W = f.big ? 2500 : 1250; gl.uniform4f(this.u.cut, f.x0 / W, f.y0 / (W * 0.6), 1250 / W, 1250 / W);
+    gl.bindTexture(gl.TEXTURE_2D, f.tex); gl.uniform1i(this.u.a, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE);
+    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); this.at.forEach((a) => gl.disableVertexAttribArray(a)); if (list.some((g) => g.fresh)) map.triggerRepaint();
+  },
+};
+export const satTime = () => (view.mode !== "sat" && view.sat !== "off" ? (STAR[view.sat] ? goes.list : reels.sat.list).at(-1)?.t || null : null);
 
 /* ---------- Around one place, for the Forecast tab: three radar pictures and the last half hour of lightning ---------- */
 export async function radarNear([lon, lat], back = 0) { // -> [{ t, dbz }], oldest first, 1 km a point; null = no radar map there. back: minutes ago, for tests
@@ -642,7 +684,7 @@ async function loadSurface() {
 }
 
 /* ---------- The loop, whatever is in it ---------- */
-export const frames = () => (view.mode === "storm" ? storm.list : view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : reels.sat.list);
+export const frames = () => (view.mode === "storm" ? storm.list : view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : STAR[view.sat] ? goes.list : reels.sat.list);
 export function show(i) {
   const list = frames(); if (!list.length) return;
   forecast.hold = null; view.i = (i + list.length) % list.length;
@@ -663,7 +705,7 @@ export function apply(first = true) { // reads "view" and loads what it asks for
   if (view.mode !== "us") { usJob++; setReel("mosaic", []); }
   if (view.mode !== "site") job++;
   if (view.mode === "sat" && view.sat === "off") view.sat = "geo";
-  if (first && view.mode === "sat") clearSat();
+  if (first && view.mode === "sat" && !(STAR[view.sat] && goes.kind === view.sat)) clearSat();
   if (view.mode !== "model") { modelJob++; if (first) { map.getSource("mcenters").setData(none()); map.getSource("mlines").setData((view.isobars && view.mode !== "storm" && isobars.data) || none()); } }
   if (view.mode !== "storm" && first) { stormJob++; drawStorm(); }
   if (view.mode === "model") loadModel(first); else if (view.mode === "site") loadSite(first); else if (view.mode === "us") loadMosaic(first);
@@ -783,7 +825,7 @@ export async function start({ el, at, zoom, es, places, on }) {
   map.addImage("tropic spot", draw(20, 20, (g) => { g.lineCap = "round"; for (const [c, w] of [["#000", 7], ["#fff", 3.6]]) { g.strokeStyle = c; g.lineWidth = w; strokes(g, [[5, 5, 15, 15], [15, 5, 5, 15]]); } }), { pixelRatio: 3 });
   map.addImage("town dot", draw(9, 9, (g) => { g.beginPath(); g.arc(4.5, 4.5, 3, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.4; g.strokeStyle = "#000"; g.stroke(); }), { pixelRatio: 3 });
   map.addImage("path tip", arrowArt(), { pixelRatio: 3 }); map.addImage("flood new", floodArt("#0b6fd6"), { pixelRatio: 3 }); map.addImage("flood old", floodArt("#5d7186"), { pixelRatio: 3 });
-  map.addLayer(radarLayer, "county"); map.addLayer(bolts);
+  map.addLayer(goesLayer, "under-radar"); map.addLayer(radarLayer, "county"); map.addLayer(bolts);
   view.awake = true; apply(); loadWarnings(); loadFloods();
   get("/app/data/counties.json").then(({ transform: { scale: [a, b], translate: [c, d] }, arcs }) => { // county lines, packed as steps from point to point
     map.getSource("counties").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: arcs.map((arc) => { let x = 0, y = 0; return arc.map(([p, q]) => [(x += p) * a + c, (y += q) * b + d]); }) } });
@@ -791,6 +833,6 @@ export async function start({ el, at, zoom, es, places, on }) {
   setInterval(refresh, 45e3); setInterval(() => view.awake && !document.hidden && loadFlashes(), 50e3);
   document.addEventListener("visibilitychange", () => { refresh(); run(); });
   map.on("webglcontextrestored", () => location.reload());
-  map.on("moveend", () => { tell("moved"); if (view.mode !== "site") loadPaths(); if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
+  map.on("moveend", () => { tell("moved"); if (view.mode !== "site") loadPaths(); if (STAR[view.sat] && goes.kind === view.sat && !planned() && view.mode !== "us") { const w = starWants(); if (goes.key !== view.sat + " " + [w.side, w.big, w.x0, w.y0].join()) loadSat(false); } if (view.sat !== "off" && satOn && satOn.includes("West") !== map.getCenter().lng < -114) loadSat(true); });
   return map;
 }

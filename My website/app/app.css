@@ -131,7 +131,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .key .kinds b{font-weight:700}.key .kinds i.line{width:18px;height:4px;border-radius:2px}
 #quick{grid-auto-columns:auto;overflow-x:auto;scrollbar-width:none}#quick button{padding:0 9px;font-size:14px;white-space:nowrap}
 .mrow{display:grid;grid-template-columns:auto 1fr;gap:8px}.mrow .seg button{padding:0 13px}
-#mfield{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 13px;border-radius:11px;background:#232329;font-weight:700;font-size:15px;line-height:1.2}#mfield svg{flex:none;width:18px;height:18px;color:var(--hot);stroke-width:3}
+#mfield,#sfield{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 13px;border-radius:11px;background:#232329;font-weight:700;font-size:15px;line-height:1.2}#mfield svg,#sfield svg{flex:none;width:18px;height:18px;color:var(--hot);stroke-width:3}
 #badge.fcst{background:#1f5fbf}
 .opts small{display:block;margin-top:2px;font-weight:400;font-size:13px;color:var(--dim)}
 @media(max-width:350px){#quick{gap:0}#quick button{padding:0 5px;font-size:12.5px;letter-spacing:-.02em}}
@@ -216,6 +216,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .over u{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:#4a4a54;text-decoration:none}.over u::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.over[aria-checked=true] u{background:#1f8a43}.over[aria-checked=true] u::after{transform:translateX(20px)}
 .dayrow{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));margin:2px 0 12px}.dayrow button{min-height:44px;padding:6px 8px}
 @media (prefers-reduced-motion:reduce){.over u::after{transition:none}}
+#srow:not([hidden]){display:grid;grid-template-columns:1fr}.skies h3{margin:18px 0 8px;font-size:16px;font-weight:800}.skies h3:first-child{margin-top:2px}.skies .dim{margin:-4px 0 8px}.skies .opts button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;line-height:1.3;color:var(--dim)}.skies .opts button[aria-pressed=true] small{color:#fff}
 .shades{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;margin:2px 0 14px;padding:0;list-style:none;font-size:14.5px}.shades li{display:flex;align-items:center;gap:8px}.shades i{flex:none;width:16px;height:16px;border-radius:4px}
 .steps{margin:8px 0 12px;padding-left:24px}.steps li{padding:6px 0}.over:disabled,.btn:disabled{opacity:.55}#sheet .hot{color:#ff9a9a}
 /* Temperature maps, as on marcelowx.com */
