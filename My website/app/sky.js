@@ -40,8 +40,8 @@ export function clean(d, w, h, bad, look, x0 = 0, y0 = 0, wide = 1250) {
   }
   const gray = look === "gray"; if (look === "short") for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], more = (r + g) / 2 - b; if (more > 4 && more < 64 && Math.abs(r - g) < 14) d[k] = d[k + 1] = d[k + 2] = (r + g + b) / 3; } // the glow that the yellow lines leave on gray
   if (gray) for (let k = 0; k < d.length; k += 4) d[k] = d[k + 1] = d[k + 2] = Math.round(d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11);
-  const f = wide / 1250, foot = Math.floor(725 * f) - y0, cx = 52 * f - x0, cy = 685 * f - y0, rr = (43 * f) ** 2;
-  for (let y = Math.max(0, Math.floor(cy - 43 * f)); y < h; y++) for (let x = 0; x < w; x++) if (y >= foot || (x - cx) ** 2 + (y - cy) ** 2 < rr) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);
+  const [lx, ly, size, under] = wide > 1250 ? [87, 1396, 80, 1469] : [52, 685, 43, 725], foot = under - y0, cx = lx - x0, cy = ly - y0, rr = size ** 2; // where NOAA puts the logo and the caption
+  for (let y = Math.max(0, Math.floor(cy - size)); y < h; y++) for (let x = 0; x < w; x++) if (y >= foot || (x - cx) ** 2 + (y - cy) ** 2 < rr) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);
   return d;
 }
 /* Day Land Cloud: three bands as red, green and blue. Ice clouds and snow are cyan, low clouds white, plants green */
