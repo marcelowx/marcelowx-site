@@ -9,9 +9,10 @@
   "assets": { "directory": "public" },
   "cache": { "enabled": true },
   // PAST keeps the last 24 hours of the national radar, in small pictures
+  // DESK runs the heavy data feeds (feeds.mjs says why)
   // Phone alerts: one object keeps the phones and wakes itself every minute; the schedule only restarts it if it ever stops
-  "durable_objects": { "bindings": [{ "name": "WATCH", "class_name": "Watch" }, { "name": "PAST", "class_name": "Past" }] },
-  "exports": { "Watch": { "type": "durable-object", "storage": "sqlite" }, "Past": { "type": "durable-object", "storage": "sqlite" } },
+  "durable_objects": { "bindings": [{ "name": "WATCH", "class_name": "Watch" }, { "name": "PAST", "class_name": "Past" }, { "name": "DESK", "class_name": "Desk" }] },
+  "exports": { "Watch": { "type": "durable-object", "storage": "sqlite" }, "Past": { "type": "durable-object", "storage": "sqlite" }, "Desk": { "type": "durable-object", "storage": "sqlite" } },
   "triggers": { "crons": ["*/10 * * * *"] },
   "observability": { "enabled": true }
 }
