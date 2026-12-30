@@ -6,6 +6,7 @@ import { N as NEAR } from "./nowcast.js";
 import { M, FLOOR, READ, KINDS, learner, colorTable, decode, hideOthers, mph, code, VERT, FRAG, build, fill, boltArt } from "./engine.js";
 import { WARNINGS } from "./words.js";
 import { tracks, apart } from "./tracks.js";
+import { steps, order } from "./past.js";
 import { STAR, DISK, CLOSE, lookAt, within, meshOf, linesOf, clean, blend } from "./sky.js";
 import { MODELS, FIELDS, LINES, hoursOf, mixAt } from "./fields.js";
 
@@ -26,7 +27,7 @@ const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.t
 export const km = (a, b) => 111.2 * Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]);
 
 /* What is on: mode "site" (one radar), "us" (all radars) or "sat" (satellite alone). sat: "off", "geo", "ir", also under the radar */
-export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, reports: false, talks: false, tropics: false, outlook: "off", oday: 0, buoys: false, sea: false, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
+export const view = { mode: "site", site: "kbro", product: "rain", sat: "off", bolt: true, warn: true, flood: true, paths: true, reports: false, talks: false, tropics: false, outlook: "off", oday: 0, span: "1", buoys: false, sea: false, dots: false, counties: true, fronts: false, stations: false, isobars: false, model: "hrrr", field: "refl", i: 0, playing: !CALM };
 export const radars = []; // [id, name, state, lon, lat]
 export const siteOf = (id) => radars.find((r) => r[0] === id);
 export const nearest = (at) => radars.reduce((a, b) => (km([b[3], b[4]], at) < km([a[3], a[4]], at) ? b : a));
@@ -55,7 +56,7 @@ async function read(url, value) {
 /* ---------- One radar ---------- */
 const shelf = {}, typed = {}; // "kbro rain" -> its scans, oldest first: { t, data, w, h, tex }
 const boxOf = (id) => { const s = siteOf(id), [x, y] = metres(s[3], s[4]), k = 1 / Math.cos((s[4] * Math.PI) / 180); return [x - REACH[0] * k, y - REACH[1] * k, x + REACH[0] * k, y + REACH[1] * k]; };
-const scans = () => shelf[view.site + " " + view.product] || [];
+const scans = () => (long() ? past.list : shelf[view.site + " " + view.product] || []);
 const totals = learner(); // the storm total keeps the NWS's own colours
 async function getScan(id, kind, t) {
   const box = boxOf(id), at = Date.parse(t);
@@ -71,6 +72,7 @@ async function getScan(id, kind, t) {
 function drop(f) { const gl = map.painter?.context?.gl; f.parts?.forEach(drop); if (f.tex && gl) gl.deleteTexture(f.tex); f.data = f.tex = null; }
 let job = 0;
 async function loadSite(first) {
+  if (long()) return loadPast();
   const mine = ++job, id = view.site, kind = view.product, key = id + " " + kind;
   const list = (shelf[key] = shelf[key] || []);
   if (first) { view.i = Math.max(0, list.length - 1); tell(list.length ? "frames" : "loading"); }
@@ -105,6 +107,28 @@ async function loadSite(first) {
     if (!list.length) { tell("fail"); setTimeout(() => mine === job && view.mode === "site" && loadSite(first), 15e3); }
   }
 }
+/* ---------- Longer loops, 3 to 24 hours: NOAA's older scans of one radar (past.js reads them, away from the screen), or the national mosaic that cloudflare/past.mjs keeps ---------- */
+const past = { list: [], key: "" }, MIN = 6e4, STEPS = { site: { 3: 0, 6: 10 * MIN, 12: 15 * MIN, 24: 30 * MIN }, us: { 3: 0, 6: 0, 12: 20 * MIN, 24: 30 * MIN } }, OLD = [870, 742];
+export const long = () => view.span !== "1" && ((view.mode === "site" && view.product !== "total") || view.mode === "us");
+let pastJob = 0, reader = null, asks = 0; const waits = {};
+const readOld = (what) => new Promise((ok, no) => { // -> the numbers of one older scan
+  reader ||= Object.assign(new Worker("/app/past-worker.js", { type: "module" }), { onmessage: ({ data: { n, data, error } }) => { const w = waits[n]; delete waits[n]; if (w) { clearTimeout(w.late); error ? w.no(Error(error)) : w.ok(data); } } }); const n = ++asks; waits[n] = { ok, no, late: setTimeout(() => { delete waits[n]; no(Error("late")); }, 45e3) }; reader.postMessage({ n, ...what });
+});
+function clearPast() { pastJob++; past.list.forEach(drop); past.list = []; past.key = ""; }
+async function loadPast() {
+  const { mode, site, product, span } = view, key = [mode, mode === "site" ? site + product : "", span].join(), step = STEPS[mode][span], from = () => Date.now() - span * 36e5; job++; usJob++; setReel("mosaic", []);
+  if (past.key !== key) { clearPast(); past.key = key; view.i = 0; tell("loading"); } const mine = ++pastJob, mode2 = mode === "site";
+  try {
+    let all, make; // all: [time, ...what it takes to get it]
+    if (mode2) { const { scans: s } = await get(`/api/past/site/${site.slice(1)}/${product}/${span}`, "json", 20e3); all = s; const box = boxOf(site); make = async ([t, file, types, gap]) => ({ t, w: OLD[0], h: OLD[1], fresh: true, data: await readOld({ kind: product, key: file, types, gap, box, w: OLD[0], h: OLD[1] }) }); }
+    else { const { conus, carib } = await get("/api/past/us", "json", 20e3), has = new Set(carib), first = from(); all = conus.filter((t) => t >= first).map((t) => [t]); const stamp = (t) => new Date(t).toISOString().replace(/\D/g, "").slice(0, 12);
+      make = async ([t]) => ({ t, parts: (await Promise.all([numbers(`/api/past/us/conus/${stamp(t)}`), has.has(t) && numbers(`/api/past/us/carib/${stamp(t)}`).catch(() => null)])).filter(Boolean).map((p) => ({ ...p, fresh: true })) }); }
+    if (mine !== pastJob) return; if (!all.length) throw Error("nothing kept"); const pick = steps(all.map((a) => a[0]), step), want = new Set(pick), todo = order(all.filter((a) => want.has(a[0]) && !past.list.some((f) => f.t === a[0])));
+    const next = async () => { while (todo.length && mine === pastJob) { const f = await make(todo.shift()).catch((e) => { console.warn("Older radar:", e); return null; }); if (!f || mine !== pastJob) continue; const list = past.list, shown = list[view.i], last = view.i >= list.length - 1; f.id = f.t; list.push(f); list.sort((a, b) => a.t - b.t); view.i = !shown || (last && f === list.at(-1)) ? list.length - 1 : list.indexOf(shown); tell("frames"); map.triggerRepaint(); } };
+    if (!past.list.length) { const rest = todo.splice(1); await next(); todo.push(...rest); } await Promise.all([next(), next(), next(), next()]); if (mine !== pastJob) return;
+    const shown = past.list[view.i]; for (const f of past.list.filter((g) => !want.has(g.t))) { drop(f); past.list.splice(past.list.indexOf(f), 1); } if (!past.list.length) throw Error("no scans"); view.i = Math.max(0, past.list.includes(shown) ? past.list.indexOf(shown) : past.list.length - 1); tell("frames");
+  } catch (e) { if (mine !== pastJob) return; console.warn("Older radar:", key, e); if (!past.list.length) { tell("fail"); setTimeout(() => mine === pastJob && long() && loadPast(), 20e3); } }
+}
 const radarLayer = {
   id: "radar", type: "custom", renderingMode: "2d",
   onAdd(_, gl) {
@@ -112,7 +136,19 @@ const radarLayer = {
     this.at = [gl.getAttribLocation(this.p, "p"), gl.getAttribLocation(this.p, "q")];
     this.quad = gl.createBuffer(); this.luts = {};
   },
+  wide(gl, args) { // an older national mosaic: made of latitudes and longitudes, so it is bent in strips
+    const f = past.list[view.i]; if (!f) return; gl.activeTexture(gl.TEXTURE0); if (!this.luts.rain) fill(gl, (this.luts.rain = gl.createTexture()), gl.RGBA, 256, 1, colorTable("rain"), gl.NEAREST); let sent = 0;
+    for (const g of [f, ...past.list]) for (const p of g.parts) if (p.fresh && (g === f || sent++ < 1)) { fill(gl, (p.tex = gl.createTexture()), gl.LUMINANCE, p.w, p.h, p.data, gl.LINEAR); p.fresh = false; p.data = null; }
+    gl.useProgram(this.p); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.uniformMatrix4fv(this.u.m, false, args.defaultProjectionData.mainMatrix); gl.uniform1f(this.u.fade, 1); gl.uniform1f(this.u.raw, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
+    for (const p of f.parts) {
+      if (!p.strip) { const [w, s, e, n] = p.box, at = [], N = 72, X = (l) => (l + 180) / 360; for (let k = 0; k <= N; k++) { const y = (1 - Math.asinh(Math.tan(((n - ((n - s) * k) / N) * Math.PI) / 180)) / Math.PI) / 2; at.push(X(w), y, 0, k / N, X(e), y, 1, k / N); } p.strip = new Float32Array(at); }
+      gl.bufferData(gl.ARRAY_BUFFER, p.strip, gl.DYNAMIC_DRAW); this.at.forEach((a, k) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 16, k * 8); });
+      [[p.tex, "a"], [p.tex, "z"], [this.luts.rain, "lut"]].forEach(([t, u], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.u[u], k); }); gl.uniform2f(this.u.size, p.w, p.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, p.strip.length / 4);
+    }
+    this.at.forEach((a) => gl.disableVertexAttribArray(a)); if (past.list.some((g) => g.parts.some((p) => p.fresh))) map.triggerRepaint();
+  },
   render(gl, args) {
+    if (view.mode === "us" && long()) return this.wide(gl, args);
     const isModel = view.mode === "model", list = isModel ? forecast.list : scans(), f = list[view.i], kind = isModel ? "model " + view.field : view.product;
     if ((view.mode !== "site" && !isModel) || !f) return;
     gl.activeTexture(gl.TEXTURE0);
@@ -319,6 +355,7 @@ function setReel(name, list, source) {
 function showReel(name, i) { reels[name].list.forEach((f, k) => map.setPaintProperty(f.key, "raster-opacity", k === i ? reels[name].alpha : 0)); }
 let usJob = 0;
 async function loadMosaic(first) {
+  if (long()) return loadPast();
   const mine = ++usJob;
   if (first && !reels.mosaic.list.length) tell("loading");
   try {
@@ -703,7 +740,7 @@ async function loadSurface() {
 }
 
 /* ---------- The loop, whatever is in it ---------- */
-export const frames = () => (view.mode === "storm" ? storm.list : view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? reels.mosaic.list : STAR[view.sat] ? goes.list : reels.sat.list);
+export const frames = () => (view.mode === "storm" ? storm.list : view.mode === "model" ? forecast.list : view.mode === "site" ? scans() : view.mode === "us" ? (long() ? past.list : reels.mosaic.list) : STAR[view.sat] ? goes.list : reels.sat.list);
 export function show(i) {
   const list = frames(); if (!list.length) return;
   forecast.hold = null; view.i = (i + list.length) % list.length;
@@ -714,7 +751,7 @@ let timer = 0;
 export function run() {
   clearTimeout(timer);
   if (!view.playing || document.hidden || !view.awake || frames().length < 2) return;
-  timer = setTimeout(() => { show(view.i + 1); run(); }, view.mode === "storm" ? (view.i >= frames().length - 1 ? 3200 : 1500) : view.i >= frames().length - 1 ? 1800 : view.mode === "site" ? 430 : 520);
+  timer = setTimeout(() => { show(view.i + 1); run(); }, view.mode === "storm" ? (view.i >= frames().length - 1 ? 3200 : 1500) : view.i >= frames().length - 1 ? 1800 : long() ? Math.max(150, Math.min(430, 9e3 / frames().length)) : view.mode === "site" ? 430 : 520);
 }
 
 /* ---------- Turning things on and off ---------- */
@@ -722,7 +759,7 @@ let asked = 0;
 export function apply(first = true) { // reads "view" and loads what it asks for
   asked = Date.now();
   if (view.mode !== "us") { usJob++; setReel("mosaic", []); }
-  if (view.mode !== "site") job++;
+  if (view.mode !== "site") job++; if (!long() && past.key) clearPast();
   if (view.mode === "sat" && view.sat === "off") view.sat = "geo";
   if (first && view.mode === "sat" && !(STAR[view.sat] && goes.kind === view.sat)) clearSat();
   if (view.mode !== "model") { modelJob++; if (first) { map.getSource("mcenters").setData(none()); map.getSource("mlines").setData((view.isobars && view.mode !== "storm" && isobars.data) || none()); } }

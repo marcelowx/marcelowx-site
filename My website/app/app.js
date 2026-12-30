@@ -77,7 +77,8 @@ function titles() {
   const st = view.mode === "storm"; document.body.classList.toggle("storming", st); $("srow").hidden = !st; $("b-storm").setAttribute("aria-pressed", String(st));
   $("s-pick").firstElementChild.textContent = st && W.storm.list[view.i] ? `${T.advisory} ${W.storm.list[view.i].data.label}` : T.storms; $("s-models").textContent = T.models; $("s-models").setAttribute("aria-pressed", String(W.storm.models)); $("s-info").textContent = T.info;
   $("mrow").hidden = view.mode !== "model" || sal(); for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
-  $("srow").hidden = view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
+  $("skyrow").hidden = view.mode !== "sat"; if (view.mode === "sat") { $("sfield").firstElementChild.textContent = T.sky.names[view.sat][0]; $("sfield").setAttribute("aria-label", `${T.sky.pick}: ${T.sky.names[view.sat][0]}`); }
+  $("span").hidden = !((view.mode === "site" && view.product !== "total") || view.mode === "us") || sfc(); $("span").setAttribute("aria-label", T.spanIs); for (const b of $("span").children) { b.textContent = b.value + " h"; b.setAttribute("aria-label", T.spanOf(+b.value)); b.setAttribute("aria-pressed", String(b.value === view.span)); }
   $("mseg").setAttribute("aria-label", T.modelName); $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
   stamp();
 }
@@ -97,6 +98,7 @@ function stormStamp(f, list) {
   c.hidden = !W.storm.practice; c.classList.toggle("drill", W.storm.practice); c.textContent = T.drillPill("María, 2017");
   s.max = Math.max(1, list.length - 1); s.value = view.i; s.disabled = list.length < 2; s.style.setProperty("--p", (list.length > 1 ? (view.i / (list.length - 1)) * 100 : 100) + "%"); s.setAttribute("aria-valuetext", $("clock").textContent); $("ago").textContent = list.length ? `${view.i + 1}/${list.length}` : "";
 }
+const ago = (ms) => { const m = Math.round(ms / 6e4); return m < 120 ? `−${m} ${T.min}` : `−${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) : ""}`; };
 function stamp() {
   const list = W.frames(), f = list[view.i], last = list.at(-1), b = $("badge");
   const isModel = view.mode === "model"; document.body.classList.toggle("modeling", isModel); $("clock").textContent = f ? `${isModel ? dated(f.t) + "," : day(f.t)} ${clock(f.t, undefined, true)}` : "";
@@ -107,9 +109,11 @@ function stamp() {
   const late = last && Date.now() - last.t > (view.mode === "sat" ? 100 : 25) * 60e3; // satellite pictures take about half an hour to arrive
   b.hidden = !last || (view.mode === "sat" && !late); b.className = late ? "late" : ""; b.textContent = late ? T.late : T.live;
   if (isModel) { b.hidden = !f; b.className = "fcst"; b.textContent = T.fcst; }
+  const past = f && W.long() && Date.now() - f.t > 36e5; if (past) { b.hidden = false; b.className = "late"; b.textContent = T.past; } // an old scan is not live, and the warnings on the map are today's
+  if (past && view.warn && W.warned.list?.length) $("under").textContent = [$("under").textContent, T.warnNow].filter(Boolean).join(" · ");
   const s = $("time"); s.max = Math.max(1, list.length - 1); s.value = view.i; s.disabled = list.length < 2;
   s.style.setProperty("--p", (list.length > 1 ? (view.i / (list.length - 1)) * 100 : 100) + "%"); s.setAttribute("aria-valuetext", $("clock").textContent);
-  $("ago").textContent = !f ? "" : isModel ? (f.hour < 48 ? `+${f.hour} h` : `+${(f.hour / 24).toFixed(f.hour % 24 ? 1 : 0)} d`) : f === last ? T.latest : `−${Math.round((last.t - f.t) / 6e4)} ${T.min}`;
+  $("ago").textContent = !f ? "" : isModel ? (f.hour < 48 ? `+${f.hour} h` : `+${(f.hour / 24).toFixed(f.hour % 24 ? 1 : 0)} d`) : f === last ? T.latest : ago(last.t - f.t);
   $("play").hidden = view.mode === "site" && view.product === "total";
 }
 function playButton() { $("go").setAttribute("aria-label", view.playing ? T.pause : T.play); $("go").firstElementChild.innerHTML = view.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'; }
@@ -210,6 +214,7 @@ $("s-info").onclick = () => {
     d.models && el("p", { className: "dim small", style: "margin-top:12px" }, `${T.runOf(longDate(d.models.run))}: ${d.models.lines.map((l) => (l.name === "Consensus" && lang === "es" ? "Consenso" : l.name)).join(", ")}. ${d.models.ensemble.length ? T.spaghetti + "." : ""}`),
     el("p", { className: "dim small", style: "margin-top:10px" }, T.src), el("a", { className: "btn plain", href: "https://www.nhc.noaa.gov/", target: "_blank", rel: "noopener" }, T.nhc));
 };
+$("span").onclick = (e) => { const b = e.target.closest("button"); if (!b || b.value === view.span) return; view.span = b.value; view.i = 0; change(); };
 $("mseg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b || b.value === view.model) return;
   if (!W.covered(b.value, W.map.getCenter().toArray())) { const pr = W.km(W.map.getCenter().toArray(), [-66.4, 18.2]) < 700; if (pr && b.value === "hrrr") { note(T.noCover); setTimeout(() => $("note").textContent === T.noCover && note(), 3500); return; } W.map.easeTo({ center: [-97, 38], zoom: 3.6 }); }

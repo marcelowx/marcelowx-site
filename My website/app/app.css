@@ -216,7 +216,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .over u{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:#4a4a54;text-decoration:none}.over u::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.over[aria-checked=true] u{background:#1f8a43}.over[aria-checked=true] u::after{transform:translateX(20px)}
 .dayrow{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));margin:2px 0 12px}.dayrow button{min-height:44px;padding:6px 8px}
 @media (prefers-reduced-motion:reduce){.over u::after{transition:none}}
-#srow:not([hidden]){display:grid;grid-template-columns:1fr}.skies h3{margin:18px 0 8px;font-size:16px;font-weight:800}.skies h3:first-child{margin-top:2px}.skies .dim{margin:-4px 0 8px}.skies .opts button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;line-height:1.3;color:var(--dim)}.skies .opts button[aria-pressed=true] small{color:#fff}
+#span{grid-auto-columns:1fr}#skyrow:not([hidden]){display:grid;grid-template-columns:1fr}.skies h3{margin:18px 0 8px;font-size:16px;font-weight:800}.skies h3:first-child{margin-top:2px}.skies .dim{margin:-4px 0 8px}.skies .opts button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;line-height:1.3;color:var(--dim)}.skies .opts button[aria-pressed=true] small{color:#fff}
 .shades{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;margin:2px 0 14px;padding:0;list-style:none;font-size:14.5px}.shades li{display:flex;align-items:center;gap:8px}.shades i{flex:none;width:16px;height:16px;border-radius:4px}
 .steps{margin:8px 0 12px;padding-left:24px}.steps li{padding:6px 0}.over:disabled,.btn:disabled{opacity:.55}#sheet .hot{color:#ff9a9a}
 /* Temperature maps, as on marcelowx.com */
@@ -240,7 +240,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @media (prefers-reduced-motion:reduce){.tm-steps button::after{display:none}.tm-map path{transition:none}}
 @container (max-width:310px){.tm-city b{min-width:30px;font-size:13.5px}.tm-city span{font-size:9.5px}.tm-controls{gap:5px;padding:0 7px 10px}.tm-steps{gap:4px}.tm-controls button{font-size:12.5px;padding:5px 0}.tm-controls small{font-size:12px}.tm-play{flex-basis:36px}}
 /* The temperature maps take the map's place */
-.heat #map,.heat .side,.heat .note{visibility:hidden}.heat .pill,.heat .stamp,.heat #under,.heat .mrow,.heat .srow,.heat .play,.heat .key{display:none!important}
+.heat #map,.heat .side,.heat .note{visibility:hidden}.heat .pill,.heat .stamp,.heat #under,.heat .mrow,.heat .srow,.heat #span,.heat .play,.heat .key{display:none!important}
 .tview{position:absolute;z-index:2;inset:calc(74px + var(--st)) 0 128px;overflow-y:auto;overscroll-behavior:contain;padding:0 10px 8px}.tview .tm{max-width:620px;margin:0 auto}
 #quick{grid-template-columns:repeat(12,1fr);grid-auto-flow:row}#quick button{grid-column:span 3}#quick button:nth-child(n+5){grid-column:span 4}
 @media(max-height:480px){.tview{inset:calc(8px + var(--st)) 0 0 416px}}

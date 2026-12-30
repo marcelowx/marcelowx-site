@@ -40,7 +40,7 @@ const TYPES = [ // 1 = birds and insects, ground, unknown. 2 = ice crystals, dry
   [1, 156, 156, 156], [1, 118, 118, 118], [1, 231, 0, 255], [1, 119, 0, 125], [2, 255, 176, 176], [2, 0, 255, 255], [2, 0, 144, 255], [2, 0, 251, 144],
   [2, 0, 187, 0], [2, 208, 208, 96], [2, 210, 132, 132], [2, 255, 0, 0], [2, 160, 20, 20], [2, 255, 255, 0],
 ];
-const pad = document.createElement("canvas"), pen = pad.getContext("2d", { willReadFrequently: true });
+const pad = typeof document === "undefined" ? null : document.createElement("canvas"), pen = pad?.getContext("2d", { willReadFrequently: true }); // past-worker.js has no page
 async function decode(blob, value) {
   let im;
   try { im = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch { im = await createImageBitmap(blob); }
