@@ -12,11 +12,12 @@ import tracks from "../netlify/functions/tracks.mjs";
 import temps from "../netlify/functions/temps.mjs";
 import scans from "../netlify/functions/scans.mjs";
 import goes from "../netlify/functions/goes.mjs";
+import aicheck from "../netlify/functions/ai-check.mjs";
 import outlooks from "../netlify/functions/outlooks.mjs";
 import overlays from "../netlify/functions/overlays.mjs";
 
 const LIGHT = [[scans, ["/api/past/file/:key"]], [goes, ["/api/goes/:side/:band/latest", "/api/goes/:side/:band/:time/:wide"]]]; // they only pass a file along
-const HEAVY = [[temps, ["/api/temps"]], [flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [air, ["/api/air"]], [floods, ["/api/floods", "/api/reports"]], [overlays, ["/api/overlays/:what"]], [outlooks, ["/api/outlook/:what", "/api/marine/:sea"]], [scans, ["/api/past/site/:radar/:kind/:hours"]], [tracks, ["/api/tracks/:radar"]], [risk, ["/api/risk", "/api/ghwo/:hazard/:day"]], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"]]];
+const HEAVY = [[aicheck, ["/api/ai-check/:what"]], [temps, ["/api/temps"]], [flashes, ["/api/flashes/:time"]], [surface, ["/api/surface/:what"]], [storms, [stormPaths.path].flat()], [air, ["/api/air"]], [floods, ["/api/floods", "/api/reports"]], [overlays, ["/api/overlays/:what"]], [outlooks, ["/api/outlook/:what", "/api/marine/:sea"]], [scans, ["/api/past/site/:radar/:kind/:hours"]], [tracks, ["/api/tracks/:radar"]], [risk, ["/api/risk", "/api/ghwo/:hazard/:day"]], [model, ["/api/model/:model/latest", "/api/model/:model/:run/:field/:hour", "/api/near/:model/:run/:field/:hour/:tile", "/api/pair/:model/:run/:field/:hour/:square"]]];
 const FEEDS = [[LIGHT, false], [HEAVY, true]].flatMap(([all, heavy]) => all.flatMap(([run, paths]) => paths.map((p) => ({ run, heavy, path: new URLPattern({ pathname: p }) }))));
 const DESKS = 12, AT_ONCE = 3; // jobs at one desk share its memory
 const find = (pathname) => { for (const f of FEEDS) { const m = f.path.exec({ pathname }); if (m) return { ...f, params: m.pathname.groups }; } return null; };
