@@ -52,12 +52,12 @@ function dress(g, [w, h], shape, s, logo, done) {
     shadeOf(g, h, h - 330, w); brand(g, logo, 60, 108, 96);
     text(g, s.title, 60, 286, 800, 60, "#fff", w - 120); const b = badge(g, s.badge, 60, 352, 34); text(g, s.time, 60 + b, 354, 700, 46, "#fff", w - 120 - b);
     let y = 378; if (s.under) { text(g, s.under, 60, 398, 700, 31, "#e2e2e8", w - 120); y = 424; } key(g, s.box, 60, y, w - 120, 29);
-    g.textAlign = "center"; text(g, "@MarceloWXTV  ·  marcelowx.com", w / 2, h - 148, 800, 46, "#fff", w - 120); text(g, s.credit, w / 2, h - 98, 700, 26, "#d8d8de", w - 120); g.textAlign = "left";
+    g.textAlign = "center"; text(g, "@MarceloWXTV  ·  marcelowx.com", w / 2, h - (s.credit ? 148 : 124), 800, 46, "#fff", w - 120); text(g, s.credit, w / 2, h - 98, 700, 26, "#d8d8de", w - 120); g.textAlign = "left";
   } else {
     shadeOf(g, 0, 270, w); if (s.box?.querySelector(".kinds")) shadeOf(g, h, h - 250, w, 0.97, 0.97); else shadeOf(g, h, h - 210, w); brand(g, logo, 56, 44, 84);
     text(g, s.title, 56, 196, 800, 52, "#fff", 1000); g.textAlign = "right"; text(g, s.time, w - 56, 104, 700, 48, "#fff", 860); if (s.under) text(g, s.under, w - 56, 148, 700, 29, "#e2e2e8", 860); g.textAlign = "left";
     if (s.badge) { g.font = face(800, 34); badge(g, s.badge, w - 56 - g.measureText(s.badge.toUpperCase()).width - 31, 200, 34); }
-    key(g, s.box, 56, h - 116, 900, 27); g.textAlign = "right"; text(g, "@MarceloWXTV  ·  marcelowx.com", w - 56, h - 88, 800, 42, "#fff", 860); text(g, s.credit, w - 56, h - 48, 700, 25, "#d8d8de", 860); g.textAlign = "left";
+    key(g, s.box, 56, h - 116, 900, 27); g.textAlign = "right"; text(g, "@MarceloWXTV  ·  marcelowx.com", w - 56, h - (s.credit ? 88 : 66), 800, 42, "#fff", 860); text(g, s.credit, w - 56, h - 48, 700, 25, "#d8d8de", 860); g.textAlign = "left";
   }
   if (done === null) return; // a live recording has no loop to measure
   g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, h - 12, w, 12); g.fillStyle = "#ff3333"; g.fillRect(0, h - 12, w * done, 12); // how far along the loop
