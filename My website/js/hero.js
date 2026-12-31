@@ -22,7 +22,7 @@
     'const vec2 S=vec2(1916.,821.);const vec2 E=vec2(1310.,632.);const float K=.56;',
     'vec2 turn(vec2 p,float w,float s){vec2 d=(p-E)/vec2(1.,K);float a=w*s;float c=cos(a),n=sin(a);',
     ' return E+vec2(c*d.x-n*d.y,n*d.x+c*d.y)*vec2(1.,K);}',
-    'vec3 at(vec2 p){return texture2D(pic,clamp(p/S,.001,.999)).rgb;}',
+    'vec3 at(vec2 p){p.y=804.-abs(804.-p.y);return texture2D(pic,clamp(p/S,.001,.999)).rgb;}',
     'void main(){vec2 p=box.xy+vec2(v.x,1.-v.y)*box.zw;vec2 d=(p-E)/vec2(1.,K);float r=length(d);',
     ' float w=.20/(1.+r/230.)*(1.-smoothstep(560.,980.,r));',
     ' float T=7.;float f=fract(t/T),g=fract(t/T+.5);',
@@ -57,7 +57,7 @@
     wide = header.clientWidth; tall = header.clientHeight;
     var narrow = wide < 700, k = Math.max(wide / W, tall / H) * (narrow ? 1.2 : 1.25), w = wide / k, h = tall / k;
     var x = EYE[0] - w * (narrow ? 0.5 : 0.83), y = EYE[1] - h * (narrow ? 0.87 : 0.62);
-    box = [Math.min(Math.max(x, 0), W - w), Math.min(Math.max(y, 0), H - h), w, h];
+    box = [Math.min(Math.max(x, 0), W - w), Math.max(Math.min(y, H - 17 - h), 0), w, h];
     unit = k;
     var d = Math.min(window.devicePixelRatio || 1, 1.5);
     sky.width = Math.round(wide * Math.min(d, 1.25)); sky.height = Math.round(tall * Math.min(d, 1.25));
