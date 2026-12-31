@@ -5,3 +5,6 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+# The forecast box (tools/widget.py) is the only page that other websites may show. This rule wins over X-Frame-Options.
+/embed/*
+  Content-Security-Policy: frame-ancestors *
