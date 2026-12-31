@@ -130,7 +130,10 @@
     var g = pen.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(0.8, 'rgba(0,0,0,.68)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     pen.fillStyle = g; pen.beginPath(); pen.arc(0, 0, 1, 0, 6.2832); pen.fill(); pen.restore();
   }
+  /* hidden June 1 to November 30, so nobody takes it for a real forecast in hurricane season (Marcelo, Dec 31, 2026) */
+  var month = new Date().getMonth(), season = month >= 5 && month <= 10;
   function track(t) {
+    if (season) return;
     var small = wide < 700, s = small ? 0.8 : 1, i, p;
     var a = ease(t / 2.4), b = ease((t - 2.2) / 3.2);
     if (b > 0) {
