@@ -309,9 +309,11 @@ function setLevel(to) {
   if (view.mode === "model" && !sal() && W.map && !W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); view.i = 0; if (view.mode === "storm") { titles(); legend(); W.drawStorm(); remember(); } else if (W.map) change(); else { titles(); legend(); remember(); }
   if (tab === "forecast") forecast(); if (tab === "marcelo") marcelo();
 }
+function speak(v) { lang = v; T = TEXT[v]; keep.write("lang", v); words(); bell.at = 0; bellSync(); }
 function levels(first) {
   const L = T.level, card = (k) => el("button", { type: "button", "aria-pressed": String(!first && level === k), onclick: () => setLevel(k) }, el("b", {}, L.names[k]), el("small", {}, L.about[k]));
-  sheet(first ? L.first : L.mode, el("div", { className: "levels" }, card("simple"), card("pro")), el("p", { className: "dim small", style: "margin-top:12px" }, L.change));
+  const tongue = el("div", { className: "seg tongue", role: "group", "aria-label": "Language / Idioma" }, [["en", "English"], ["es", "Español"]].map(([v, w]) => el("button", { type: "button", lang: v, "aria-pressed": String(v === lang), onclick: () => { if (v === lang) return; speak(v); if (tab === "marcelo") marcelo(); if (tab === "forecast") forecast(); levels(first); document.querySelector(`.tongue [lang=${v}]`)?.focus({ preventScroll: true }); } }, w)));
+  sheet(first ? L.first : L.mode, tongue, el("div", { className: "levels" }, card("simple"), card("pro")), el("p", { className: "dim small", style: "margin-top:12px" }, L.change));
 }
 /* Data overlays: what can be laid over the radar and satellite. Each row turns one on or off and says what there is now */
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1127,7 +1129,7 @@ function marcelo() {
     mine, reel, el("h2", {}, T.more),
     el("div", { className: "card" }, T.links.map(([w, h]) => row(w, h)), [["YouTube", "https://www.youtube.com/@marcelowxtv"], ["Instagram", "https://www.instagram.com/marcelowxtv/"], ["TikTok", "https://www.tiktok.com/@marcelowxtv"], ["Facebook", "https://www.facebook.com/profile.php?id=61553970173817"]].map(([w, h]) => row(w, h))),
     el("h2", {}, T.settings),
-    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.level.mode), pick([["simple", T.level.names.simple], ["pro", T.level.names.pro]], level, setLevel)), el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { lang = v; T = TEXT[v]; keep.write("lang", v); words(); marcelo(); bell.at = 0; bellSync(); })),
+    el("div", { className: "card" }, el("div", { className: "set" }, el("span", {}, T.level.mode), pick([["simple", T.level.names.simple], ["pro", T.level.names.pro]], level, setLevel)), el("div", { className: "set" }, el("span", {}, T.language), pick([["en", "English"], ["es", "Español"]], lang, (v) => { speak(v); marcelo(); })),
       el("div", { className: "set" }, el("span", {}, T.temps), pick([[false, "°F"], [true, "°C"]], celsius, (v) => { celsius = v; W.surface.celsius = v; keep.write("celsius", v); if (W.map) { W.drawSurface(); W.drawNumbers(); } legend(); marcelo(); }))),
     el("p", { className: "dim small", style: "margin-top:18px" }, T.about));
   takes().then((all) => mine.replaceChildren(...all.map((t) => takeCard(t, `${T.take}: ${t.name}`)))).catch(() => {});

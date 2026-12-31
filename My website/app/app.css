@@ -256,3 +256,4 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @media(max-height:480px){.level{right:auto;left:calc(50% + 10px)}}
 .simple #quick{display:grid;grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}.simple #quick button{grid-column:auto;grid-row:auto;flex:none}
 @media(max-width:350px){.simple #quick{grid-template-columns:1fr 1fr max-content}}
+.tongue{margin:2px 0 12px;grid-auto-columns:1fr}.tongue button{min-height:46px;font-size:16px}
