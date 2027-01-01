@@ -11,9 +11,9 @@ PUERTO_RICO  NOAA NCEI, Climate at a Glance, global grid cell at 18.2N 66.4W (th
              yearly departure from 1991-2020, C.  .../global/time-series/18.2,-66.4/land_ocean/12/12/1895-2025
 Sea level    San Juan and Port Isabel: tide gauge yearly means (NOAA, via PSMSL stations 1001 and 497).
 
-DASH: in these languages the section shows the climate dashboard in a frame, in place of the cards and the two charts
-(the numbers table, the questions and the sources stay). The dashboard is its own page and keeps its own records
-(the planet's temperature, CO2 and sea level); add each new year there too."""
+DASH: the section shows the climate dashboard in a frame, in place of the cards and the two charts (the numbers table,
+the questions and the sources stay). The dashboard is its own page, in Spanish by hand and in English by
+tools/climate_dash.py, and keeps its own records (the planet's temperature, CO2 and sea level): add each new year there too."""
 import os
 
 FIRST = 1895
@@ -49,7 +49,8 @@ EARLY = (1878, 0.41)  # the only year before 1895 that ranks among Puerto Rico's
 CO2 = ("2026-11", 429, "November 2026", "noviembre de 2026")
 LAST = FIRST + len(VALLEY) - 1
 TOP, BOTTOM = 3.0, -1.0  # chart scale in F, the same for both places
-DASH = {"es": ("/es/cambio-climatico/", "Dashboard de cambio climático: el planeta, el Valle del Río Grande y Puerto Rico", "Abrir el dashboard en pantalla completa")}
+DASH = {"en": ("/climate-change/", "Climate change dashboard: the planet, the Rio Grande Valley and Puerto Rico", "Open the dashboard full screen"),
+        "es": ("/es/cambio-climatico/", "Dashboard de cambio climático: el planeta, el Valle del Río Grande y Puerto Rico", "Abrir el dashboard en pantalla completa")}
 
 
 def departures(values, scale=1.0):

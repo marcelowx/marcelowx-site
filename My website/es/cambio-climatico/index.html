@@ -3,11 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Cambio climático: el dashboard (vista previa) | MarceloWXTV</title>
-  <meta name="description" content="Vista previa del dashboard de cambio climático de MarceloWXTV." />
-  <meta name="robots" content="noindex" />
+  <title>Cambio climático: el planeta, el Valle y Puerto Rico | MarceloWXTV</title>
+  <meta name="description" content="El cambio climático en números: la temperatura del planeta desde 1850, el CO₂ en el aire, el nivel del mar, y lo que ha cambiado en el Valle del Río Grande y en Puerto Rico." />
+  <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#050505" />
+  <link rel="canonical" href="https://marcelowx.com/es/cambio-climatico/" />
+  <link rel="alternate" hreflang="en" href="https://marcelowx.com/climate-change/" />
+  <link rel="alternate" hreflang="es" href="https://marcelowx.com/es/cambio-climatico/" />
+  <link rel="alternate" hreflang="x-default" href="https://marcelowx.com/climate-change/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MarceloWXTV" />
+  <meta property="og:url" content="https://marcelowx.com/es/cambio-climatico/" />
+  <meta property="og:title" content="Cambio climático: el planeta, el Valle y Puerto Rico | MarceloWXTV" />
+  <meta property="og:description" content="El cambio climático en números: la temperatura del planeta desde 1850, el CO₂ en el aire, el nivel del mar, y lo que ha cambiado en el Valle del Río Grande y en Puerto Rico." />
+  <meta property="og:image" content="https://marcelowx.com/img/og-image-es.jpg" />
+  <meta property="og:locale" content="es_US" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cambio climático: el planeta, el Valle y Puerto Rico | MarceloWXTV" />
+  <meta name="twitter:description" content="El cambio climático en números: la temperatura del planeta desde 1850, el CO₂ en el aire, el nivel del mar, y lo que ha cambiado en el Valle del Río Grande y en Puerto Rico." />
+  <meta name="twitter:image" content="https://marcelowx.com/img/og-image-es.jpg" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
   <style>
@@ -35,7 +53,7 @@
     .brand{display:flex;align-items:center;color:#fff;text-decoration:none;font:800 13px/1 "Inter Display",var(--sys);letter-spacing:.09em;text-transform:uppercase}
     .brand i{width:3.5px;height:12px;margin-right:3.5px;background:var(--hot);transform:skewX(-20deg)}
     .brand i:nth-child(3){margin-right:9px}
-    .preview{padding:4px 11px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+    .other{display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid var(--bright);border-radius:999px;color:#fff;font:700 15px/1 "Inter Display",var(--sys);text-decoration:none}
 
     /* 2. Cristal líquido: se ve el cielo a través, con brillo arriba y un reflejo que sigue al dedo */
     .glass{position:relative;border:1px solid rgba(255,255,255,.2);background:linear-gradient(160deg,rgba(32,32,35,.64),rgba(6,6,8,.84));-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 24px 30px -26px rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,51,51,.32),0 22px 44px -22px rgba(0,0,0,.85)}
@@ -160,6 +178,7 @@
     .tank.local{margin-right:58px}
     .tip{margin-top:10px;font-size:13px;line-height:1.4;color:var(--dim)}
     .dome.ref i.on{opacity:.42}
+    .src a{color:#fff}
     .src{padding:16px var(--gap);border-radius:22px;font-size:13px;line-height:1.5;color:var(--dim)}
     /* Dentro de la portada (?embed): sin barra propia y sin cielo propio. El marco es transparente: el cielo de detrás es el de la portada,
        que se enciende hasta este mismo horizonte rojo mientras el dashboard está en pantalla (js/site.js y css/site.css del sitio). */
@@ -176,7 +195,7 @@
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
-<header class="bar"><a class="brand" href="/es/"><i></i><i></i><i></i>MarceloWXTV</a><span class="preview">Vista previa</span></header>
+<header class="bar"><a class="brand" href="/es/"><i></i><i></i><i></i>MarceloWXTV</a><a class="other" href="/climate-change/" lang="en" hreflang="en">English</a></header>
 <main>
   <nav id="menu" class="capsule glass" role="tablist" aria-label="Lugar">
     <span class="pill" aria-hidden="true"></span>
@@ -245,7 +264,7 @@
     <article class="card glass wide reveal fact" style="display:block"><p class="label"></p><p class="value words"><span></span><small></small></p><p class="hint"></p></article>
   </div>
 
-  <p class="src glass">Vista previa para revisar el estilo. Los números son reales: temperatura del planeta, de NOAA (1850 a 2025, comparada con el promedio de 1901 a 2000); CO₂ en Mauna Loa, de NOAA; nivel del mar por satélite, del NOAA Laboratory for Satellite Altimetry (1993 a 2024). El Valle y Puerto Rico: los mismos datos de la sección actual del sitio.</p>
+  <p class="src glass">Fuentes: la temperatura del planeta es de NOAA (1850 a 2025, comparada con el promedio de 1901 a 2000); el CO₂, de NOAA en Mauna Loa; el nivel del mar por satélite, del NOAA Laboratory for Satellite Altimetry (1993 a 2024). Los datos del Valle y de Puerto Rico, con sus fuentes y las preguntas comunes, están en la <a href="/es/#climate">sección de cambio climático</a> de la portada.</p>
 </main>
 <script>
 /* Los registros. T: diferencia de cada año con el promedio de 1901 a 2000, en °C (NOAA NCEI, tierra y mar). C: CO2 de cada año en Mauna Loa, en ppm (NOAA GML).
@@ -386,16 +405,17 @@ $("chips").onclick = (e) => { const b = e.target.closest("button"); if (b) { sto
 const menu = $("menu"), pill = menu.querySelector(".pill");
 function slide() { const b = menu.querySelector("[aria-selected=true]"); pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft}px)`; }
 const warm = (v) => { $("thermo2").style.setProperty("--k", clamp((v + 1) / 3.8, 0.05, 1).toFixed(3)); $("thermo2").style.setProperty("--c", ramp(HEAT, v / 1.8)); }; // el termómetro de cada lugar sigue a la década
+const decade = (k) => (k === DEC.length - 1 ? "2020–2025" : `Década de ${DEC[k]}`);
 function bars(p) {
   const up = Math.max(...p.bars, 0), down = Math.max(...p.bars.map((v) => -v), 0), all = up + down; $("bars").style.setProperty("--z", ((down / all) * 100).toFixed(1) + "%");
-  $("bars").innerHTML = p.bars.map((v, k) => `<button type="button" class="${v < 0 ? "down" : "up"}" aria-pressed="${k === p.bars.length - 1}" aria-label="Década de ${DEC[k]}: ${signed(v)}°F" data-k="${k}"><i style="--h:${((Math.abs(v) / all) * 100).toFixed(1)}%;--c:${ramp(HEAT, v / 1.8)};--d:${k * 55}ms"></i></button>`).join("");
+  $("bars").innerHTML = p.bars.map((v, k) => `<button type="button" class="${v < 0 ? "down" : "up"}" aria-pressed="${k === p.bars.length - 1}" aria-label="${decade(k)}: ${signed(v)}°F" data-k="${k}"><i style="--h:${((Math.abs(v) / all) * 100).toFixed(1)}%;--c:${ramp(HEAT, v / 1.8)};--d:${k * 55}ms"></i></button>`).join("");
   $("axis").innerHTML = DEC.map((d) => `<span>${d.slice(0, 4)}</span>`).join("");
   $("d-val")._now = undefined; count($("d-val"), p.bars.at(-1), signed, 700); $("d-hint").textContent = "2020–2025. Toca una barra para ver su número.";
   document.querySelectorAll("#local .fact").forEach((el, k) => { const f = p.facts[k]; el.querySelector(".label").textContent = f[0]; el.querySelector(".value span").textContent = f[1]; el.querySelector(".value small").textContent = f[2]; el.querySelector(".hint").textContent = f[3]; });
   warm(p.bars.at(-1)); const lv = (34 + (p.sea[0] / 12) * 48).toFixed(1) + "%", here = tab; // el mar sube hasta lo que ha subido en cada lugar: un pie en Port Isabel, 4½ pulgadas en San Juan
   $("tank2").style.setProperty("--lv", "34%"); $("tank2-then").textContent = p.sea[1]; $("tank2-now").style.bottom = lv; setTimeout(() => tab === here && $("tank2").style.setProperty("--lv", lv), CALM ? 0 : 650);
 }
-$("bars").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of $("bars").children) x.setAttribute("aria-pressed", String(x === b)); const k = +b.dataset.k; count($("d-val"), LOCAL[tab].bars[k], signed, 450); warm(LOCAL[tab].bars[k]); $("d-hint").textContent = k === DEC.length - 1 ? "2020–2025." : `Década de ${DEC[k]}.`; };
+$("bars").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of $("bars").children) x.setAttribute("aria-pressed", String(x === b)); const k = +b.dataset.k; count($("d-val"), LOCAL[tab].bars[k], signed, 450); warm(LOCAL[tab].bars[k]); $("d-hint").textContent = decade(k) + "."; };
 function setTab(t) {
   tab = t; stop(); for (const b of menu.querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === t)); slide();
   const world = t === "world"; $("cima").hidden = $("world").hidden = !world; $("local").hidden = world; if (!world) bars(LOCAL[t]); head();
