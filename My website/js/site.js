@@ -1202,6 +1202,12 @@
     window.addEventListener("hashchange", byAddress);
   })();
 
+  /* ---------- Climate dashboard in its frame: it tells this page how tall it is, so nothing scrolls inside it ---------- */
+  addEventListener("message", (e) => {
+    const frame = document.querySelector("iframe.cc-frame");
+    if (frame && e.origin === location.origin && e.source === frame.contentWindow && e.data && e.data.climateHeight > 200) frame.style.height = e.data.climateHeight + "px";
+  });
+
   /* ---------- Climate section: tap or point at a bar to read its decade; NOAA's newest monthly CO2 ---------- */
   document.querySelectorAll(".cc-chart").forEach((chart) => {
     const bars = [...chart.querySelectorAll(".cc-col")], read = chart.previousElementSibling;
