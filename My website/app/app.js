@@ -16,7 +16,9 @@ const { view, get } = W;
 
 const $ = (id) => document.getElementById(id);
 const HOME = "https://marcelowx.com"; // where links and pictures live once this runs as a phone app
-const keep = { read(k, d) { try { return JSON.parse(localStorage.getItem("mwx-app-" + k)) ?? d; } catch { return d; } }, write(k, v) { try { localStorage.setItem("mwx-app-" + k, JSON.stringify(v)); } catch { /* storage blocked */ } } };
+const EMBED = "embed" in document.documentElement.dataset; // /app/embed (cloudflare/build.mjs): the model maps alone, in a frame on a page of marcelowx.com (tools/models.py on the website). It keeps its own choices
+const KEPT = EMBED ? "mwx-web-" : "mwx-app-";
+const keep = { read(k, d) { try { return JSON.parse(localStorage.getItem(KEPT + k)) ?? d; } catch { return d; } }, write(k, v) { try { localStorage.setItem(KEPT + k, JSON.stringify(v)); } catch { /* storage blocked */ } } };
 function el(tag, more = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(more)) if (v !== undefined && v !== null) k in n && k !== "style" ? (n[k] = v) : n.setAttribute(k, v);
@@ -26,9 +28,10 @@ function el(tag, more = {}, ...kids) {
 const art = (path) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = `<path d="${path}"/>`; return s; };
 
 /* ---------- Settings that stay on this phone ---------- */
-let lang = keep.read("lang", null) || (/^es/i.test(navigator.language) ? "es" : "en"), T = TEXT[lang], celsius = keep.read("celsius", false);
+let lang = (EMBED && /[?&]lang=(en|es)(&|$)/.exec(location.search)?.[1]) || keep.read("lang", null) || (/^es/i.test(navigator.language) ? "es" : "en"), T = TEXT[lang], celsius = keep.read("celsius", false);
 /* Simple or Pro: how much the map screen shows. Someone who used the app before this choice existed keeps everything until they choose */
 let level = keep.read("level", null), asked = !!level; level ||= keep.read("view", null) ? "pro" : "simple"; const pro = () => level === "pro";
+if (EMBED) { level = "pro"; asked = true; } // every model and map, and no first questions: the page around the frame says the language
 const inPR = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/Puerto_Rico";
 let place = keep.read("place", null) || (inPR ? { name: "San Juan", lat: 18.4655, lon: -66.1057 } : { name: "Harlingen", lat: 26.1906, lon: -97.6961 });
 let places = [], tab = "map";
@@ -1154,7 +1157,7 @@ function words() {
 }
 (async () => {
   const [p, r] = await Promise.all([get("/app/data/places.json"), get("/app/data/radars.json")]);
-  places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (view.mode === "storm") view.mode = "site"; if (view.model === "dust") { if (view.mode === "model") view.mode = "site"; pickModel("hrrr"); } W.surface.celsius = celsius;
+  places = p; W.radars.push(...r); Object.assign(view, keep.read("view", {})); if (EMBED) view.mode = "model"; if (view.mode === "storm") view.mode = "site"; if (view.model === "dust") { if (view.mode === "model") view.mode = "site"; pickModel("hrrr"); } W.surface.celsius = celsius;
   if (!pro()) ease(); view.ahead = !pro(); view.site = W.nearest([place.lon, place.lat])[0];
   if (view.mode === "model" && !W.covered(view.model, [place.lon, place.lat])) pickModel("gfs");
   note(T.loading); words(); if (!fromBell(location.hash)) { loadAlerts(); if (!asked) levels(true); } bellSync(); setInterval(() => document.hidden || loadAlerts(), 120e3);
