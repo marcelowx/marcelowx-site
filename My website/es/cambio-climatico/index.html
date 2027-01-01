@@ -161,19 +161,16 @@
     .tip{margin-top:10px;font-size:13px;line-height:1.4;color:var(--dim)}
     .dome.ref i.on{opacity:.42}
     .src{padding:16px var(--gap);border-radius:22px;font-size:13px;line-height:1.5;color:var(--dim)}
-    /* Dentro de la portada (?embed): sin barra propia, y con un cielo que empieza y termina en el negro de la página */
+    /* Dentro de la portada (?embed): sin barra propia, a todo el ancho de la pantalla y con el mismo cielo de la página completa.
+       El cielo se queda quieto en la pantalla mientras se baja por la portada (lo mueve el código, abajo) y al final se apaga en el negro del sitio. */
     .embed,.embed body{overflow:hidden}
-    .embed body{min-height:0}
+    .embed body{position:relative;min-height:0}
     .embed .bar,.embed .src,.embed .pre{display:none}
-    .embed main{padding:6px 0 26px}
+    .embed main{width:min(100%,1100px);padding:6px 1.2rem 56px}
     .embed .capsule{position:relative;top:auto}
-    .embed .sky{background:
-      linear-gradient(90deg,#050505,rgba(5,5,5,0) 7%,rgba(5,5,5,0) 93%,#050505),
-      linear-gradient(180deg,#050505 0,rgba(5,5,5,0) 12%,rgba(5,5,5,0) 86%,#050505 100%),
-      radial-gradient(70% 26% at 74% 60%,rgba(255,51,51,.26),transparent 70%),
-      radial-gradient(70% 28% at 22% 76%,rgba(179,0,0,.45),transparent 70%),
-      linear-gradient(180deg,#050505 0%,#0b0606 16%,#260808 42%,#4d0909 64%,#6a0a0a 78%,#3a0808 90%,#050505 100%)}
-    .embed .sky::before,.embed .sky::after{display:none}
+    .embed .sky{position:absolute;inset:0 0 auto;height:100vh;will-change:transform}
+    .embed body::after{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:220px;background:linear-gradient(180deg,rgba(5,5,5,0),#050505);pointer-events:none}
+    @media(max-width:700px){.embed main{padding-left:1rem;padding-right:1rem}}
     @media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.axis span:nth-child(even){visibility:hidden}.dome{width:112px;height:112px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
   </style>
@@ -423,12 +420,14 @@ slide(); setYear(LAST, 0); head();
     CNOW = Number(f[3]); CMONTH = m.toLocaleDateString("es-US", { month: "long", year: "numeric" }); if (year === LAST && !climbing) setYear(LAST, 0);
   } catch {}
 })();
-if (document.documentElement.classList.contains("embed")) { // dentro de la portada, le dice a la página cuánto mide
-  const main = document.querySelector("main"), tell = () => parent.postMessage({ climateHeight: Math.ceil(main.getBoundingClientRect().bottom + scrollY) }, location.origin);
+if (document.documentElement.classList.contains("embed")) { // dentro de la portada
+  const main = document.querySelector("main"), sky = document.querySelector(".sky"), page = window.parent, frame = window.frameElement;
+  const tell = () => page.postMessage({ climateHeight: Math.ceil(main.getBoundingClientRect().bottom + scrollY) }, location.origin); // le dice a la portada cuánto mide
   new ResizeObserver(tell).observe(main); addEventListener("load", tell); tell();
+  // el cielo se queda quieto en la pantalla, como en la página completa: acompaña a la portada mientras se baja por ella
+  const follow = () => { const r = frame.getBoundingClientRect(), tall = page.innerHeight; sky.style.height = tall + "px"; sky.style.transform = `translateY(${Math.max(0, Math.min(-r.top, r.height - tall)).toFixed(1)}px)`; };
+  if (frame) { page.addEventListener("scroll", follow, { passive: true }); page.addEventListener("resize", follow); new ResizeObserver(follow).observe(document.body); follow(); }
 }
-climb();
-new IntersectionObserver((list, me) => { if (list[0].intersectionRatio >= 0.55) { me.disconnect(); if (!touched && !climbing) climb(); } }, { threshold: 0.55 }).observe($("peak"));
 </script>
 </body>
 </html>
