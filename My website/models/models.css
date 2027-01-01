@@ -70,7 +70,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .dim{color:var(--dim)}
 .small{margin-top:14px;font-size:12.5px;line-height:1.35}
 
-@media(min-width:700px){.mrow{grid-template-columns:auto 1fr}.mrow .seg button{padding:0 13px}.top h1{font-size:32px}.deck{inset:auto auto 14px 14px;width:440px}}
+@media(min-width:700px){.top h1{font-size:32px}.deck{inset:auto auto 14px 14px;width:440px}}
 @media(max-width:350px){.seg button{padding:0 2px;font-size:13px}}
 @media(max-height:480px){.top{padding-bottom:10px}.top h1{font-size:18px}#under,.key{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

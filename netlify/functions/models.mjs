@@ -104,7 +104,7 @@ export function draw(model, kind, raw) {
   const lines = []; for (let l = Math.ceil(lo / L.step) * L.step; l <= hi; l += L.step) for (const c of contours(a, W, H, l + 1e-4)) if (c.length > 14) lines.push([l, c.filter((_, i) => i % 2 === 0 || i === c.length - 1).map(place)]);
   return { lines, centers: centers(a, W, H, L.reach, L.least).map(([x, y, v, k]) => [...place([x, y]), Math.round(v), k]) };
 }
-const SITE = ["hrrr", "gfs", "ecmwf", "aigfs", "aifs"], CYCLE = { hrrr: 1, gfs: 6, ecmwf: 12, aigfs: 6, aifs: 6 }; // the models of the page, and every how many hours each one runs
+const SITE = ["hrrr", "gfs", "ecmwf", "aigfs", "aifs"], CYCLE = { hrrr: 1, gfs: 6, ecmwf: 12, aigfs: 6, aifs: 6 }, OLDEST = { hrrr: 8, gfs: 24, ecmwf: 40, aigfs: 72, aifs: 24 }; // the models of the page, every how many hours each one runs, and how old its newest run can be (AIGFS arrives many hours late)
 const kept = (body, type, keep) => new Response(body, { headers: { "Content-Type": type, "Cache-Control": keep > 1e4 ? "public, max-age=86400" : "no-cache", "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${keep}, stale-while-revalidate=60`, "Netlify-Vary": "query=none" } });
 const no = (text, status, keep) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(keep ? { "Netlify-CDN-Cache-Control": `public, s-maxage=${keep}`, "Netlify-Vary": "query=none" } : {}) } });
 
@@ -117,7 +117,7 @@ export default async (req, context) => {
   }
   // Only what the page can ask for gets an answer, and a wrong address is kept too, so it can't be asked again and again
   const f = FIELDS[name], age = /^\d{10}$/.test(run || "") ? Date.now() - timeOf(run, 0) : NaN, hours = SITE.includes(model) && f?.models.includes(model) && /^\d$/.test(part || "") ? partsOf(model, name)[+part] : null;
-  if (!hours || !(age > 0 && age < 3 * 864e5) || +run.slice(8) > 23 || +run.slice(8) % CYCLE[model]) return no("Not here", 404, 86400);
+  if (!hours || !(age > 0 && age < OLDEST[model] * 36e5) || +run.slice(8) > 23 || +run.slice(8) % CYCLE[model]) return no("Not here", 404, 86400);
   const one = async (h) => {
     const [g, l] = await Promise.all([read(model, run, h, f), f.lines ? (ECMWF[model] ? euro(run, h, LINES[f.lines][model], model) : field(model, run, h, LINES[f.lines][model])) : null]);
     return { hour: h, valid: timeOf(run, h), data: steps(model, name, g), lines: l ? draw(model, f.lines, l) : undefined };
@@ -129,4 +129,4 @@ export default async (req, context) => {
   const { width: w, height: h } = MODELS[model], head = JSON.stringify({ model, run, field: name, w, h, frames: done.map(({ hour, valid, lines }) => ({ hour, valid, lines })) }) + "\n";
   return kept(gzipSync(Buffer.concat([Buffer.from(head), ...done.map((d) => d.data)]), { level: 6 }), "application/octet-stream", done.length === hours.length ? 172800 : 300); // an hour that failed is tried again soon
 };
-export const config = { path: ["/api/models/latest", "/api/models/:model/:run/:field/:part"] };
+export const config = { path: ["/api/models/latest", "/api/models/:model/:run/:field/:part"], method: "GET" };
