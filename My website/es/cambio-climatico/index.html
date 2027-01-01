@@ -6,7 +6,7 @@
   <title>Cambio climático: el dashboard (vista previa) | MarceloWXTV</title>
   <meta name="description" content="Vista previa del dashboard de cambio climático de MarceloWXTV." />
   <meta name="robots" content="noindex" />
-  <meta name="theme-color" content="#0a0e2c" />
+  <meta name="theme-color" content="#050505" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
@@ -14,21 +14,21 @@
        Los números son reales: NOAA (temperatura del planeta, CO2 en Mauna Loa, nivel del mar por satélite) y los del Valle y Puerto Rico que ya tiene el sitio. */
     @font-face{font-family:"Inter Display";font-weight:700;font-display:swap;src:url(/radar/fonts/inter-display-bold.woff2) format("woff2")}
     @font-face{font-family:"Inter Display";font-weight:800;font-display:swap;src:url(/radar/fonts/inter-display-extrabold.woff2) format("woff2")}
-    :root{color-scheme:dark;--gap:22px;--dim:rgba(255,255,255,.82);--faint:rgba(255,255,255,.5);--gold:#ffc56e;--teal:#86e6d6;--hot:#ff4a3a;--sys:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--spring:cubic-bezier(.3,1.35,.45,1)}
+    :root{color-scheme:dark;--gap:22px;--dim:rgba(255,255,255,.82);--red:#b30000;--bright:#ff3333;--hot:#ff3333;--go:linear-gradient(180deg,#e62424,#a30000);--sys:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--spring:cubic-bezier(.3,1.35,.45,1)}
     *{box-sizing:border-box;min-width:0}
     html{-webkit-text-size-adjust:100%}
-    body{margin:0;min-height:100vh;color:#fff;font:400 16px/1.45 var(--sys);background:#0a0e2c;overflow-x:hidden}
+    body{margin:0;min-height:100vh;color:#fff;font:400 16px/1.45 var(--sys);background:#050505;overflow-x:hidden}
     h1,h2,p{margin:0}
     button,input{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
     button{border:0;background:none;padding:0;cursor:pointer}
     :focus-visible{outline:2px solid #fff;outline-offset:3px}
     [hidden]{display:none!important}
     .sky{position:fixed;inset:0;z-index:-1;background:
-      radial-gradient(95% 60% at 82% 64%,rgba(255,150,88,.6),transparent 62%),
-      radial-gradient(75% 48% at 14% 72%,rgba(214,92,140,.5),transparent 66%),
-      linear-gradient(180deg,#0a0e2c 0%,#1b1e56 26%,#43357f 50%,#8d4b79 70%,#d5764f 88%,#eaa163 100%)}
+      radial-gradient(95% 56% at 82% 80%,rgba(255,51,51,.24),transparent 62%),
+      radial-gradient(75% 44% at 12% 88%,rgba(179,0,0,.4),transparent 66%),
+      linear-gradient(180deg,#050505 0%,#090606 34%,#150707 56%,#340808 76%,#660a0a 90%,#8a0b0b 100%)}
     .sky::before{content:"";position:absolute;inset:0 0 45%;opacity:.8;background:radial-gradient(1.2px 1.2px at 12% 18%,#fff,transparent 60%),radial-gradient(1px 1px at 31% 9%,#fff,transparent 60%),radial-gradient(1.4px 1.4px at 47% 27%,#fff,transparent 60%),radial-gradient(1px 1px at 63% 12%,#fff,transparent 60%),radial-gradient(1.3px 1.3px at 78% 22%,#fff,transparent 60%),radial-gradient(1px 1px at 91% 7%,#fff,transparent 60%),radial-gradient(1px 1px at 22% 41%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 70% 44%,#fff,transparent 60%),radial-gradient(1px 1px at 5% 55%,#fff,transparent 60%),radial-gradient(1px 1px at 55% 60%,#fff,transparent 60%)}
-    .sky::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 86%,rgba(255,243,214,.9) 0,rgba(255,214,150,.55) 2.6vmin,rgba(255,170,100,.22) 8vmin,transparent 18vmin),linear-gradient(176deg,transparent 57%,rgba(255,220,190,.2) 58.2%,transparent 60.5%),linear-gradient(183deg,transparent 66%,rgba(40,20,80,.32) 67.5%,transparent 71%),linear-gradient(178deg,transparent 73%,rgba(255,235,210,.22) 74%,transparent 76%)}
+    .sky::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 86%,rgba(255,236,228,.9) 0,rgba(255,110,96,.55) 2.6vmin,rgba(255,51,51,.24) 8vmin,transparent 18vmin),linear-gradient(176deg,transparent 57%,rgba(255,120,110,.16) 58.2%,transparent 60.5%),linear-gradient(183deg,transparent 66%,rgba(0,0,0,.42) 67.5%,transparent 71%),linear-gradient(178deg,transparent 73%,rgba(255,140,130,.15) 74%,transparent 76%)}
     main{width:min(100%,1080px);margin:0 auto;padding:0 max(var(--gap),env(safe-area-inset-left)) calc(64px + env(safe-area-inset-bottom));display:grid;gap:var(--gap)}
     .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(100%,1080px);margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) var(--gap) 0}
     .brand{display:flex;align-items:center;color:#fff;text-decoration:none;font:800 13px/1 "Inter Display",var(--sys);letter-spacing:.09em;text-transform:uppercase}
@@ -37,24 +37,24 @@
     .preview{padding:4px 11px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
 
     /* 2. Cristal líquido: se ve el cielo a través, con brillo arriba y un reflejo que sigue al dedo */
-    .glass{position:relative;border:1px solid rgba(255,255,255,.2);background:linear-gradient(160deg,rgba(44,48,108,.56),rgba(12,14,40,.7));-webkit-backdrop-filter:blur(20px) saturate(175%);backdrop-filter:blur(20px) saturate(175%);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 24px 30px -26px rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.2),0 22px 44px -22px rgba(5,8,30,.7)}
+    .glass{position:relative;border:1px solid rgba(255,255,255,.2);background:linear-gradient(160deg,rgba(32,32,35,.64),rgba(6,6,8,.84));-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 24px 30px -26px rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,51,51,.32),0 22px 44px -22px rgba(0,0,0,.85)}
     .glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(230px circle at var(--mx,30%) var(--my,0%),rgba(255,255,255,.2),transparent 62%);opacity:.55;transition:opacity .35s}
     .glass:active::after{opacity:1}
-    @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.glass{background:linear-gradient(160deg,rgba(40,44,100,.94),rgba(14,16,44,.96))}} /* sin desenfoque, el cristal se vuelve casi sólido para que el texto se lea */
+    @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.glass{background:linear-gradient(160deg,rgba(30,30,33,.95),rgba(10,10,12,.97))}} /* sin desenfoque, el cristal se vuelve casi sólido para que el texto se lea */
 
     /* 3. El menú: una cápsula de cristal, con una pastilla que se desliza */
     .capsule{position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(100%,440px);margin:0 auto;padding:5px;border-radius:999px}
     .capsule button{position:relative;z-index:1;min-height:44px;padding:0 10px;border-radius:999px;font:700 15.5px/1 "Inter Display",var(--sys);color:var(--dim);transition:color .25s}
     .capsule button[aria-selected=true]{color:#fff}
-    .pill{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.44),rgba(255,255,255,.13));box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(255,255,255,.12),0 8px 18px -8px rgba(0,0,0,.6);transition:transform .5s var(--spring),width .5s var(--spring)}
+    .pill{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:999px;background:var(--go);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 10px 12px -10px rgba(255,255,255,.4),inset 0 -1px 0 rgba(0,0,0,.25),0 8px 20px -8px rgba(255,51,51,.6);transition:transform .5s var(--spring),width .5s var(--spring)}
     .capsule:active .pill{filter:brightness(1.15)}
 
     /* 1. Jerarquía: un número manda, lo demás lo explica, y todo respira con el mismo espacio */
     .hero{padding:6px 0 0}
-    .eyebrow{font:700 13px/1.2 "Inter Display",var(--sys);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+    .eyebrow{font:700 13px/1.2 "Inter Display",var(--sys);letter-spacing:.14em;text-transform:uppercase;color:var(--bright)}
     .eyebrow span{white-space:nowrap}
     .big{display:flex;align-items:flex-start;margin:6px 0 0;font:800 clamp(72px,22vw,150px)/.92 "Inter Display",var(--sys);letter-spacing:-.035em;font-feature-settings:"tnum"}
-    .big small{margin:.12em 0 0 .08em;font-size:.36em;letter-spacing:0;color:var(--dim)}
+    .big small{margin:.12em 0 0 .08em;font-size:.36em;letter-spacing:0;color:var(--bright)}
     .lead{margin-top:8px;font:700 clamp(21px,5.6vw,30px)/1.15 "Inter Display",var(--sys)}
     .sub{margin-top:6px;max-width:34em;color:var(--dim)}
 
@@ -62,7 +62,7 @@
     .cima h2,.card h2{font:800 clamp(22px,5.4vw,28px)/1.15 "Inter Display",var(--sys)}
     .cima{padding:var(--gap) var(--gap) 0;border-radius:28px;overflow:hidden}
     .cima .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .cima .top button{flex:none;min-height:40px;padding:0 15px;border-radius:999px;background:#fff;color:#1a1230;font:800 14.5px/1 "Inter Display",var(--sys);transition:transform .3s var(--spring)}
+    .cima .top button{flex:none;min-height:40px;padding:0 15px;border-radius:999px;background:var(--go);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -10px rgba(255,51,51,.75);font:800 14.5px/1 "Inter Display",var(--sys);transition:transform .3s var(--spring)}
     .cima .top button:active{transform:scale(.93)}
     .cima>p{margin-top:6px;color:var(--dim)}
     .peak{position:relative;height:clamp(290px,min(96vw,76vh),480px);margin:4px calc(-1*var(--gap)) 0;touch-action:pan-y;cursor:ew-resize;-webkit-user-select:none;user-select:none}
@@ -75,21 +75,21 @@
     .climber::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--hot)}
     .climber::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid rgba(255,255,255,.7);animation:ping 2.2s ease-out infinite}
     @keyframes ping{from{transform:scale(.5);opacity:.9}to{transform:scale(1.5);opacity:0}}
-    .bubble{position:absolute;z-index:3;display:grid;gap:1px;width:max-content;padding:7px 12px 8px;border-radius:14px;white-space:nowrap;transform:translate(-50%,calc(-100% - 22px));pointer-events:none;background:linear-gradient(160deg,rgba(46,50,112,.92),rgba(14,16,46,.94))}
+    .bubble{position:absolute;z-index:3;display:grid;gap:1px;width:max-content;padding:7px 12px 8px;border-radius:14px;white-space:nowrap;transform:translate(-50%,calc(-100% - 22px));pointer-events:none;background:linear-gradient(160deg,rgba(46,46,50,.94),rgba(10,10,12,.96))}
     .bubble b{font:800 19px/1 "Inter Display",var(--sys);font-feature-settings:"tnum"}
     .bubble i{font-style:normal;font-size:13px;color:var(--dim)}
-    .flag{position:absolute;z-index:1;padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,44,.8);font:800 11.5px/1.2 "Inter Display",var(--sys);letter-spacing:.05em;text-transform:uppercase;transform:translate(calc(-100% - 26px),6px);white-space:nowrap}
+    .flag{position:absolute;z-index:1;padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(5,5,5,.82);font:800 11.5px/1.2 "Inter Display",var(--sys);letter-spacing:.05em;text-transform:uppercase;transform:translate(calc(-100% - 26px),6px);white-space:nowrap}
     .flag::before{content:"";position:absolute;left:100%;top:50%;width:25px;border-top:1px solid rgba(255,255,255,.55);transform-origin:0 0;transform:rotate(-34.7deg)}
-    .flag::after{content:"";position:absolute;left:calc(100% + 20px);top:-13px;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(255,197,110,.35)}
-    .zero-name{position:absolute;z-index:1;left:var(--gap);padding:2px 8px;border-radius:7px;background:rgba(10,14,44,.62);font-size:12px;color:#fff;transform:translateY(-135%);pointer-events:none}
+    .flag::after{content:"";position:absolute;left:calc(100% + 20px);top:-13px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,51,51,.6)}
+    .zero-name{position:absolute;z-index:1;left:var(--gap);padding:2px 8px;border-radius:7px;background:rgba(5,5,5,.66);font-size:12px;color:#fff;transform:translateY(-135%);pointer-events:none}
     .years{position:absolute;inset:auto 0 50px;height:16px;pointer-events:none;font:700 12px/16px "Inter Display",var(--sys);color:var(--dim);font-feature-settings:"tnum"}
     .years span{position:absolute;transform:translateX(-50%)}
     .years span:first-child{transform:none;left:var(--gap)!important}
     .years span.end{transform:translateX(-100%)}
     .peak input[type=range]{position:absolute;left:0;bottom:2px;width:calc(100% - var(--gap) + 12px);pointer-events:none} /* el dedo lo mueve desde cualquier punto de la montaña; el teclado, desde aquí */
     input[type=range]{--p:100%;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none}
-    input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold) var(--p),rgba(255,255,255,.28) var(--p)) 12px 0/calc(100% - 24px) 100% no-repeat}
-    input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold) var(--p),rgba(255,255,255,.28) var(--p)) 12px 0/calc(100% - 24px) 100% no-repeat}
+    input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--bright) var(--p),rgba(255,255,255,.28) var(--p)) 12px 0/calc(100% - 24px) 100% no-repeat}
+    input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--bright) var(--p),rgba(255,255,255,.28) var(--p)) 12px 0/calc(100% - 24px) 100% no-repeat}
     input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
     input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0}
 
@@ -115,14 +115,14 @@
     .thermo svg{width:100%;height:100%;overflow:visible}
     .thermo .hg{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(var(--k,.5));fill:var(--c,#ff4a3a);transition:transform .7s var(--spring),fill .5s}
     .thermo .bulb{fill:var(--c,#ff4a3a);transition:fill .5s}
-    .dome{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.5),rgba(255,255,255,.08) 34%,rgba(120,140,255,.1) 62%,rgba(8,10,30,.36));border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 -14px 26px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.55)}
-    .dome i{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffb36b 55%,#e2562f);opacity:0;transform:scale(0);transition:opacity .45s,transform .55s var(--spring);animation:bob 4.6s ease-in-out infinite}
+    .dome{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.5),rgba(255,255,255,.08) 34%,rgba(255,80,70,.09) 62%,rgba(0,0,0,.42));border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 -14px 26px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.55)}
+    .dome i{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ff6b5e 50%,#c21414);opacity:0;transform:scale(0);transition:opacity .45s,transform .55s var(--spring);animation:bob 4.6s ease-in-out infinite}
     .dome i.on{opacity:1;transform:scale(1)}
     @keyframes bob{50%{translate:0 -5px}}
     .tank{position:relative;width:104px;height:150px;margin-right:34px}
     .tank .cup{position:absolute;inset:0;overflow:hidden;border-radius:10px 10px 26px 26px/8px 8px 22px 22px;border:1.5px solid rgba(255,255,255,.55);border-top-color:rgba(255,255,255,.85);background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.03) 28%,rgba(255,255,255,.03) 72%,rgba(255,255,255,.16))}
-    .tank .sea{position:absolute;inset:auto 0 0;height:var(--lv,34%);background:linear-gradient(180deg,rgba(150,236,224,.95),rgba(58,150,214,.92) 55%,rgba(24,80,170,.95));transition:height .9s var(--spring)}
-    .tank .sea::before{content:"";position:absolute;left:-80px;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='8'%3E%3Cpath d='M0 5Q20 0 40 5T80 5V8H0Z' fill='%2396ece0' fill-opacity='.95'/%3E%3C/svg%3E") 0 0/80px 8px repeat-x;animation:wave 4.5s linear infinite}
+    .tank .sea{position:absolute;inset:auto 0 0;height:var(--lv,34%);background:linear-gradient(180deg,rgba(196,216,238,.95),rgba(104,142,192,.92) 55%,rgba(38,62,104,.95));transition:height .9s var(--spring)}
+    .tank .sea::before{content:"";position:absolute;left:-80px;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='8'%3E%3Cpath d='M0 5Q20 0 40 5T80 5V8H0Z' fill='%23c4d8ee' fill-opacity='.95'/%3E%3C/svg%3E") 0 0/80px 8px repeat-x;animation:wave 4.5s linear infinite}
     .tank .sea::after{content:"";position:absolute;inset:0 auto 0 9%;width:9%;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.05))}
     @keyframes wave{to{transform:translateX(80px)}}
     .tank .rule{position:absolute;left:calc(100% + 6px);bottom:0;height:100%;width:30px;font:700 11px/1 "Inter Display",var(--sys);color:var(--dim);font-feature-settings:"tnum"}
@@ -140,11 +140,11 @@
     .in .sparkbox{-webkit-clip-path:inset(-12px);clip-path:inset(-12px)}
     .spark .ln{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
     .sparkbox{position:relative}
-    .sparkbox b{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(255,197,110,.3);transition:left .3s,top .3s}
+    .sparkbox b{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,51,51,.55);transition:left .3s,top .3s}
     .chips{display:flex;flex-wrap:wrap;gap:8px}
     .chips button{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.08);font:700 15px/1 "Inter Display",var(--sys);font-feature-settings:"tnum";transition:transform .3s var(--spring),background .25s}
     .chips button:active{transform:scale(.93)}
-    .chips button[aria-pressed=true]{background:#fff;color:#1a1230;border-color:#fff}
+    .chips button[aria-pressed=true]{background:var(--go);color:#fff;border-color:#ff5a5a}
     .chips button small{margin-right:6px;font-size:.78em;opacity:.65}
     .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:clamp(3px,1.2vw,10px);height:190px}
     .bars::before{content:"";position:absolute;left:0;right:0;bottom:var(--z);border-top:1px dashed rgba(255,255,255,.55)}
@@ -259,7 +259,7 @@ const N = T.length, LAST = T0 + N - 1, PEAK = T.indexOf(Math.max(...T)); // PEAK
 const signed = (v, d = 1) => (Math.abs(v) < 0.05 ? "0.0" : (v < 0 ? "−" : "+") + Math.abs(v).toFixed(d));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ramp = (stops, v) => { let i = 1; while (i < stops.length - 1 && stops[i][0] < v) i++; const a = stops[i - 1], b = stops[i], k = clamp((v - a[0]) / (b[0] - a[0]), 0, 1); return `rgb(${[1, 2, 3].map((j) => Math.round(a[j] + (b[j] - a[j]) * k)).join(",")})`; };
-const HEAT = [[-0.45, 52, 120, 226], [-0.15, 132, 184, 255], [0.05, 226, 234, 255], [0.35, 255, 206, 150], [0.75, 255, 116, 66], [1.3, 214, 22, 30]]; // azul para los años fríos, rojo para los cálidos
+const HEAT = [[-0.45, 84, 130, 192], [-0.15, 146, 174, 212], [0.05, 228, 230, 236], [0.35, 255, 170, 152], [0.75, 236, 60, 46], [1.3, 186, 6, 14]]; // azul acero para los años fríos, los rojos de la marca para los cálidos
 function count(el, to, text, ms = 650) { // los números corren hasta su valor
   const from = el._now ?? to; cancelAnimationFrame(el._raf);
   if (CALM || !ms || from === to) { el._now = to; el.textContent = text(to); return; }
@@ -279,8 +279,8 @@ function mount() { // se dibuja a la medida, así los puntos del camino son redo
   const crest = `M0 ${Y(T[0]).toFixed(1)}L${ridge.slice(1)}`, body = `${crest}L${(end + 5).toFixed(1)} ${Y(T[N - 1]).toFixed(1)}L${(end + 5).toFixed(1)} ${H}L0 ${H}Z`;
   $("mount").setAttribute("viewBox", `0 0 ${W} ${H}`);
   $("mount").innerHTML = `<defs>
-    <linearGradient id="rock" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(1.3).toFixed(1)}" x2="0" y2="${H - 62}"><stop offset="0" stop-color="#fff6ea"/><stop offset=".14" stop-color="#ffc79c"/><stop offset=".32" stop-color="#c08fcb"/><stop offset=".58" stop-color="#4f51a0"/><stop offset="1" stop-color="#121842"/></linearGradient>
-    <linearGradient id="dusk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0e2c" stop-opacity=".62"/><stop offset=".7" stop-color="#0a0e2c" stop-opacity=".12"/><stop offset="1" stop-color="#ffb070" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="rock" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(1.3).toFixed(1)}" x2="0" y2="${H - 62}"><stop offset="0" stop-color="#fff1ec"/><stop offset=".14" stop-color="#ff7a68"/><stop offset=".32" stop-color="#d41c1c"/><stop offset=".58" stop-color="#5a0c0e"/><stop offset="1" stop-color="#070708"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050505" stop-opacity=".62"/><stop offset=".7" stop-color="#050505" stop-opacity=".1"/><stop offset="1" stop-color="#ff3333" stop-opacity=".16"/></linearGradient>
     <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="${(end / W).toFixed(4)}" stop-color="#fff"/><stop offset="${((end + 5) / W).toFixed(4)}" stop-color="#000"/></linearGradient>
     <linearGradient id="foot" gradientUnits="userSpaceOnUse" x1="0" y1="${H - 52}" x2="0" y2="${H - 4}"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient>
     <mask id="mist" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#sides)"/><rect width="${W}" height="${H}" fill="url(#foot)"/></mask>
@@ -303,7 +303,7 @@ function curve(id, data, lo, hi, color) { // una línea con su sombra: el CO2 y 
   $(id).innerHTML = `<defs><linearGradient id="${id}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".45"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L100 40L0 40Z" fill="url(#${id}-fill)"/><path class="ln" d="${d}" stroke="${color}"/>`;
   $(id)._at = (i) => [px(i), (py(data[i]) / 40) * 100];
 }
-curve("spark", C, 310, 432, "#86e6d6"); curve("sea-line", S, -8, 106, "#9ad6ff");
+curve("spark", C, 310, 432, "#ff7a6e"); curve("sea-line", S, -8, 106, "#b4cdea");
 $("chips").innerHTML = T.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 10).map(([, i], k) => `<button type="button" data-year="${T0 + i}" aria-pressed="false"><small>${k + 1}.</small>${T0 + i}</button>`).join("");
 
 let year = LAST, tab = "world", climbing = 0, touched = false;
