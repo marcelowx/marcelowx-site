@@ -43,12 +43,12 @@ PAGE = """<!DOCTYPE html>
   <style>
     :root{{color-scheme:dark;--bar:calc(46px + env(safe-area-inset-top))}}
     html,body{{height:100%;margin:0;overflow:hidden;background:#050505;color:#fff;font:400 16px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}}
-    .bar{{position:fixed;z-index:2;inset:0 0 auto;height:var(--bar);box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:#050505;border-bottom:3px solid #b30000}}
-    .bar a{{color:#fff;text-decoration:none;font-weight:800;white-space:nowrap}}
+    .bar{{position:fixed;z-index:2;inset:0 0 auto;height:var(--bar);box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:#050505;border-bottom:3px solid #b30000}}
+    .bar a{{color:#fff;text-decoration:none;font-size:clamp(14px,4vw,16px);font-weight:800;white-space:nowrap}}
     .bar a:focus-visible{{outline:2px solid #fff;outline-offset:3px;border-radius:4px}}
     .bar .brand::before{{content:"\\2039";margin-right:7px;color:#ff3333}}
-    .bar h1{{flex:1;min-width:0;margin:0;overflow:hidden;font-size:15px;font-weight:600;color:#bdbdc6;text-align:center;text-overflow:ellipsis;white-space:nowrap}}
-    .bar .lang{{padding:5px 11px;border:1px solid #2a2a31;border-radius:999px;font-size:14px;font-weight:700}}
+    .bar h1{{flex:1;min-width:0;margin:0;overflow:hidden;font-size:clamp(12px,3.5vw,15px);font-weight:600;color:#bdbdc6;text-align:center;text-overflow:ellipsis;white-space:nowrap}}
+    .bar .lang{{padding:4px 10px;border:1px solid #2a2a31;border-radius:999px;font-size:13px;font-weight:700}}
     iframe{{position:fixed;inset:var(--bar) 0 0;width:100%;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));border:0;background:#050505}}
     .note{{position:fixed;inset:calc(var(--bar) + 24px) 16px auto;margin:0;text-align:center}}
   </style>
