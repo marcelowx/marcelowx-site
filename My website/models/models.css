@@ -1,0 +1,76 @@
+/* MarceloWXTV forecast model maps (models.js). The look is the one of the weather app's map screen (its app.css). */
+@font-face{font-family:"Inter Display";font-weight:700;font-display:swap;src:url(/radar/fonts/inter-display-bold.woff2) format("woff2")}
+@font-face{font-family:"Inter Display";font-weight:800;font-display:swap;src:url(/radar/fonts/inter-display-extrabold.woff2) format("woff2")}
+@font-face{font-family:"Inter Display Bold";font-weight:700;src:url(/radar/fonts/inter-display-bold.woff2) format("woff2")} /* the names on the map ask for these two */
+@font-face{font-family:"Inter Display ExtraBold";src:url(/radar/fonts/inter-display-extrabold.woff2) format("woff2")}
+:root{color-scheme:dark;--sb:env(safe-area-inset-bottom);--st:env(safe-area-inset-top);--red:#b30000;--hot:#ff3333;--dim:#bdbdc6;--ground:#050505;--pad:16px;--sys:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ground);color:#fff;font:400 16px/1.45 var(--sys);-webkit-text-size-adjust:100%;overscroll-behavior:none}
+h1,h2,p{margin:0}
+button,input,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,.brand,.lang,.seg button,.stamp,b{font-family:"Inter Display",var(--sys)}
+main{position:fixed;inset:0}
+#map{position:absolute;inset:0;background:var(--ground)}
+.maplibregl-canvas{outline:0}
+
+/* Top: the brand, the other language, the name of the map and its time */
+.top{position:absolute;z-index:2;inset:0 0 auto;padding:calc(9px + var(--st)) var(--pad) 26px;background:linear-gradient(rgba(5,5,5,.94) 55%,rgba(5,5,5,0));pointer-events:none}
+.top .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top a{pointer-events:auto;text-decoration:none}
+.brand{display:flex;align-items:center;font-weight:800;font-size:13px;letter-spacing:.09em;text-transform:uppercase}
+.brand i{width:3.5px;height:12px;margin-right:3.5px;background:var(--hot);transform:skewX(-20deg)}
+.brand i:nth-child(3){margin-right:9px}
+.lang{padding:3px 11px;border:1px solid #3a3a42;border-radius:999px;background:rgba(10,10,12,.7);font-size:13px;font-weight:700}
+.top h1{margin-top:3px;font-size:clamp(21px,6.2vw,30px);font-weight:800;line-height:1.12}
+.stamp{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:15px;font-weight:700;font-feature-settings:"tnum"}
+#badge{padding:1px 6px 2px;border-radius:4px;background:#2a62c4;font-size:11px;font-weight:800;text-transform:uppercase}
+#under{margin-top:2px;font-size:12.5px;font-weight:700;color:var(--dim)}
+
+/* Bottom: the model, the map, the loop and the colours */
+.deck{position:absolute;z-index:2;inset:auto 10px calc(10px + var(--sb));max-width:520px;pointer-events:none}
+.panel{display:grid;gap:7px;padding:9px 11px 10px;border-radius:16px;background:rgba(10,10,12,.94);pointer-events:auto}
+.mrow{display:grid;grid-template-columns:1fr;gap:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:11px;background:#232329}
+.seg button{min-height:40px;padding:0 8px;border-radius:9px;font-weight:700;font-size:15px;text-align:center;white-space:nowrap;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+#mfield{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 13px;border-radius:11px;background:#232329;font-weight:700;font-size:15px;line-height:1.2}
+#mfield svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--hot);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.play{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px}
+#go{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:#000}
+#go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
+.play output{min-width:62px;text-align:right;font-size:14px;color:var(--dim);font-feature-settings:"tnum"}
+input[type=range]{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p),#3a3a42 var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p),#3a3a42 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#fff;border:0}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0}
+.key{font-size:12.5px;line-height:1.3;color:var(--dim)}
+.key canvas{display:block;width:100%;height:11px;border-radius:4px}
+.key .ends{display:flex;justify-content:space-between;margin-top:3px;font-feature-settings:"tnum"}
+.note{position:absolute;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);width:max-content;max-width:80vw;padding:12px 16px;border-radius:12px;background:rgba(10,10,12,.93);text-align:center;font-weight:600}
+
+/* The list of maps to choose from */
+.shade{position:fixed;z-index:8;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:fixed;z-index:9;inset:auto 0 0;max-width:620px;max-height:82%;margin:0 auto;display:flex;flex-direction:column;border-radius:20px 20px 0 0;background:#111115;border-top:3px solid var(--red);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 10px 6px var(--pad)}
+.sheet-top h2{font-size:21px;font-weight:800;line-height:1.2;outline:0}
+.sheet-top button{flex:none;display:grid;place-items:center;width:44px;height:44px}
+.sheet-top svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:4px var(--pad) calc(20px + var(--sb))}
+.read{margin-bottom:12px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts button{display:grid;align-content:center;gap:2px;min-height:62px;padding:9px 12px;border:2px solid transparent;border-radius:12px;background:#232329;font-size:15px;line-height:1.2}
+.opts b{font-weight:700}
+.opts small{font-size:12.5px;line-height:1.25;color:var(--dim)}
+.opts button[aria-pressed=true]{border-color:var(--hot);background:#3a0c0c}
+.dim{color:var(--dim)}
+.small{margin-top:14px;font-size:12.5px;line-height:1.35}
+
+@media(min-width:700px){.mrow{grid-template-columns:auto 1fr}.mrow .seg button{padding:0 13px}.top h1{font-size:32px}.deck{inset:auto auto 14px 14px;width:440px}}
+@media(max-width:350px){.seg button{padding:0 2px;font-size:13px}}
+@media(max-height:480px){.top{padding-bottom:10px}.top h1{font-size:18px}#under,.key{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
