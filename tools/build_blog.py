@@ -27,6 +27,7 @@ import earthquakes
 import forecast_pages
 import local_maps
 import national_map
+import models
 import radar
 import emergency
 from legal import LEGAL, PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
@@ -46,7 +47,7 @@ def forecast_links(lang):
 T = {
     "en": {
         "home": "/", "blog": "/blog/", "other_lang": "es", "switch_label": "Español",
-        "nav": [("Weather", [*forecast_links("en"), (radar.PATHS["en"], radar.MENU["en"]), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
+        "nav": [("Weather", [*forecast_links("en"), (radar.PATHS["en"], radar.MENU["en"]), (models.PATHS["en"], models.MENU["en"]), ("/#current-weather", "Temperatures"), ("/#national", "National Map"), ("/#radar", "Radar & Maps"), ("/#tropical", "Tropical"), ("/#rgv-weather", "Rio Grande Valley")]),
                 ("Alerts", "/#alerts"), ("Emergency", "/emergency/"),
                 ("Science", [("/#climate", "Climate Change"), ("/earthquakes/", "Earthquakes"), ("/blog/", "Weather Explainers"), ("/#portfolio", "Map Portfolio")]),
                 ("Videos", "/#videos"),
@@ -77,7 +78,7 @@ T = {
     },
     "es": {
         "home": "/es/", "blog": "/es/blog/", "other_lang": "en", "switch_label": "English",
-        "nav": [("Tiempo", [*forecast_links("es"), (radar.PATHS["es"], radar.MENU["es"]), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
+        "nav": [("Tiempo", [*forecast_links("es"), (radar.PATHS["es"], radar.MENU["es"]), (models.PATHS["es"], models.MENU["es"]), ("/es/#current-weather", "Temperaturas"), ("/es/#national", "Mapa nacional"), ("/es/#radar", "Radar y mapas"), ("/es/#tropical", "Trópico"), ("/es/#rgv-weather", "Valle del Río Grande")]),
                 ("Alertas", "/es/#alerts"), ("Emergencia", "/es/emergencia/"),
                 ("Ciencia", [("/es/#climate", "Cambio climático"), ("/es/temblores/", "Temblores"), ("/es/blog/", "Explicaciones del tiempo"), ("/es/#portfolio", "Portafolio de mapas")]),
                 ("Videos", "/es/#videos"),
@@ -556,7 +557,7 @@ def build_sitemap(posts, forecast_dates):
     for area, updated in forecast_dates.items():
         for l in ("en", "es"):
             items.append(entry(forecast_pages.PATHS[area][l], forecast_pages.PATHS[area], updated, "0.9"))
-    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED)):
+    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED), (models.PATHS, models.UPDATED)):
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, updated, "0.9"))
     for key, paths in LEGAL_PATHS.items():
@@ -590,6 +591,7 @@ def main():
     forecast_pages.check()
     forecast_dates = {area: build_forecast(area, lang, posts) for area in forecast_pages.PATHS for lang in ("en", "es")}
     radar.build(SITE)
+    models.build(SITE)
     national_map.write_proxy(SITE)
     climate.write_proxy(SITE)
     forecast_pages.write_proxy(SITE)
