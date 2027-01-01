@@ -257,7 +257,3 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .simple #quick{display:grid;grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}.simple #quick button{grid-column:auto;grid-row:auto;flex:none}
 @media(max-width:350px){.simple #quick{grid-template-columns:1fr 1fr max-content}}
 .tongue{margin:2px 0 12px;grid-auto-columns:1fr}.tongue button{min-height:46px;font-size:16px}
-/* /app/embed: the model maps alone, in a frame on marcelowx.com. The page around it has the name and the way back */
-html[data-embed]{--tabs:0px}
-html[data-embed] .tabs,html[data-embed] #quick,html[data-embed] #b-level,html[data-embed] .side,html[data-embed] #b-video,html[data-embed] #hop,html[data-embed] #count,html[data-embed] .top .brand{display:none!important}
-html[data-embed] .play{grid-template-columns:44px 1fr auto}
