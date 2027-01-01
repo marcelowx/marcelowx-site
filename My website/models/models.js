@@ -2,13 +2,15 @@
    The numbers come from this site's own function (netlify/functions/models.mjs): a few hours of one map in each answer, each point
    a number from 1 to 255. fields.js says what the numbers mean and their colours, and the browser paints them.
    The drawing, the colours and the words are the ones of the weather app's model maps (its map.js, engine.js and words.js, on the
-   weather-app branch): if one is corrected there, correct it here too. Map: NASA Blue Marble. No keys and no accounts. */
+   weather-app branch): if one is corrected there, correct it here too. Map: NASA Blue Marble. No keys and no accounts.
+   With ?embed in the address it is the small version for the card of the home pages (tools/models.py, card): the next hours only, and a tap opens the full page. */
 import { MODELS, FIELDS, mixAt } from "./fields.js";
 import { partsOf } from "./parts.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, more = {}, ...kids) => { const n = Object.assign(document.createElement(tag), more); n.append(...kids.filter(Boolean)); return n; };
 const ES = document.documentElement.lang === "es", CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EMBED = document.documentElement.classList.contains("embed"); // set at the top of the page
 const API = "/api/models/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/", M = 20037508.342789244, FLOOR = 14; // FLOOR: weakest radar echo drawn, in dBZ
 const ORDER = ["hrrr", "gfs", "ecmwf", "aigfs", "aifs"];
 const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.tan((lat * Math.PI) / 180))];
@@ -46,13 +48,14 @@ const ahead = (t) => { const d = (t - Date.now()) / 36e5, a = Math.abs(d), sign 
 
 /* ---------- What is on screen ---------- */
 const keep = { read() { try { return JSON.parse(localStorage.getItem("mwx-models")) || {}; } catch { return {}; } }, write(v) { try { localStorage.setItem("mwx-models", JSON.stringify(v)); } catch { /* storage blocked */ } } };
-const HOME = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/Puerto_Rico" ? [-66.1057, 18.4655] : [-97.6961, 26.1906]; // San Juan, or Harlingen
+const PR = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/Puerto_Rico", HOME = PR ? [-66.1057, 18.4655] : [-97.6961, 26.1906]; // San Juan, or Harlingen
+const frame = () => (PR ? [[-82, 9], [-54, 28]] : innerWidth >= 620 ? [[-123, 23], [-67, 50]] : [[-108, 19], [-85, 38]]), ROOM = { top: 58, bottom: 92, left: 4, right: 4 }; // what a card shows: the Caribbean, the country on a wide card, or Texas and the Gulf
 const view = { model: "hrrr", field: "refl", i: 0, playing: !CALM };
 const shown = { key: "", run: "", start: 0, list: [], hold: null }; // list: the hours that arrived, in order. hold: the moment to stay on when the model or the map changes
 const covered = (model, [lon, lat]) => { const [w, s, e, n] = MODELS[model].cover; return lon > w && lon < e && lat > s && lat < n; };
 function pick(model) { view.model = model; if (!FIELDS[view.field].models.includes(model)) view.field = model === "hrrr" ? "refl" : "rain6"; }
-{ const was = keep.read(); if (ORDER.includes(was.model) && FIELDS[was.field]?.models.includes(was.model)) Object.assign(view, { model: was.model, field: was.field }); if (!covered(view.model, HOME)) pick("gfs"); }
-let map = null, runs = null, runsAt = 0, job = 0, timer = 0, again = 0, said = 0, spots = [];
+{ const was = EMBED ? {} : keep.read(); if (ORDER.includes(was.model) && FIELDS[was.field]?.models.includes(was.model)) Object.assign(view, { model: was.model, field: was.field }); if (!covered(view.model, HOME)) pick("gfs"); }
+let map = null, runs = null, runsAt = 0, job = 0, timer = 0, again = 0, said = 0, away = false, spots = [];
 
 /* ---------- Colours: one for each number from 1 to 255 (the app's engine.js and map.js) ---------- */
 const COLORS = [[10, 96, 190, 128], [18, 84, 214, 104], [24, 36, 184, 60], [29, 16, 144, 40], [34, 6, 100, 24], [36, 250, 232, 50], [42, 255, 190, 20], [46, 255, 128, 10], [50, 238, 24, 18], [55, 170, 0, 22], [60, 255, 90, 235], [70, 255, 235, 255]]; // radar, by dBZ
@@ -163,7 +166,7 @@ async function load() {
     const r = runs[model]; if (!r) throw Error("no run of " + model);
     if (shown.run !== model + r.run) { shown.list.forEach(drop); shown.list = []; view.i = 0; }
     shown.run = model + r.run; shown.start = r.start;
-    const parts = partsOf(model, field).map((hours, k) => ({ k, hours })).filter((p) => !p.hours.every((h) => shown.list.some((f) => f.hour === h))); let bad = 0;
+    const parts = partsOf(model, field).slice(0, EMBED ? 2 : 9) /* a card loads the first hours only */ .map((hours, k) => ({ k, hours })).filter((p) => !p.hours.every((h) => shown.list.some((f) => f.hour === h))); let bad = 0;
     const next = async () => {
       while (parts.length && mine === job) {
         const p = parts.shift(), got = await hoursOfPart(`${API}${model}/${r.run}/${field}/${p.k}`).catch((e) => (console.warn("Model:", key, p.k, e), null));
@@ -205,7 +208,7 @@ function show(i) { const n = shown.list.length; if (!n) return; shown.hold = nul
 function run() {
   clearTimeout(timer); const go = $("go"), on = view.playing;
   go.setAttribute("aria-label", on ? T.pause : T.play); go.firstElementChild.innerHTML = on ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke-linejoin="round"/>';
-  if (!on || document.hidden || shown.list.length < 2) return;
+  if (!on || away || document.hidden || shown.list.length < 2) return;
   timer = setTimeout(() => { show(view.i + 1); run(); }, view.i >= shown.list.length - 1 ? 1800 : 520);
 }
 function note(text) { $("note").hidden = !text; $("note").textContent = text || ""; }
@@ -214,7 +217,7 @@ function note(text) { $("note").hidden = !text; $("note").textContent = text || 
 function change() { // the model or the map was chosen
   for (const b of $("mseg").children) b.setAttribute("aria-pressed", String(b.value === view.model));
   $("mfield").firstElementChild.textContent = T.fields[view.field]; $("mfield").setAttribute("aria-label", `${T.choose}: ${T.fields[view.field]}`);
-  legend(); keep.write({ model: view.model, field: view.field });
+  legend(); if (!EMBED) keep.write({ model: view.model, field: view.field });
   if (map?.getLayer("numbers")) for (const [id, on] of [["numbers", numbered()], ["number-names", numbered()], ["towns", !numbered()], ["town-dots", !numbered()]]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   load();
 }
@@ -240,7 +243,7 @@ $("mfield").onclick = () => {
 $("sheet-x").onclick = $("shade").onclick = shut;
 addEventListener("keydown", (e) => e.key === "Escape" && shut());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (Date.now() - runsAt > 6e5) load(); run(); } });
-setInterval(() => !document.hidden && Date.now() - runsAt > 6e5 && load(), 6e4); // a new run arrives: HRRR every hour, the others every 6 or 12
+setInterval(() => !document.hidden && !away && Date.now() - runsAt > 6e5 && load(), 6e4); // a new run arrives: HRRR every hour, the others every 6 or 12
 
 /* ---------- The map itself ---------- */
 const thin = (list, room) => { // the zoom from which each town has room, the biggest first
@@ -269,8 +272,8 @@ async function start() {
   const line = (k, color, width) => ({ id: k, type: "line", source: "lines", filter: ["==", ["get", "k"], k], paint: { "line-color": color, "line-width": width }, layout: { "line-join": "round" } });
   const hide = { visibility: "none" };
   map = new maplibregl.Map({
-    container: "map", attributionControl: false, minZoom: 1.6, maxZoom: 9, maxPitch: 0, dragRotate: false, pitchWithRotate: false, renderWorldCopies: false, fadeDuration: 0,
-    center: HOME, zoom: 4 + Math.min(0.3, Math.max(-0.6, Math.log2(innerWidth / 390))), maxBounds: [[-179.9, -62], [30, 82]],
+    container: "map", attributionControl: false, interactive: !EMBED, minZoom: 1.6, maxZoom: 9, maxPitch: 0, dragRotate: false, pitchWithRotate: false, renderWorldCopies: false, fadeDuration: 0, maxBounds: [[-179.9, -62], [30, 82]],
+    ...(EMBED ? { bounds: frame(), fitBoundsOptions: { padding: ROOM } } : { center: HOME, zoom: 4 + Math.min(0.3, Math.max(-0.6, Math.log2(innerWidth / 390))) }),
     style: {
       version: 8,
       sources: {
@@ -294,7 +297,12 @@ async function start() {
     },
   });
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+  if (EMBED) map.on("resize", () => map.fitBounds(frame(), { padding: ROOM, animate: false }));
   map.on("load", () => { map.addLayer(painter, "edge"); paint(); }); // the maps go under the borders and the names
+}
+if (EMBED) { // a tap on a card's map opens the full page, a swipe still scrolls the page around it, and the loop rests while the card is off the screen
+  $("open").hidden = false; document.querySelector(".brand").removeAttribute("href");
+  new IntersectionObserver((seen) => { away = !seen.at(-1).isIntersecting; run(); }).observe($("map"));
 }
 change();
 start().catch((e) => { console.error(e); if (!map) note(T.old); });

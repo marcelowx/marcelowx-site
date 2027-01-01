@@ -70,7 +70,23 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .dim{color:var(--dim)}
 .small{margin-top:14px;font-size:12.5px;line-height:1.35}
 
-@media(min-width:700px){.top h1{font-size:32px}.deck{inset:auto auto 14px 14px;width:440px}}
+/* Card version, for the home pages (/models/?embed): the name and the time, the map, the models and the colours */
+.open{position:absolute;z-index:1;inset:0}
+.open span{position:absolute;right:10px;top:62px;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(10,10,12,.88)}
+.open svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.embed{--pad:10px}
+.embed .top{padding:7px var(--pad) 18px}
+.embed .top .row,.embed #under,.embed #mfield,.embed .play input,.embed .play output{display:none}
+.embed .top h1{margin:0;font-size:18px}
+.embed .stamp{margin-top:1px;font-size:14px}
+.embed .deck{inset:auto 0 0;max-width:none}
+.embed .panel{position:relative;gap:6px;padding:7px var(--pad) 8px;border-radius:0;border-top:3px solid var(--red)}
+.embed .play{display:contents}
+.embed #go{position:absolute;right:var(--pad);bottom:calc(100% + 9px);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.embed .seg button{min-height:38px}
+.embed .note{top:50%;padding:9px 13px;font-size:14.5px}
+
+@media(min-width:700px){html:not(.embed) .top h1{font-size:32px}html:not(.embed) .deck{inset:auto auto 14px 14px;width:440px}}
 @media(max-width:350px){.seg button{padding:0 2px;font-size:13px}}
-@media(max-height:480px){.top{padding-bottom:10px}.top h1{font-size:18px}#under,.key{display:none}}
+@media(max-height:480px){html:not(.embed) .top{padding-bottom:10px}html:not(.embed) .top h1{font-size:18px}html:not(.embed) #under,html:not(.embed) .key{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

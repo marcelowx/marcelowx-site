@@ -23,6 +23,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin />
+  <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
   <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
   <link rel="stylesheet" href="/models/models.css" />
 </head>
@@ -37,6 +38,7 @@
   <p id="under"></p>
 </header>
 
+<a id="open" class="open" href="/models/" target="_top" aria-label="Open the forecast models" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
 <div class="deck"><div class="panel">
   <div class="mrow">
     <div id="mseg" class="seg" role="group" aria-label="Model">

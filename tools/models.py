@@ -6,7 +6,10 @@ tools/build_blog.py runs this too. Alone: python3 tools/models.py "My website"
 The maps are the ones of the weather app: HRRR, GFS, Euro, AIGFS and AI Euro. The look and the code are in
 My website/models/ (models.css and models.js; fields.js has each map's numbers and colours, parts.js how the hours
 travel). The numbers come from this site's own function, netlify/functions/models.mjs, which reads NOAA's and
-ECMWF's public files; Netlify's CDN keeps each answer, so a map is made once for everyone."""
+ECMWF's public files; Netlify's CDN keeps each answer, so a map is made once for everyone.
+
+With ?embed in the address the page is its small version, and card() puts that one on the home pages, in the
+section of radars and maps: the next hours of the model that fits where the visitor is, and a way in."""
 import sys
 from pathlib import Path
 
@@ -24,6 +27,7 @@ BODY = """<main>
   <p id="under"></p>
 </header>
 
+<a id="open" class="open" href="{path}" target="_top" aria-label="{open}" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
 <div class="deck"><div class="panel">
   <div class="mrow">
     <div id="mseg" class="seg" role="group" aria-label="{model}">
@@ -73,6 +77,7 @@ PAGE = """<!DOCTYPE html>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin />
+  <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
   <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
   <link rel="stylesheet" href="/models/models.css" />
 </head>
@@ -85,8 +90,8 @@ PAGE = """<!DOCTYPE html>
 """
 
 WORDS = {  # what shows for the moment before the script starts; models.js holds the rest
-    "en": dict(mapName="Forecast model map", fcst="Forecast", model="Model", aiEuro="AI Euro", pause="Pause", time="Time", load="Loading the model…", pick="Choose a map", close="Close"),
-    "es": dict(mapName="Mapa de los modelos de pronóstico", fcst="Pronóstico", model="Modelo", aiEuro="Euro IA", pause="Pausar", time="Hora", load="Cargando el modelo…", pick="Escoge un mapa", close="Cerrar"),
+    "en": dict(mapName="Forecast model map", fcst="Forecast", model="Model", aiEuro="AI Euro", pause="Pause", time="Time", load="Loading the model…", pick="Choose a map", close="Close", open="Open the forecast models"),
+    "es": dict(mapName="Mapa de los modelos de pronóstico", fcst="Pronóstico", model="Modelo", aiEuro="Euro IA", pause="Pausar", time="Hora", load="Cargando el modelo…", pick="Escoge un mapa", close="Cerrar", open="Abrir los modelos de pronóstico"),
 }
 
 PAGES = {
@@ -103,11 +108,50 @@ PAGES = {
 }
 
 
+CARD = {
+    "en": dict(h3="💻 Forecast models", frame="Forecast model map", text="What's coming, according to the models: HRRR, GFS, Euro, and the AI models AIGFS and AI Euro. A model is a computer forecast, and it can be wrong.",
+               words='Rather read it? See the <a href="/rio-grande-valley-forecast/">Valley forecast</a> and the <a href="/puerto-rico-forecast/">Puerto Rico forecast</a>.', button="Open the models"),
+    "es": dict(h3="💻 Modelos de pronóstico", frame="Mapa de los modelos de pronóstico", text="Lo que viene, según los modelos: HRRR, GFS, Euro y los modelos de inteligencia artificial AIGFS y Euro IA. Un modelo es un pronóstico de computadora y puede equivocarse.",
+               words='¿Prefieres leerlo? Mira el <a href="/es/pronostico-valle-del-rio-grande/">pronóstico del Valle</a> y el <a href="/es/pronostico-puerto-rico/">pronóstico de Puerto Rico</a>.', button="Abrir los modelos"),
+}
+START, END = "<!-- MODELS CARD START (tools/models.py) -->", "<!-- MODELS CARD END -->"
+
+
+def card(lang):
+    """The card of the home page: the small, live version of the page and a way in."""
+    c = CARD[lang]
+    return f"""{START}
+        <div class="card map-card models-card">
+          <h3>{c['h3']}</h3>
+          <iframe class="radar-live models-live" src="{PATHS[lang]}?embed" title="{c['frame']}" loading="lazy"></iframe>
+          <p>{c['text']}</p>
+          <p class="in-words">{c['words']}</p>
+          <div class="map-actions">
+            <a class="button" href="{PATHS[lang]}">{c['button']}</a>
+          </div>
+        </div>
+        {END}"""
+
+
+def place(root):
+    """Puts the card on each home page, after the two radars (before the national forecast map), or renews it."""
+    for lang, name in (("en", "index.html"), ("es", "es/index.html")):
+        f = Path(root) / name
+        s = f.read_text(encoding="utf-8")
+        if START in s:
+            s = s[:s.index(START)] + card(lang) + s[s.index(END) + len(END):]
+        else:
+            at = s.rindex('<div class="card map-card">', 0, s.index("https://www.wpc.ncep.noaa.gov/noaa/noaad1.gif"))
+            s = s[:at] + card(lang) + "\n\n        " + s[at:]
+        f.write_text(s, encoding="utf-8")
+
+
 def build(root):
     for name, p in PAGES.items():
         out = Path(root) / name
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(PAGE.format(body=BODY.format(**WORDS[p["lang"]], **p), **p), encoding="utf-8")
+    place(root)
 
 
 if __name__ == "__main__":
