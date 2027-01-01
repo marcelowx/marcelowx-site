@@ -24,7 +24,7 @@
     button{border:0;background:none;padding:0;cursor:pointer}
     :focus-visible{outline:2px solid #fff;outline-offset:3px}
     [hidden]{display:none!important}
-    .sky{position:fixed;inset:0;z-index:-1;background:
+    .sky{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:-1;background:
       radial-gradient(95% 56% at 82% 80%,rgba(255,51,51,.24),transparent 62%),
       radial-gradient(75% 44% at 12% 88%,rgba(179,0,0,.4),transparent 66%),
       linear-gradient(180deg,#050505 0%,#090606 34%,#150707 56%,#340808 76%,#660a0a 90%,#8a0b0b 100%)}
@@ -161,16 +161,15 @@
     .tip{margin-top:10px;font-size:13px;line-height:1.4;color:var(--dim)}
     .dome.ref i.on{opacity:.42}
     .src{padding:16px var(--gap);border-radius:22px;font-size:13px;line-height:1.5;color:var(--dim)}
-    /* Dentro de la portada (?embed): sin barra propia, a todo el ancho de la pantalla y con el mismo cielo de la página completa.
-       El cielo se queda quieto en la pantalla mientras se baja por la portada (lo mueve el código, abajo) y al final se apaga en el negro del sitio. */
-    .embed,.embed body{overflow:hidden}
-    .embed body{position:relative;min-height:0}
-    .embed .bar,.embed .src,.embed .pre{display:none}
-    .embed main{width:min(100%,1100px);padding:6px 1.2rem 56px}
+    /* Dentro de la portada (?embed): sin barra propia y sin cielo propio. El marco es transparente: el cielo de detrás es el de la portada,
+       que se enciende hasta este mismo horizonte rojo mientras el dashboard está en pantalla (js/site.js y css/site.css del sitio). */
+    .embed{color-scheme:normal}
+    .embed,.embed body{overflow:hidden;background:transparent}
+    .embed body{min-height:0}
+    .embed .bar,.embed .src,.embed .pre,.embed .sky{display:none}
+    .embed main{width:100%;padding:6px 0 30px}
     .embed .capsule{position:relative;top:auto}
-    .embed .sky{position:absolute;inset:0 0 auto;height:100vh;will-change:transform}
-    .embed body::after{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:220px;background:linear-gradient(180deg,rgba(5,5,5,0),#050505);pointer-events:none}
-    @media(max-width:700px){.embed main{padding-left:1rem;padding-right:1rem}}
+    .embed .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
     @media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.axis span:nth-child(even){visibility:hidden}.dome{width:112px;height:112px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
   </style>
@@ -420,13 +419,9 @@ slide(); setYear(LAST, 0); head();
     CNOW = Number(f[3]); CMONTH = m.toLocaleDateString("es-US", { month: "long", year: "numeric" }); if (year === LAST && !climbing) setYear(LAST, 0);
   } catch {}
 })();
-if (document.documentElement.classList.contains("embed")) { // dentro de la portada
-  const main = document.querySelector("main"), sky = document.querySelector(".sky"), page = window.parent, frame = window.frameElement;
-  const tell = () => page.postMessage({ climateHeight: Math.ceil(main.getBoundingClientRect().bottom + scrollY) }, location.origin); // le dice a la portada cuánto mide
+if (document.documentElement.classList.contains("embed")) { // dentro de la portada, le dice a la página cuánto mide
+  const main = document.querySelector("main"), tell = () => parent.postMessage({ climateHeight: Math.ceil(main.getBoundingClientRect().bottom + scrollY) }, location.origin);
   new ResizeObserver(tell).observe(main); addEventListener("load", tell); tell();
-  // el cielo se queda quieto en la pantalla, como en la página completa: acompaña a la portada mientras se baja por ella
-  const follow = () => { const r = frame.getBoundingClientRect(), tall = page.innerHeight; sky.style.height = tall + "px"; sky.style.transform = `translateY(${Math.max(0, Math.min(-r.top, r.height - tall)).toFixed(1)}px)`; };
-  if (frame) { page.addEventListener("scroll", follow, { passive: true }); page.addEventListener("resize", follow); new ResizeObserver(follow).observe(document.body); follow(); }
 }
 </script>
 </body>

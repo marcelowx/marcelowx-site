@@ -1202,13 +1202,15 @@
     window.addEventListener("hashchange", byAddress);
   })();
 
-  /* ---------- Climate dashboard in its frame: as wide as the screen, and as tall as the dashboard says it is (nothing scrolls inside it) ---------- */
-  const dash = document.querySelector(".cc-dash");
+  /* ---------- Climate dashboard in its frame: the frame is as tall as the dashboard says it is (nothing scrolls inside it),
+     and the sky behind the page lights up to the dashboard's red horizon while the dashboard is on screen (--dash, css/site.css) ---------- */
+  const dash = document.querySelector("iframe.cc-frame");
   if (dash) {
-    const frame = dash.querySelector("iframe");
-    const wide = () => { dash.style.width = dash.style.marginLeft = ""; const left = dash.getBoundingClientRect().left; dash.style.width = document.documentElement.clientWidth + "px"; dash.style.marginLeft = -left + "px"; };
-    addEventListener("resize", wide); wide();
-    addEventListener("message", (e) => { if (e.origin === location.origin && e.source === frame.contentWindow && e.data && e.data.climateHeight > 200) frame.style.height = e.data.climateHeight + "px"; });
+    addEventListener("message", (e) => { if (e.origin === location.origin && e.source === dash.contentWindow && e.data && e.data.climateHeight > 200) dash.style.height = e.data.climateHeight + "px"; });
+    let asked = false;
+    const light = () => { asked = false; const r = dash.getBoundingClientRect(), tall = innerHeight, seen = Math.min(r.bottom, tall) - Math.max(r.top, 0); document.body.style.setProperty("--dash", Math.max(0, Math.min(1, (seen / tall) * 1.2)).toFixed(2)); };
+    const ask = () => { if (!asked) { asked = true; requestAnimationFrame(light); } };
+    addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask); light();
   }
 
   /* ---------- Climate section: tap or point at a bar to read its decade; NOAA's newest monthly CO2 ---------- */
