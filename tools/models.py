@@ -12,7 +12,7 @@ With ?embed in the address the page is its small version, and card() puts that o
 section of radars and maps: the next hours of the model that fits where the visitor is, and a way in.
 
 The map moves with the hand and has three buttons of its own: closer, farther and back to where it started.
-Over the map the cursor is a lightning bolt, half red and half black (tools/bolt_cursor.py draws it)."""
+The cursor is the site's lightning bolt (tools/bolt_cursor.py draws it; css/site.css explains its rules)."""
 import sys
 from pathlib import Path
 

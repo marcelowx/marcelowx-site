@@ -193,6 +193,18 @@
     .embed .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
     @media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.axis span:nth-child(even){visibility:hidden}.dome{width:112px;height:112px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+    /* The site's cursor, a lightning bolt: the same rules as in css/site.css, where they are explained. Change them together. */
+    @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+      *, *::before, *::after { cursor: url(/img/cursor.svg) 1 1, url(/img/cursor.png) 1 1, auto !important; cursor: url(/img/cursor.svg) 1 1, -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+      a, a *, button, button *, summary, summary *, select, [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"], input[type="range"], .peak, .peak *, .thermo, .thermo *, .dome, .dome *, .tank, .tank *, .stripes, .stripes *, .sparkbox, .sparkbox * { cursor: url(/img/cursor-on.svg) 1 1, url(/img/cursor-on.png) 1 1, pointer !important; cursor: url(/img/cursor-on.svg) 1 1, -webkit-image-set(url(/img/cursor-on.png) 1x, url(/img/cursor-on-2x.png) 2x) 1 1, pointer !important; }
+      :disabled, :disabled *, [aria-disabled="true"], [aria-disabled="true"] * { cursor: url(/img/cursor.svg) 1 1, url(/img/cursor.png) 1 1, auto !important; cursor: url(/img/cursor.svg) 1 1, -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+      input:not([type]), input[type="text"], input[type="email"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"], textarea, [contenteditable="true"] { cursor: text !important; }
+      @supports (font: -apple-system-body) and (-webkit-appearance: none) { /* Safari draws the SVG soft on sharp screens, so it takes the PNG */
+        *, *::before, *::after, :disabled, :disabled *, [aria-disabled="true"], [aria-disabled="true"] * { cursor: -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+        a, a *, button:not(:disabled):not([aria-disabled="true"]), button:not(:disabled):not([aria-disabled="true"]) *, summary, summary *, select, [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"], input[type="range"], .peak, .peak *, .thermo, .thermo *, .dome, .dome *, .tank, .tank *, .stripes, .stripes *, .sparkbox, .sparkbox * { cursor: -webkit-image-set(url(/img/cursor-on.png) 1x, url(/img/cursor-on-2x.png) 2x) 1 1, pointer !important; }
+        input:not([type]), input[type="text"], input[type="email"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"], textarea, [contenteditable="true"] { cursor: text !important; }
+      }
+    }
   </style>
 </head>
 <body>

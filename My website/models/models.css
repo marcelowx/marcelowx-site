@@ -20,12 +20,6 @@ h1,h2,.brand,.lang,.seg button,.stamp,b{font-family:"Inter Display",var(--sys)}
 main{position:fixed;inset:0}
 #map{position:absolute;inset:0;background:var(--ground)}
 .maplibregl-canvas{outline:0}
-/* Over the map the cursor is a lightning bolt, half red and half black (tools/bolt_cursor.py draws it; 8 3 is its upper tip).
-   Only where there is a mouse, and not when the visitor asked the system for its own high-contrast colours. */
-@media(hover:hover) and (pointer:fine){
-  .maplibregl-canvas-container.maplibregl-interactive,.maplibregl-canvas-container.maplibregl-interactive:active{cursor:url(/models/bolt.png) 8 3,grab;cursor:-webkit-image-set(url(/models/bolt.png) 1x,url(/models/bolt-2x.png) 2x) 8 3,grab}
-}
-@media(forced-colors:active){.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}}
 
 /* Top: the brand, the other language, the name of the map and its time */
 .top{position:absolute;z-index:2;inset:calc(8px + var(--st)) 10px auto;max-width:520px;padding:9px 13px 11px;border:1px solid var(--edge);border-radius:20px;background:var(--glass);box-shadow:var(--rim);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);pointer-events:none}
@@ -116,3 +110,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 @media(max-width:350px){.seg button{padding:0 2px;font-size:13px}.stamp{font-size:14px}html:not(.embed) .top{inset:calc(6px + var(--st)) 6px auto;padding:8px 10px 10px}html:not(.embed) .deck{inset:auto 6px calc(6px + var(--sb))}}
 @media(max-height:480px){html:not(.embed) .top{padding:6px 12px 8px}html:not(.embed) .top h1{font-size:18px}html:not(.embed) #under,html:not(.embed) .key{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* The site's cursor, a lightning bolt: the same rules as in css/site.css, where they are explained. Change them together. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  *, *::before, *::after { cursor: url(/img/cursor.svg) 1 1, url(/img/cursor.png) 1 1, auto !important; cursor: url(/img/cursor.svg) 1 1, -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+  a, a *, button, button *, summary, summary *, select, [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"], input[type="range"] { cursor: url(/img/cursor-on.svg) 1 1, url(/img/cursor-on.png) 1 1, pointer !important; cursor: url(/img/cursor-on.svg) 1 1, -webkit-image-set(url(/img/cursor-on.png) 1x, url(/img/cursor-on-2x.png) 2x) 1 1, pointer !important; }
+  :disabled, :disabled *, [aria-disabled="true"], [aria-disabled="true"] * { cursor: url(/img/cursor.svg) 1 1, url(/img/cursor.png) 1 1, auto !important; cursor: url(/img/cursor.svg) 1 1, -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+  input:not([type]), input[type="text"], input[type="email"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"], textarea, [contenteditable="true"] { cursor: text !important; }
+  @supports (font: -apple-system-body) and (-webkit-appearance: none) { /* Safari draws the SVG soft on sharp screens, so it takes the PNG */
+    *, *::before, *::after, :disabled, :disabled *, [aria-disabled="true"], [aria-disabled="true"] * { cursor: -webkit-image-set(url(/img/cursor.png) 1x, url(/img/cursor-2x.png) 2x) 1 1, auto !important; }
+    a, a *, button:not(:disabled):not([aria-disabled="true"]), button:not(:disabled):not([aria-disabled="true"]) *, summary, summary *, select, [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"], input[type="range"] { cursor: -webkit-image-set(url(/img/cursor-on.png) 1x, url(/img/cursor-on-2x.png) 2x) 1 1, pointer !important; }
+    input:not([type]), input[type="text"], input[type="email"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"], textarea, [contenteditable="true"] { cursor: text !important; }
+  }
+}
