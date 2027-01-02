@@ -517,13 +517,14 @@
       <!-- Row of four vertical players. DOM order = phone order; desktop places them side by side. -->
       <div class="video-strip">
         <p class="video-label vs-yt-label">Newest on YouTube <span>· English and Spanish</span></p>
-        <!-- The newest YouTube Short in each language. js/site.js swaps in newer ones from /youtube-shorts.xml (no updates needed);
-             if that feed is down, these two IDs are what visitors see. -->
+        <!-- The newest YouTube Short in each language on the day this was written. js/site.js looks for newer ones on every visit and shows them
+             (no updates needed); if YouTube can't be read at all, these two are what visitors see, so put the newest ones here now and then.
+             data-yt-published: a time just before the video was published (its day, when the hour isn't known). -->
         <div class="video-frame vs-yt1">
-          <iframe src="https://www.youtube-nocookie.com/embed/Neoek9mPYwM?rel=0" data-yt-latest="en" data-yt-published="2026-12-23T06:24:36Z" title="Newest MarceloWXTV video in English" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+          <iframe src="https://www.youtube-nocookie.com/embed/uBuQjIkL2co?rel=0" data-yt-latest="en" data-yt-published="2027-01-02T01:30:00Z" title="Newest MarceloWXTV video in English" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
         <div class="video-frame vs-yt2">
-          <iframe src="https://www.youtube-nocookie.com/embed/yqdrHAw78oU?rel=0" data-yt-latest="es" data-yt-published="2026-12-23T06:26:09Z" title="Newest MarceloWXTV video in Spanish" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+          <iframe src="https://www.youtube-nocookie.com/embed/bPZuy6gdOYI?rel=0" data-yt-latest="es" data-yt-published="2026-12-31T07:30:00Z" title="Newest MarceloWXTV video in Spanish" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
         <a class="video-more vs-yt-more" href="https://www.youtube.com/@marcelowxtv" target="_blank" rel="noopener">More on YouTube →</a>
 
