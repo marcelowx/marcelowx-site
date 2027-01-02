@@ -39,7 +39,11 @@
 </header>
 
 <a id="open" class="open" href="/es/modelos/" target="_top" aria-label="Abrir los modelos de pronóstico" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-<div class="deck"><div class="panel">
+<div class="deck"><div id="tools" class="tools" role="group" aria-label="Mover el mapa">
+  <button id="zin" type="button" aria-label="Acercar" title="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" type="button" aria-label="Alejar" title="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="home" type="button" aria-label="Volver a la posición original" title="Volver a la posición original" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10"/></svg></button>
+</div><div class="panel">
   <div class="mrow">
     <div id="mseg" class="seg" role="group" aria-label="Modelo">
       <button type="button" value="hrrr" aria-pressed="false">HRRR</button><button type="button" value="gfs" aria-pressed="false">GFS</button><button type="button" value="ecmwf" aria-pressed="false" aria-label="Euro, ECMWF">Euro</button><button type="button" value="aigfs" aria-pressed="false">AIGFS</button><button type="button" value="aifs" aria-pressed="false" aria-label="Euro IA, AIFS">Euro IA</button>

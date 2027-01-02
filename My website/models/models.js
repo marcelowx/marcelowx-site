@@ -3,7 +3,9 @@
    a number from 1 to 255. fields.js says what the numbers mean and their colours, and the browser paints them.
    The drawing, the colours and the words are the ones of the weather app's model maps (its map.js, engine.js and words.js, on the
    weather-app branch): if one is corrected there, correct it here too. Map: NASA Blue Marble. No keys and no accounts.
-   With ?embed in the address it is the small version for the card of the home pages (tools/models.py, card): the next hours only, and a tap opens the full page. */
+   With ?embed in the address it is the small version for the card of the home pages (tools/models.py, card): the next hours only.
+   The map moves with the hand, and three buttons bring it closer, take it farther and put it back where it started. On a phone the
+   card's map stays still, so a finger there scrolls the page, and a tap opens the full page. */
 import { MODELS, FIELDS, mixAt } from "./fields.js";
 import { partsOf } from "./parts.js";
 
@@ -11,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, more = {}, ...kids) => { const n = Object.assign(document.createElement(tag), more); n.append(...kids.filter(Boolean)); return n; };
 const ES = document.documentElement.lang === "es", CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EMBED = document.documentElement.classList.contains("embed"); // set at the top of the page
+const LIVE = !EMBED || matchMedia("(hover: hover) and (pointer: fine)").matches; // the map moves with the hand: always on its own page, and on a card only with a mouse
 const API = "/api/models/", GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/", M = 20037508.342789244, FLOOR = 14; // FLOOR: weakest radar echo drawn, in dBZ
 const ORDER = ["hrrr", "gfs", "ecmwf", "aigfs", "aifs"];
 const metres = (lon, lat) => [(lon / 180) * M, (M / Math.PI) * Math.asinh(Math.tan((lat * Math.PI) / 180))];
@@ -28,7 +31,7 @@ const T = ES ? {
   modelNote: "Un modelo es un pronóstico de computadora y puede equivocarse.", noCover: "HRRR solo cubre Estados Unidos continental. Mostrando GFS.",
   credits: "Euro y Euro IA: datos abiertos del ECMWF (CC BY 4.0), adaptados en mapas. Pueblos: GeoNames (CC BY 4.0). Mapa: NASA Blue Marble.",
   pick: "Escoge un mapa", choose: "Mapa", run: "Última corrida", loading: "Cargando el modelo…", fail: "El modelo no está disponible ahora. Se intentará de nuevo en un momento.", old: "Este equipo no puede mostrar el mapa.",
-  play: "Reproducir", pause: "Pausar", now: "ahora", seas: 3,
+  play: "Reproducir", pause: "Pausar", now: "ahora", seas: 3, fingers: "Usa dos dedos para mover el mapa",
 } : {
   names: { hrrr: "HRRR", gfs: "GFS", ecmwf: "Euro", aigfs: "AIGFS", aifs: "AI Euro" },
   fields: { refl: "Future radar", rain6: "Rain", total: "Total rain", temp: "Temperature", dew: "Dew point", gust: "Wind gusts", cape: "Storm energy (CAPE)", upper: "500 mb vorticity" },
@@ -39,7 +42,7 @@ const T = ES ? {
   modelNote: "A model is a computer forecast, and it can be wrong.", noCover: "HRRR only covers the continental United States. Showing GFS.",
   credits: "Euro and AI Euro: ECMWF open data (CC BY 4.0), adapted into maps. Towns: GeoNames (CC BY 4.0). Map: NASA Blue Marble.",
   pick: "Choose a map", choose: "Map", run: "Latest run", loading: "Loading the model…", fail: "The model isn't available right now. It will be tried again in a moment.", old: "This device can't show the map.",
-  play: "Play", pause: "Pause", now: "now", seas: 2,
+  play: "Play", pause: "Pause", now: "now", seas: 2, fingers: "Use two fingers to move the map",
 };
 const caps = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const dated = (t) => caps(new Intl.DateTimeFormat(ES ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short" }).format(t).replace(/\./g, "").replace(" de ", " ")); // Fri, Jan 1 · Vie, 1 ene
@@ -55,7 +58,7 @@ const shown = { key: "", run: "", start: 0, list: [], hold: null }; // list: the
 const covered = (model, [lon, lat]) => { const [w, s, e, n] = MODELS[model].cover; return lon > w && lon < e && lat > s && lat < n; };
 function pick(model) { view.model = model; if (!FIELDS[view.field].models.includes(model)) view.field = model === "hrrr" ? "refl" : "rain6"; }
 { const was = EMBED ? {} : keep.read(); if (ORDER.includes(was.model) && FIELDS[was.field]?.models.includes(was.model)) Object.assign(view, { model: was.model, field: was.field }); if (!covered(view.model, HOME)) pick("gfs"); }
-let map = null, runs = null, runsAt = 0, job = 0, timer = 0, again = 0, said = 0, away = false, spots = [];
+let map = null, runs = null, runsAt = 0, job = 0, timer = 0, again = 0, said = 0, away = false, spots = [], moved = false; // moved: the map is no longer where it started
 
 /* ---------- Colours: one for each number from 1 to 255 (the app's engine.js and map.js) ---------- */
 const COLORS = [[10, 96, 190, 128], [18, 84, 214, 104], [24, 36, 184, 60], [29, 16, 144, 40], [34, 6, 100, 24], [36, 250, 232, 50], [42, 255, 190, 20], [46, 255, 128, 10], [50, 238, 24, 18], [55, 170, 0, 22], [60, 255, 90, 235], [70, 255, 235, 255]]; // radar, by dBZ
@@ -241,6 +244,23 @@ $("mfield").onclick = () => {
   $("sheet").hidden = $("shade").hidden = false; $("sheet-title").focus({ preventScroll: true });
 };
 $("sheet-x").onclick = $("shade").onclick = shut;
+
+/* ---------- Moving the map: closer, farther, and back to where it started ---------- */
+const LIMIT = [[-179.9, -62], [30, 82]], zoom0 = () => 4 + Math.min(0.3, Math.max(-0.6, Math.log2(innerWidth / 390))); // how far the map goes, and how close its own page starts
+const origin = () => (EMBED ? map.cameraForBounds(frame(), { padding: ROOM }) : { center: HOME, zoom: zoom0() }); // where the map starts
+function lowest() { // the farthest view the map allows: LIMIT from side to side, or from top to bottom, of the screen
+  const y = (lat) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI), box = map.getContainer(), [[w, s], [e, n]] = LIMIT;
+  return Math.max(map.getMinZoom(), Math.log2(box.clientWidth / (((e - w) / 360) * 512)), Math.log2(box.clientHeight / ((y(s) - y(n)) * 512)));
+}
+function tools() { // each button is lit only while it can do something. They stay in the keyboard's path either way
+  if (!map) return; const z = map.getZoom(), o = origin(), at = o && map.project(o.center), box = map.getContainer();
+  moved = !o || Math.abs(z - o.zoom) > 0.02 || Math.hypot(at.x - box.clientWidth / 2, at.y - box.clientHeight / 2) > 3;
+  for (const [id, off] of [["zin", z > map.getMaxZoom() - 0.01], ["zout", z < lowest() + 0.01], ["home", !moved]]) $(id).setAttribute("aria-disabled", String(off));
+}
+const can = (id) => map && $(id).getAttribute("aria-disabled") !== "true", glide = (ms) => (CALM ? 0 : ms);
+$("zin").onclick = () => can("zin") && map.zoomIn({ duration: glide(300) });
+$("zout").onclick = () => can("zout") && map.zoomOut({ duration: glide(300) });
+$("home").onclick = () => can("home") && (EMBED ? map.fitBounds(frame(), { padding: ROOM, duration: glide(800) }) : map.easeTo({ center: HOME, zoom: zoom0(), duration: glide(800) }));
 addEventListener("keydown", (e) => e.key === "Escape" && shut());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (Date.now() - runsAt > 6e5) load(); run(); } });
 setInterval(() => !document.hidden && !away && Date.now() - runsAt > 6e5 && load(), 6e4); // a new run arrives: HRRR every hour, the others every 6 or 12
@@ -272,8 +292,9 @@ async function start() {
   const line = (k, color, width) => ({ id: k, type: "line", source: "lines", filter: ["==", ["get", "k"], k], paint: { "line-color": color, "line-width": width }, layout: { "line-join": "round" } });
   const hide = { visibility: "none" };
   map = new maplibregl.Map({
-    container: "map", attributionControl: false, interactive: !EMBED, minZoom: 1.6, maxZoom: 9, maxPitch: 0, dragRotate: false, pitchWithRotate: false, renderWorldCopies: false, fadeDuration: 0, maxBounds: [[-179.9, -62], [30, 82]],
-    ...(EMBED ? { bounds: frame(), fitBoundsOptions: { padding: ROOM } } : { center: HOME, zoom: 4 + Math.min(0.3, Math.max(-0.6, Math.log2(innerWidth / 390))) }),
+    container: "map", attributionControl: false, interactive: LIVE, minZoom: 1.6, maxZoom: 9, maxPitch: 0, dragRotate: false, pitchWithRotate: false, renderWorldCopies: false, fadeDuration: 0, maxBounds: LIMIT,
+    ...(EMBED ? { bounds: frame(), fitBoundsOptions: { padding: ROOM } } : { center: HOME, zoom: zoom0() }),
+    ...(EMBED && LIVE ? { cooperativeGestures: true, locale: { "CooperativeGesturesHandler.MobileHelpText": T.fingers, "CooperativeGesturesHandler.WindowsHelpText": T.fingers, "CooperativeGesturesHandler.MacHelpText": T.fingers } } : {}), // on a card a finger alone still scrolls the page
     style: {
       version: 8,
       sources: {
@@ -297,11 +318,13 @@ async function start() {
     },
   });
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
-  if (EMBED) map.on("resize", () => map.fitBounds(frame(), { padding: ROOM, animate: false }));
-  map.on("load", () => { map.addLayer(painter, "edge"); paint(); }); // the maps go under the borders and the names
+  if (EMBED && LIVE) map.scrollZoom.disable(); // on a card the wheel keeps moving the page; the buttons bring the map closer
+  if (EMBED) map.on("resize", () => { if (!moved) map.fitBounds(frame(), { padding: ROOM, animate: false }); }); // a card shows its region again, unless the visitor chose another view
+  map.on("moveend", tools); map.on("resize", tools);
+  map.on("load", () => { map.addLayer(painter, "edge"); paint(); tools(); }); // the maps go under the borders and the names
 }
-if (EMBED) { // a tap on a card's map opens the full page, a swipe still scrolls the page around it, and the loop rests while the card is off the screen
-  $("open").hidden = false; document.querySelector(".brand").removeAttribute("href");
+if (EMBED) { // on a phone a tap on a card's map opens the full page and a swipe still scrolls the page around it; with a mouse the map moves and the corner button opens the page. The loop rests while the card is off the screen
+  $("open").hidden = false; document.querySelector(".brand").removeAttribute("href"); if (LIVE) document.documentElement.classList.add("fine");
   new IntersectionObserver((seen) => { away = !seen.at(-1).isIntersecting; run(); }).observe($("map"));
 }
 change();

@@ -9,7 +9,10 @@ travel). The numbers come from this site's own function, netlify/functions/model
 ECMWF's public files; Netlify's CDN keeps each answer, so a map is made once for everyone.
 
 With ?embed in the address the page is its small version, and card() puts that one on the home pages, in the
-section of radars and maps: the next hours of the model that fits where the visitor is, and a way in."""
+section of radars and maps: the next hours of the model that fits where the visitor is, and a way in.
+
+The map moves with the hand and has three buttons of its own: closer, farther and back to where it started.
+Over the map the cursor is a lightning bolt, half red and half black (tools/bolt_cursor.py draws it)."""
 import sys
 from pathlib import Path
 
@@ -28,7 +31,11 @@ BODY = """<main>
 </header>
 
 <a id="open" class="open" href="{path}" target="_top" aria-label="{open}" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-<div class="deck"><div class="panel">
+<div class="deck"><div id="tools" class="tools" role="group" aria-label="{mapTools}">
+  <button id="zin" type="button" aria-label="{zoomIn}" title="{zoomIn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" type="button" aria-label="{zoomOut}" title="{zoomOut}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="home" type="button" aria-label="{backHome}" title="{backHome}" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10"/></svg></button>
+</div><div class="panel">
   <div class="mrow">
     <div id="mseg" class="seg" role="group" aria-label="{model}">
       <button type="button" value="hrrr" aria-pressed="false">HRRR</button><button type="button" value="gfs" aria-pressed="false">GFS</button><button type="button" value="ecmwf" aria-pressed="false" aria-label="Euro, ECMWF">Euro</button><button type="button" value="aigfs" aria-pressed="false">AIGFS</button><button type="button" value="aifs" aria-pressed="false" aria-label="{aiEuro}, AIFS">{aiEuro}</button>
@@ -90,8 +97,10 @@ PAGE = """<!DOCTYPE html>
 """
 
 WORDS = {  # what shows for the moment before the script starts; models.js holds the rest
-    "en": dict(mapName="Forecast model map", fcst="Forecast", model="Model", aiEuro="AI Euro", pause="Pause", time="Time", load="Loading the model…", pick="Choose a map", close="Close", open="Open the forecast models"),
-    "es": dict(mapName="Mapa de los modelos de pronóstico", fcst="Pronóstico", model="Modelo", aiEuro="Euro IA", pause="Pausar", time="Hora", load="Cargando el modelo…", pick="Escoge un mapa", close="Cerrar", open="Abrir los modelos de pronóstico"),
+    "en": dict(mapName="Forecast model map", fcst="Forecast", model="Model", aiEuro="AI Euro", pause="Pause", time="Time", load="Loading the model…", pick="Choose a map", close="Close", open="Open the forecast models",
+               mapTools="Move the map", zoomIn="Zoom in", zoomOut="Zoom out", backHome="Back to the starting view"),
+    "es": dict(mapName="Mapa de los modelos de pronóstico", fcst="Pronóstico", model="Modelo", aiEuro="Euro IA", pause="Pausar", time="Hora", load="Cargando el modelo…", pick="Escoge un mapa", close="Cerrar", open="Abrir los modelos de pronóstico",
+               mapTools="Mover el mapa", zoomIn="Acercar", zoomOut="Alejar", backHome="Volver a la posición original"),
 }
 
 PAGES = {
