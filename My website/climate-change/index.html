@@ -400,7 +400,7 @@ function climb() { // sube solo, desde 1850
   if (climbing) { cancelAnimationFrame(climbing); climbing = 0; paused = true; settle(); setYear(year, 0); return button(); } // en pausa, el punto se queda en su año
   if (!paused) gone = 0; paused = false; let last;
   const step = (t) => {
-    gone += Math.min(0.1, (t - (last ?? t)) / 1000); last = t; // si la pantalla se duerme o se cambia de pestaña, sigue donde iba
+    gone += Math.min(0.25, (t - (last ?? t)) / 1000); last = t; // si la pantalla se duerme o se cambia de pestaña, sigue donde iba; en un teléfono lento no pierde el paso
     if (gone >= LONG) { climbing = gone = 0; settle(); setYear(LAST, 0); return button(); }
     const at = reached(gone), y = T0 + Math.round(at); climbing = requestAnimationFrame(step);
     if (y !== year) setYear(y, 0); put(at, true);
