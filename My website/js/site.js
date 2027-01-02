@@ -1461,6 +1461,7 @@
             clearInterval(timer); if (frame) frame.remove();
             const one = (frame = document.createElement("iframe"));
             one.hidden = true; one.tabIndex = -1; one.setAttribute("aria-hidden", "true");
+            one.allowFullscreen = true; // never seen, so never full screen, but without it Safari's player writes an error in the console
             one.src = `${PLAYER}/embed/videoseries?list=${LIST}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
             one.addEventListener("load", () => { if (over || one !== frame) return; ask(); timer = setInterval(ask, 250); }, { once: true }); // it may start listening a moment after it loads
             document.body.appendChild(one);
