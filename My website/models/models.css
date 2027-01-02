@@ -93,6 +93,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .embed .note{top:50%;padding:9px 13px;font-size:14.5px;-webkit-backdrop-filter:none;backdrop-filter:none}
 
 @media(min-width:700px){html:not(.embed) .top{inset:14px auto auto 14px;width:440px;padding:11px 16px 13px}html:not(.embed) .top h1{font-size:30px}html:not(.embed) .deck{inset:auto auto 14px 14px;width:440px}}
-@media(max-width:350px){.seg button{padding:0 2px;font-size:13px}}
+@media(max-width:350px){.seg button{padding:0 2px;font-size:13px}.stamp{font-size:14px}html:not(.embed) .top{inset:calc(6px + var(--st)) 6px auto;padding:8px 10px 10px}html:not(.embed) .deck{inset:auto 6px calc(6px + var(--sb))}}
 @media(max-height:480px){html:not(.embed) .top{padding:6px 12px 8px}html:not(.embed) .top h1{font-size:18px}html:not(.embed) #under,html:not(.embed) .key{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
