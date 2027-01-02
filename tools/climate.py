@@ -9,7 +9,11 @@ VALLEY       NOAA NCEI, Climate at a Glance, Texas Climate Division 10 (Lower Va
              .../climate-at-a-glance/divisional/time-series/4110/tavg/12/12/1895-2025
 PUERTO_RICO  NOAA NCEI, Climate at a Glance, global grid cell at 18.2N 66.4W (the island and the sea around it),
              yearly departure from 1991-2020, C.  .../global/time-series/18.2,-66.4/land_ocean/12/12/1895-2025
-Sea level    San Juan and Port Isabel: tide gauge yearly means (NOAA, via PSMSL stations 1001 and 497)."""
+Sea level    San Juan and Port Isabel: tide gauge yearly means (NOAA, via PSMSL stations 1001 and 497).
+
+DASH: the section shows the climate dashboard in a frame, in place of the cards and the two charts (the numbers table,
+the questions and the sources stay). The dashboard is its own page, in Spanish by hand and in English by
+tools/climate_dash.py, and keeps its own records (the planet's temperature, CO2 and sea level): add each new year there too."""
 import os
 
 FIRST = 1895
@@ -45,6 +49,8 @@ EARLY = (1878, 0.41)  # the only year before 1895 that ranks among Puerto Rico's
 CO2 = ("2026-11", 429, "November 2026", "noviembre de 2026")
 LAST = FIRST + len(VALLEY) - 1
 TOP, BOTTOM = 3.0, -1.0  # chart scale in F, the same for both places
+DASH = {"en": ("/climate-change/", "Climate change dashboard: the planet, the Rio Grande Valley and Puerto Rico", "Open the dashboard full screen"),
+        "es": ("/es/cambio-climatico/", "Dashboard de cambio climático: el planeta, el Valle del Río Grande y Puerto Rico", "Abrir el dashboard en pantalla completa")}
 
 
 def departures(values, scale=1.0):
@@ -203,18 +209,24 @@ def section(lang):
                    for (s, v), (_, w) in zip(DECADES["valley"], DECADES["pr"]))
     head = "".join(f'<th scope="col">{h}</th>' for h in t["th"])
     faq = "\n".join(f"        <details><summary>{q}</summary><p>{a}</p></details>" for q, a in t["faq"])
-    return f"""<!-- CLIMATE START (tools/climate.py) -->
-    <section id="climate">
-      <h2>{t['h2']}</h2>
-      <p class="section-intro">{t['intro']}</p>
-      <div class="cc-grid is-stats">
+    if lang in DASH:
+        url, title, full = DASH[lang]
+        middle = f"""      <div class="cc-dash"><iframe class="cc-frame" src="{url}?embed" title="{title}" loading="lazy" scrolling="no"></iframe></div>
+      <p class="cc-open"><a class="button secondary" href="{url}">{full}</a></p>"""
+    else:
+        middle = f"""      <div class="cc-grid is-stats">
 {stats}
       </div>
       <h3 class="us-title">{t['home']}</h3>
       <p class="section-intro">{t['cap']}</p>
       <div class="cc-grid">
 {places}
-      </div>
+      </div>"""
+    return f"""<!-- CLIMATE START (tools/climate.py) -->
+    <section id="climate">
+      <h2>{t['h2']}</h2>
+      <p class="section-intro">{t['intro']}</p>
+{middle}
       <details class="us-list"><summary>{t['list']}</summary><div class="us-scroll"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div></details>
       <h3 class="us-title">{t['faq_h']}</h3>
       <div class="cc-faq">

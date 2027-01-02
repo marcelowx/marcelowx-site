@@ -10,7 +10,7 @@ newsletter signup on both home pages (between the BLOG:LATEST and NEWSLETTER
 markers), the footer links on the home pages, the /thanks/ and /es/gracias/ pages,
 the terms and security pages (text in tools/legal.py), the emergency page (text in
 tools/emergency.py), the earthquakes page (text in tools/earthquakes.py),
-the climate change section on both home pages (tools/climate.py), the forecast pages
+the climate change section on both home pages (tools/climate.py) and the dashboard's English page (tools/climate_dash.py), the forecast pages
 (tools/forecast_pages.py), the live radar pages (tools/radar.py), and sitemap.xml.
 Post bodies are HTML written in posts.json; everything else is generated. A post with
 "areas": ["rgv"] or ["pr"] is listed only on that area's forecast page; without it, on both.
@@ -23,6 +23,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import climate
+import climate_dash
 import earthquakes
 import forecast_pages
 import local_maps
@@ -557,7 +558,7 @@ def build_sitemap(posts, forecast_dates):
     for area, updated in forecast_dates.items():
         for l in ("en", "es"):
             items.append(entry(forecast_pages.PATHS[area][l], forecast_pages.PATHS[area], updated, "0.9"))
-    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED), (models.PATHS, models.UPDATED)):
+    for paths, updated in ((emergency.PATHS, emergency.CHECKED), (earthquakes.PATHS, earthquakes.UPDATED), (radar.PATHS, radar.UPDATED), (climate_dash.PATHS, climate_dash.UPDATED), (models.PATHS, models.UPDATED)):
         for l in ("en", "es"):
             items.append(entry(paths[l], paths, updated, "0.9"))
     for key, paths in LEGAL_PATHS.items():
@@ -591,6 +592,7 @@ def main():
     forecast_pages.check()
     forecast_dates = {area: build_forecast(area, lang, posts) for area in forecast_pages.PATHS for lang in ("en", "es")}
     radar.build(SITE)
+    climate_dash.build(SITE)
     models.build(SITE)
     national_map.write_proxy(SITE)
     climate.write_proxy(SITE)

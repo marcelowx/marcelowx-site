@@ -162,6 +162,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/radar/" />
   </url>
   <url>
+    <loc>https://marcelowx.com/climate-change/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/climate-change/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/cambio-climatico/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/climate-change/" />
+  </url>
+  <url>
+    <loc>https://marcelowx.com/es/cambio-climatico/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://marcelowx.com/climate-change/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://marcelowx.com/es/cambio-climatico/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://marcelowx.com/climate-change/" />
+  </url>
+  <url>
     <loc>https://marcelowx.com/models/</loc>
     <lastmod>2027-01-01</lastmod>
     <priority>0.9</priority>

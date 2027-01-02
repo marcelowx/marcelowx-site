@@ -1202,6 +1202,17 @@
     window.addEventListener("hashchange", byAddress);
   })();
 
+  /* ---------- Climate dashboard in its frame: the frame is as tall as the dashboard says it is (nothing scrolls inside it),
+     and the sky behind the page lights up to the dashboard's red horizon while the dashboard is on screen (--dash, css/site.css) ---------- */
+  const dash = document.querySelector("iframe.cc-frame");
+  if (dash) {
+    addEventListener("message", (e) => { if (e.origin === location.origin && e.source === dash.contentWindow && e.data && e.data.climateHeight > 200) dash.style.height = e.data.climateHeight + "px"; });
+    let asked = false;
+    const light = () => { asked = false; const r = dash.getBoundingClientRect(), tall = innerHeight, seen = Math.min(r.bottom, tall) - Math.max(r.top, 0); document.body.style.setProperty("--dash", Math.max(0, Math.min(1, (seen / tall) * 1.2)).toFixed(2)); };
+    const ask = () => { if (!asked) { asked = true; requestAnimationFrame(light); } };
+    addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask); light();
+  }
+
   /* ---------- Climate section: tap or point at a bar to read its decade; NOAA's newest monthly CO2 ---------- */
   document.querySelectorAll(".cc-chart").forEach((chart) => {
     const bars = [...chart.querySelectorAll(".cc-col")], read = chart.previousElementSibling;
