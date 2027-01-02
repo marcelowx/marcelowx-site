@@ -56,6 +56,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .key .kinds i{width:11px;height:11px;border-radius:3px}
 .note{position:absolute;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);width:max-content;max-width:80vw;padding:12px 16px;border-radius:12px;background:rgba(10,10,12,.93);text-align:center;font-weight:600}
 .me{width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid #fff;box-shadow:0 0 6px #000}
+.here{width:15px;height:15px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,140,255,.28),0 0 6px #000} /* where the person is, when the chosen place is somewhere else */
 .maplibregl-ctrl-bottom-right,.maplibregl-ctrl-bottom-left{display:none}
 
 #b-video{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#232329}#b-video svg{width:22px;height:22px}
@@ -143,7 +144,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #badge.drill{background:#ffb52e;color:#000}.pill.drill{background:#ffb52e;color:#000;font-weight:800}
 .key .kinds i.round{border-radius:50%}
 @media(max-width:350px){.srow{gap:5px}.srow button{padding:4px 9px;font-size:13.5px}}
-.storming .me{width:11px;height:11px;border-width:2px}
+.storming .me,.storming .here{width:11px;height:11px;border-width:2px}
 .stamp #badge{flex:none}
 @media(max-height:700px){.storming .deck .kinds span:has(.line){display:none}.storming .deck .key{margin-top:0}.storming #b-tilt{display:none}}
 @media(max-width:350px){.storming #clock{font-size:14px}.modeling .stamp{gap:6px;font-size:13.5px;white-space:nowrap}.modeling #badge{font-size:10px;padding-inline:5px}}
@@ -200,7 +201,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .recbar p{display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;font-size:15px;font-weight:700;font-feature-settings:"tnum"}.recbar p i{background:#ff3333;animation:rec 1.2s infinite}.recbar p span{color:var(--dim)}
 .recbar button{display:grid;place-items:center;flex:none;padding:0;min-width:48px;height:48px;border-radius:24px;background:#2b2b32;font-size:25px;font-weight:700;line-height:1}.recbar .stop{padding:0 18px;background:var(--red);font-size:17px}
 @keyframes rec{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.recbar p i{animation:none}}
-.taping .deck,.taping .side,.taping .tabs{visibility:hidden}@media(max-width:350px){.recbar{gap:5px;padding:6px}.recbar p{gap:5px;padding:0 2px 0 6px}.recbar p span:not(.ear){display:none}}
+.taping .side,.taping .tabs{visibility:hidden}
+/* While a live recording runs, the row of maps stays: one video can go from map to map. The rest of the panel waits */
+.taping .deck{bottom:34px}.taping .pill,.taping #span,.taping .mrow,.taping .srow,.taping .play,.taping .key{display:none!important}.warm .recbar .zoom{display:none}
+@media(min-height:481px){.taping .tview{bottom:152px}}
+@media(max-width:350px){.recbar{gap:5px;padding:6px}.recbar p{gap:5px;padding:0 2px 0 6px}.recbar p span:not(.ear){display:none}}
 /* A tapped warning: a lower card, so the area stays in view */
 .sheet.half{max-height:56%}.shade.clear,#shade.clear{background:transparent}
 .untilline{padding-left:11px;border-left:5px solid var(--c);font-weight:600}.townbox h3{margin:14px 0 6px;font-size:15px;font-weight:800;color:var(--dim)}

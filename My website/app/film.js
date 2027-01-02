@@ -160,9 +160,9 @@ export async function film(shape, { says, tell, alive }) {
 }
 
 /* Live: records the map as it is moved, zoomed and played, up to `most` seconds. Only the map and the brand, never the buttons or the location dot.
-   says(): as above. tell(seconds). scene(): the temperature maps' picture, when they are recorded instead of the map. voice: the open microphone (voice.js), or nothing. -> { stop(), done: a promise of the Blob, or null when nothing was recorded, voiced(): whether a voice was heard } */
+   says(): as above. tell(seconds). scene(), asked at every frame: nothing (undefined) while the map is on screen, the temperature maps' picture while they are, or null while that picture isn't ready (the last frame stays). So one video can go from map to map. voice: the open microphone (voice.js), or nothing. -> { stop(), done: a promise of the Blob, or null when nothing was recorded, voiced(): whether a voice was heard } */
 export async function live({ says, tell, scene, voice, most = 90 }) {
-  const { map } = W, was = {}, box = scene ? document.documentElement : stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
+  const was = {}, box = scene && scene() !== undefined ? document.documentElement : stage(), shape = box.clientWidth > box.clientHeight ? "wide" : "tall", size = SIZES[shape], [w, h] = size, setup = await settings(w, h); if (!setup) throw Error("no encoder");
   const [{ Muxer, ArrayBufferTarget }] = await Promise.all([import("./lib/mp4-muxer.js"), document.fonts.load(face(800, 40)), document.fonts.load(face(700, 40))]);
   const logo = new Image(); logo.src = "/img/icon-192.png"; await logo.decode();
   const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c = sheet(), g = c.getContext("2d", { alpha: false }), over = sheet(), o = over.getContext("2d");
@@ -172,24 +172,26 @@ export async function live({ says, tell, scene, voice, most = 90 }) {
   const words = (now) => { // the writing is drawn again only when it changes
     if (now - looked < 120) return; looked = now; const s = says(), id = [s.title, s.time, s.under, s.badge, s.credit, s.box.textContent, s.box.childElementCount, JSON.stringify(s.card)].join("|"); if (id === wrote) return; wrote = id; o.clearRect(0, 0, w, h); dress(o, size, shape, s, logo, null); if (s.card) card(o, size, shape, s.card);
   };
-  const drawn = () => { // right after the map is drawn, before the browser clears it
-    if (!on || !due) return; due = false; const now = performance.now(); if (encoder.encodeQueueSize > 3) return; // the phone is busy: this frame is skipped, the time stays right
-    words(now); if (scene) { const p = scene(); if (!p && !count) return; if (p) chart(g, size, shape, p, was, now); } else {
-    const m = map.getCanvas(), k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k;
-    g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); }
-    g.drawImage(over, 0, 0);
+  const drawn = (p) => { // p: the temperature picture, or nothing for the map, which is read right after it is drawn, before the browser clears it
+    if (!on || !due) return; const now = performance.now(), m = p === undefined && W.map?.getCanvas(); if (p === null ? !count : p === undefined && !m) return; // nothing to show yet
+    due = false; if (encoder.encodeQueueSize > 3) return; // the phone is busy: this frame is skipped, the time stays right
+    if (p || m) { // a picture that isn't ready leaves the last frame as it is, with its writing
+      words(now); if (p) chart(g, size, shape, p, was, now); else { const k = Math.min(m.width / w, m.height / h), a = w * k, b = h * k; g.drawImage(m, (m.width - a) / 2, (m.height - b) / 2, a, b, 0, 0, w, h); }
+      g.drawImage(over, 0, 0);
+    }
     if (!count) { t0 = now; voice?.start(); } const t = Math.max(last + 1, Math.round((now - t0) * 1e3)); last = t; count++;
     const v = new VideoFrame(c, { timestamp: t, duration: Math.round(1e6 / FPS) }), key = now - keyed > 2000; if (key) keyed = now; encoder.encode(v, { keyFrame: key }); v.close();
     tell((now - t0) / 1e3); if (now - t0 > most * 1e3) stop();
   };
-  let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; if (scene) drawn(); else map.triggerRepaint(); } tick = requestAnimationFrame(step); };
+  const paint = () => { if (!scene || scene() === undefined) drawn(); }; // the map drew itself: it goes in the video only while it is the one on screen
+  let before = 0; const step = (now) => { if (!on) return; if (now - before > 1e3 / FPS - 5) { before = now; due = true; const p = scene ? scene() : undefined; if (p !== undefined || !W.map) drawn(p); else W.map.triggerRepaint(); } tick = requestAnimationFrame(step); };
   const hidden = () => document.hidden && stop(); // leaving the app ends it and keeps what there is
   async function stop() {
-    if (!on) return; on = false; const sound = count ? voice?.stop() : null; cancelAnimationFrame(tick); if (!scene) map.off("render", drawn); document.removeEventListener("visibilitychange", hidden);
+    if (!on) return; on = false; const sound = count ? voice?.stop() : null; cancelAnimationFrame(tick); W.map?.off("render", paint); document.removeEventListener("visibilitychange", hidden);
     try { if (encoder.state === "configured") await encoder.flush(); if (encoder.state !== "closed") encoder.close(); if (wrong && count < 15) throw wrong; const said = await sound; if (count < 5) return end(null);
       const join = (sound) => { const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: "avc", width: w, height: h, frameRate: FPS }, ...(sound && { audio: { codec: sound.name, numberOfChannels: 1, sampleRate: sound.rate }, firstTimestampBehavior: "offset" }), fastStart: "in-memory" }); for (const [k, m] of shots) mux.addVideoChunk(k, m); if (sound) for (const [k, m, at] of sound.chunks) mux.addAudioChunk(k, m, at); mux.finalize(); return target; };
       let target; if (said?.chunks.length) try { target = join(said); voiced = said.heard; } catch (e) { console.warn("Voice:", e); said.notes.push(`join ${e.message}`.slice(0, 80)); } target ||= join(null); notes = said?.notes || []; end(new Blob([target.buffer], { type: "video/mp4" })); } catch (e) { console.warn("Live video:", e); voice?.close(); end(null); }
   }
-  if (!scene) map.on("render", drawn); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
+  W.map?.on("render", paint); document.addEventListener("visibilitychange", hidden); tick = requestAnimationFrame(step);
   return { stop, done, voiced: () => voiced, notes: () => notes };
 }

@@ -119,7 +119,12 @@ function stamp() {
   $("play").hidden = view.mode === "site" && view.product === "total";
 }
 function playButton() { $("go").setAttribute("aria-label", view.playing ? T.pause : T.play); $("go").firstElementChild.innerHTML = view.playing ? '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>' : '<path d="M6 3l15 9-15 9z"/>'; }
-function note(text) { $("note").hidden = !text; $("note").textContent = text || ""; }
+let noteHeld = 0, noteNext = "";
+function note(text, ms) { // ms: it stays that long, and what the map says meanwhile (loading, loaded) waits for it
+  if (!ms && Date.now() < noteHeld) { noteNext = text || ""; return; }
+  $("note").hidden = !text; $("note").textContent = text || "";
+  if (ms) { noteHeld = Date.now() + ms; noteNext = ""; setTimeout(() => { noteHeld = 0; note(noteNext); }, ms); }
+}
 function strip(colors) { // [r, g, b] at each of the points, left to right
   const c = el("canvas", { width: colors.length, height: 1, "aria-hidden": "true" }), g = c.getContext("2d");
   colors.forEach((k, x) => { g.fillStyle = `rgb(${k})`; g.fillRect(x, 0, 1, 1); });
@@ -168,7 +173,7 @@ function heard(what) {
   else { counts(); if ((what === "warnings" || what === "floods") && tab === "alerts") alerts(); }
 }
 function heat(on) { // changes between the map and the temperature maps
-  hot = on; $("s-map").classList.toggle("heat", on); $("tview").hidden = !on; view.awake = !on && !!W.map; titles(); if (on) temps(); else if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
+  hot = on; $("s-map").classList.toggle("heat", on); document.body.classList.toggle("warm", on); $("tview").hidden = !on; view.awake = !on && !!W.map; titles(); if (on) temps(); else if (view.awake) { W.map.resize(); W.refresh(); W.run(); }
 }
 $("quick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -181,14 +186,14 @@ $("quick").onclick = (e) => {
   }
   const wanted = b.value === "sfc" ? "us" : b.value, wasSfc = sfc();
   if (b.value === "sfc" || wasSfc) { if (b.value === "sfc" && wasSfc) return; view.fronts = view.stations = view.isobars = b.value === "sfc"; if (wanted === view.mode) { if (b.value === "sfc" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); titles(); legend(); W.marks(); counts(); return remember(); } }
-  if (wanted === view.mode) return b.value === "site" && W.map ? W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 }) : undefined;
+  if (wanted === view.mode) { if (b.value === "site" && W.map) goHere().then((went) => went === false && W.map.easeTo({ center: W.siteOf(view.site).slice(3), zoom: 6.9 })); return; } // Local again: back to where the person is, or to the radar
   const was = view.mode; view.mode = wanted; view.i = 0;
   if (view.mode === "sat") { if (view.sat === "off") view.sat = "geo"; } else if (was === "sat" || view.mode === "model") view.sat = "off";
   if (view.mode === "model" && !pro()) { view.model = "hrrr"; view.field = "refl"; }
   if (view.mode === "model") { if (!W.covered(view.model, W.map.getCenter().toArray())) pickModel("gfs"); change(); if (W.map.getZoom() > 5.6) W.map.easeTo({ zoom: view.model === "hrrr" ? 5 : 4 }); return; }
   if (view.mode === "site") view.site = W.nearest(Object.values(W.map.getCenter()))[0];
   if (view.mode !== "site" && W.map.getZoom() > 5.6) W.map.easeTo({ zoom: 4.6 }); if (view.mode === "site" && W.map.getZoom() < 6) W.map.easeTo({ zoom: 6.6 });
-  change();
+  change(); if (view.mode === "site") goHere(); else going++;
 };
 const sal = () => view.mode === "model" && view.model === "dust"; // the Saharan layer has its own button
 let beforeSal = null;
@@ -240,7 +245,8 @@ function videoReady(blob, name, talk, voiced, check) { // talk: it was recorded 
   sheet(G.ready, el("div", { className: "film" }, el("video", { src: filmUrl, controls: true, autoplay: !talk, muted: !talk, loop: !talk, playsInline: true, "aria-label": name }), talk && el("p", { className: voiced ? "small" : "small warn", role: "status" }, voiced ? G.hear : G.unheard), talk && !voiced && el("p", { className: "dim small", style: "margin:4px 0 10px;overflow-wrap:anywhere" }, `${G.check}: ${check}`),
     share && el("button", { className: "btn", type: "button", onclick: async () => { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== "AbortError") { console.warn("Share:", e); said.textContent = G.noShare; if (!down.isConnected) said.after(down); } } } }, G.share), said, share && phone ? el("p", { className: "dim small", style: "margin-top:10px" }, G.save) : down, el("button", { className: "btn plain", type: "button", onclick: videoSheet }, G.other)));
 }
-/* Live recording: the map stays in the person's hands, and only it is recorded */
+/* Live recording: the map stays in the person's hands, and only it is recorded. The row of maps stays on screen too (app.css, .taping),
+   so one video can go from the local radar to the national one, the satellite, the future radar, the temperature maps and the dust. */
 let taping = null;
 const heatKey = el("div", {}, el("canvas", { width: 300, height: 4 }), el("div", { className: "ends" }, el("span"), el("span"))); // the temperature colors, for the video
 const heatSays = () => {
@@ -254,13 +260,13 @@ async function record(live, openMic) { // openMic: with the voice
   if (openMic) {
     taping = {}; try { mic = await openMic(); } catch (e) { console.warn("Microphone:", e); return sheet(T.film.title, el("p", {}, e.name === "NotAllowedError" ? T.film.micNo : T.film.micFail), el("button", { className: "btn", type: "button", onclick: () => record(live, openMic) }, T.again), el("button", { className: "btn plain", type: "button", onclick: () => record(live) }, T.film.quiet)); } finally { taping = null; }
   }
-  const warm = hot, G = T.film, name = warm ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
+  const G = T.film, name = hot ? tm.card.picture().title : $("map-title").textContent, bar = $("rec"), time = el("b", {}, "0:00"), zoom = (d) => W.map.easeTo({ zoom: W.map.getZoom() + d, duration: 900 }); taping = {}; shut();
   const but = (words, icon, act, cls) => el("button", { type: "button", "aria-label": words, className: cls || "", onclick: act }, icon);
   const ear = mic && el("span", { className: "ear", role: "img", "aria-label": G.micOn, innerHTML: MIC });
   let at = -1; const clean = () => { taping = null; mic?.close(); lift(); bar.hidden = true; bar.replaceChildren(); document.body.classList.remove("taping"); W.map.resize(); };
   try {
-    const t = await live({ says: warm ? heatSays : says, scene: warm ? tm.card.picture : undefined, voice: mic, tell: (s) => { ear?.style.setProperty("--loud", mic.level().toFixed(2)); const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
-    bar.replaceChildren(el("p", { className: mic ? "talk" : "" }, el("i", { "aria-hidden": "true" }), ear, "REC ", time, el("span", {}, " / 1:30")), ...(warm ? [] : [but(G.out, "−", () => zoom(-1)), but(G.in, "+", () => zoom(1))]), but(G.stop, G.stop, () => t.stop(), "stop"));
+    const t = await live({ says: () => (hot ? heatSays() : says()), scene: () => (hot ? tm.card?.picture() || null : undefined), voice: mic, tell: (s) => { ear?.style.setProperty("--loud", mic.level().toFixed(2)); const n = Math.floor(s); if (n !== at) { at = n; time.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; } } }); taping = t;
+    bar.replaceChildren(el("p", { className: mic ? "talk" : "" }, el("i", { "aria-hidden": "true" }), ear, "REC ", time, el("span", {}, " / 1:30")), but(G.out, "−", () => zoom(-1), "zoom"), but(G.in, "+", () => zoom(1), "zoom"), but(G.stop, G.stop, () => t.stop(), "stop"));
     bar.hidden = false; document.body.classList.add("taping"); bar.querySelector(".stop").focus({ preventScroll: true });
     const blob = await t.done; clean(); let inside = 0; if (blob && mic) inside = await (await import("./voice.js")).loudness(blob); blob ? videoReady(blob, name, !!mic, t.voiced() && inside !== 0, [...t.notes(), `video ${inside.toFixed(3)}`].join(" · ")) : sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again));
   } catch (e) { console.warn("Live video:", e); clean(); sheet(G.title, el("p", {}, G.fail), el("button", { className: "btn", type: "button", onclick: videoSheet }, T.again)); }
@@ -287,12 +293,24 @@ let me = null;
 const locate = () => new Promise((yes, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => yes({ lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4) }), no, { timeout: 12e3, maximumAge: 3e5 }) : no(Error("none")));
 $("b-me").onclick = async () => {
   try {
-    const at = await locate(); setPlace({ name: "", ...at });
+    going++; const at = await locate(); setPlace({ name: "", ...at }); dotHere(at);
     if (view.mode === "site") { view.site = W.nearest([at.lon, at.lat])[0]; change(); }
     W.map.flyTo({ center: [at.lon, at.lat], zoom: 7.6 });
   } catch { note(T.denied); setTimeout(() => $("note").textContent === T.denied && note(), 3500); }
 };
-function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); W.markMine([place.lon, place.lat]); }
+function pinMe() { me?.remove(); me = new maplibregl.Marker({ element: el("div", { className: "me", "aria-hidden": "true" }) }).setLngLat([place.lon, place.lat]).addTo(W.map); W.markMine([place.lon, place.lat]); if (here) dotHere(here); }
+/* Local is the radar where the person is. The phone says where that is (it asks for permission the first time); until it answers, and when it
+   doesn't, Local is the radar nearest the middle of the map. The chosen place, with its forecast, alerts and red dot, stays as it is:
+   a blue dot shows where the person is when that is somewhere else. -> true: the map went there. false: no location. null: no longer wanted */
+let here = null, you = null, going = 0, toldNoPlace = false;
+function dotHere(at) { here = at; you ||= new maplibregl.Marker({ element: el("div", { className: "here", "aria-hidden": "true" }) }); if (W.km([at.lon, at.lat], [place.lon, place.lat]) < 0.4) you.remove(); else you.setLngLat([at.lon, at.lat]).addTo(W.map); }
+async function goHere(quiet) {
+  const turn = ++going, radar = view.site, wanted = () => turn === going && view.mode === "site" && view.site === radar && !hot; let at; // a radar, a place or another map chosen meanwhile wins
+  try { at = await locate(); } catch { if (!wanted()) return null; if (!quiet && !toldNoPlace) { toldNoPlace = true; note(T.denied, 4500); } return false; } // said once: the radar is loading at the same moment
+  dotHere(at); if (!wanted()) return null;
+  const s = W.nearest([at.lon, at.lat])[0]; if (s !== view.site) { view.site = s; view.i = 0; change(); }
+  W.map[quiet ? "jumpTo" : "flyTo"]({ center: [at.lon, at.lat], zoom: Math.min(8, Math.max(6.9, W.map.getZoom())) }); return true;
+}
 
 $("b-layers").onclick = () => (pro() ? layers() : overlays());
 $("b-level").onclick = () => levels();
@@ -504,7 +522,7 @@ function holdAt(id, r) { // the cards above are still filling: keep this one in 
   const page = $("s-forecast"), end = Date.now() + 12e3; let on = true; const stop = () => { on = false; }; for (const e of ["pointerdown", "wheel", "touchmove", "keydown"]) page.addEventListener(e, stop, { once: true, passive: true });
   const step = () => { if (!on || Date.now() > end || tab !== "forecast") return; const b = $(id); if (b && fc.data) { const d = b.getBoundingClientRect().top - page.getBoundingClientRect().top - 12; if (Math.abs(d) > 2) page.scrollTop += d; } setTimeout(step, 120); }; setTimeout(step, 50); focusOn("#" + id, r);
 }
-function setPlace(p) { place = p; keep.write("place", p); if (regionOf(p)) keep.write("last-" + regionOf(p), p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
+function setPlace(p) { going++; place = p; keep.write("place", p); if (regionOf(p)) keep.write("last-" + regionOf(p), p); if (W.map) pinMe(); fc.data = null; al.list = null; nr.key = ""; loadAlerts(); if (tab === "forecast") forecast(); if (tab === "alerts") alerts(); }
 const spot = (p) => ({ name: p[0], lat: p[2], lon: p[1] });
 function choosePlace(taker) { // taker: who gets the town; without one it becomes the forecast's place
   const give = typeof taker === "function" ? taker : null;
@@ -1162,6 +1180,7 @@ function words() {
   await Promise.race([Promise.all([document.fonts.load('700 15px "Inter Display Bold"', "Aé"), document.fonts.load('32px "Inter Display ExtraBold"', "HL")]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); // the map draws its names once, so the letters must be here
   try { await W.start({ el: "map", at: [place.lon, place.lat], zoom: (view.mode === "site" ? 6.6 : view.mode === "model" ? 4 : 4.6) + Math.min(0.3, Math.log2(innerWidth / 390)), es: lang === "es", places, on: heard }); }
   catch (e) { W.loadFloods(); console.error(e); if (!W.map) return note(T.old); throw e; }
-  view.awake = tab === "map" && !hot; pinMe(); W.map.on("click", tapped);
+  view.awake = tab === "map" && !hot; pinMe(); W.map.on("click", tapped); W.map.on("dragstart", () => going++); // a map moved by hand stays where the person put it
+  if (view.mode === "site" && !location.hash) try { navigator.permissions?.query({ name: "geolocation" }).then((p) => p.state === "granted" && goHere(true), () => {}); } catch { /* a browser that can't say: Local waits for a tap */ } // opens where the person is, when the phone already lets the app know
   window.APP = { map: W.map, view, change };
 })();
