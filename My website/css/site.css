@@ -563,6 +563,9 @@ header > * {
       background: #050505;
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
+/* The forecast models in their card (tools/models.py): as wide as the two radars above it */
+.map-grid .models-card { grid-column: 1 / -1; }
+.models-live { aspect-ratio: 16 / 9; max-height: 560px; }
 
     .map-actions {
       display: flex;

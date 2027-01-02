@@ -81,7 +81,7 @@
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span> Menú</button>
     <div class="nav-quick"><a href="#alerts">Alertas</a><a href="/es/emergencia/">Emergencia</a></div>
     <ul id="site-menu" class="nav-menu">
-      <li><details><summary>Tiempo</summary><ul><li><a href="/es/pronostico-valle-del-rio-grande/">Pronóstico del Valle</a></li><li><a href="/es/pronostico-puerto-rico/">Pronóstico de Puerto Rico</a></li><li><a href="/es/radar/">Radar en vivo</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li data-season="tropical" hidden><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
+      <li><details><summary>Tiempo</summary><ul><li><a href="/es/pronostico-valle-del-rio-grande/">Pronóstico del Valle</a></li><li><a href="/es/pronostico-puerto-rico/">Pronóstico de Puerto Rico</a></li><li><a href="/es/radar/">Radar en vivo</a></li><li><a href="/es/modelos/">Modelos de pronóstico</a></li><li><a href="#current-weather">Temperaturas</a></li><li><a href="#national">Mapa nacional</a></li><li><a href="#radar">Radar y mapas</a></li><li data-season="tropical" hidden><a href="#tropical">Trópico</a></li><li><a href="#rgv-weather">Valle del Río Grande</a></li></ul></details></li>
       <li><a href="#alerts">Alertas</a></li>
       <li><a href="/es/emergencia/">Emergencia</a></li>
       <li><details><summary>Ciencia</summary><ul><li><a href="#climate">Cambio climático</a></li><li><a href="/es/temblores/">Temblores</a></li><li><a href="/es/blog/">Explicaciones del tiempo</a></li><li><a href="#portfolio">Portafolio de mapas</a></li></ul></details></li>
@@ -371,6 +371,18 @@
             <a class="button secondary" href="https://radar.weather.gov/station/TJUA/standard" target="_blank" rel="noopener">Abrir el radar interactivo TJUA</a>
           </div>
         </div>
+
+        <!-- MODELS CARD START (tools/models.py) -->
+        <div class="card map-card models-card">
+          <h3>💻 Modelos de pronóstico</h3>
+          <iframe class="radar-live models-live" src="/es/modelos/?embed" title="Mapa de los modelos de pronóstico" loading="lazy"></iframe>
+          <p>Lo que viene, según los modelos: HRRR, GFS, Euro y los modelos de inteligencia artificial AIGFS y Euro IA. Un modelo es un pronóstico de computadora y puede equivocarse.</p>
+          <p class="in-words">¿Prefieres leerlo? Mira el <a href="/es/pronostico-valle-del-rio-grande/">pronóstico del Valle</a> y el <a href="/es/pronostico-puerto-rico/">pronóstico de Puerto Rico</a>.</p>
+          <div class="map-actions">
+            <a class="button" href="/es/modelos/">Abrir los modelos</a>
+          </div>
+        </div>
+        <!-- MODELS CARD END -->
 
         <div class="card map-card">
           <h3>🌎 Mapa de pronóstico nacional</h3>

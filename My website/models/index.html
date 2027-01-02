@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Forecast Models: HRRR, GFS, Euro and AI Models | MarceloWXTV</title>
+  <meta name="description" content="Forecast model maps for the United States, the Rio Grande Valley and Puerto Rico: HRRR, GFS, Euro, and the AI models AIGFS and AI Euro. Future radar, rain, temperature, wind gusts and more." />
+  <meta name="author" content="Marcelo Rivera González" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#050505" />
+  <link rel="canonical" href="https://marcelowx.com/models/" />
+  <link rel="alternate" hreflang="en" href="https://marcelowx.com/models/" />
+  <link rel="alternate" hreflang="es" href="https://marcelowx.com/es/modelos/" />
+  <link rel="alternate" hreflang="x-default" href="https://marcelowx.com/models/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MarceloWXTV" />
+  <meta property="og:url" content="https://marcelowx.com/models/" />
+  <meta property="og:title" content="Forecast Models: HRRR, GFS, Euro and AI Models | MarceloWXTV" />
+  <meta property="og:description" content="Forecast model maps for the United States, the Rio Grande Valley and Puerto Rico: HRRR, GFS, Euro, and the AI models AIGFS and AI Euro. Future radar, rain, temperature, wind gusts and more." />
+  <meta property="og:image" content="https://marcelowx.com/img/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin />
+  <script>if (location.search === "?embed") document.documentElement.className = "embed";</script>
+  <link rel="stylesheet" href="/radar/lib/maplibre-gl.css" />
+  <link rel="stylesheet" href="/models/models.css" />
+</head>
+<body>
+<main>
+<div id="map" role="application" aria-label="Forecast model map"></div>
+
+<header class="top">
+  <p class="row"><a class="brand" href="/"><i></i><i></i><i></i>MarceloWXTV</a><a class="lang" href="/es/modelos/" lang="es">Español</a></p>
+  <h1 id="title">Forecast Models</h1>
+  <p class="stamp"><b id="badge" hidden>Forecast</b><time id="clock"></time></p>
+  <p id="under"></p>
+</header>
+
+<a id="open" class="open" href="/models/" target="_top" aria-label="Open the forecast models" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
+<div class="deck"><div class="panel">
+  <div class="mrow">
+    <div id="mseg" class="seg" role="group" aria-label="Model">
+      <button type="button" value="hrrr" aria-pressed="false">HRRR</button><button type="button" value="gfs" aria-pressed="false">GFS</button><button type="button" value="ecmwf" aria-pressed="false" aria-label="Euro, ECMWF">Euro</button><button type="button" value="aigfs" aria-pressed="false">AIGFS</button><button type="button" value="aifs" aria-pressed="false" aria-label="AI Euro, AIFS">AI Euro</button>
+    </div>
+    <button id="mfield" type="button" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div class="play">
+    <button id="go" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <input id="time" type="range" aria-label="Time" min="0" max="1" value="0" step="1" disabled>
+    <output id="ago" for="time"></output>
+  </div>
+  <div class="key"><canvas id="scale" aria-hidden="true"></canvas><div id="ends" class="ends"></div></div>
+</div></div>
+<p id="note" class="note" role="status">Loading the model…</p>
+</main>
+
+<div id="shade" class="shade" hidden></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-top"><h2 id="sheet-title" tabindex="-1">Choose a map</h2><button id="sheet-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div id="sheet-body"></div>
+</div>
+<noscript><style>#note{display:none}</style><p class="note">The model maps need JavaScript.</p></noscript>
+<script src="/radar/lib/maplibre-gl.js"></script>
+<script type="module" src="/models/models.js"></script>
+</body>
+</html>
