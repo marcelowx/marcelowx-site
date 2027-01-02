@@ -20,10 +20,10 @@ h1,h2,.brand,.lang,.seg button,.stamp,b{font-family:"Inter Display",var(--sys)}
 main{position:fixed;inset:0}
 #map{position:absolute;inset:0;background:var(--ground)}
 .maplibregl-canvas{outline:0}
-/* Over the map the cursor is a lightning bolt, half red and half black (tools/bolt_cursor.py draws it; 5 3 is its upper tip).
+/* Over the map the cursor is a lightning bolt, half red and half black (tools/bolt_cursor.py draws it; 8 3 is its upper tip).
    Only where there is a mouse, and not when the visitor asked the system for its own high-contrast colours. */
 @media(hover:hover) and (pointer:fine){
-  .maplibregl-canvas-container.maplibregl-interactive,.maplibregl-canvas-container.maplibregl-interactive:active{cursor:url(/models/bolt.png) 5 3,grab;cursor:-webkit-image-set(url(/models/bolt.png) 1x,url(/models/bolt-2x.png) 2x) 5 3,grab}
+  .maplibregl-canvas-container.maplibregl-interactive,.maplibregl-canvas-container.maplibregl-interactive:active{cursor:url(/models/bolt.png) 8 3,grab;cursor:-webkit-image-set(url(/models/bolt.png) 1x,url(/models/bolt-2x.png) 2x) 8 3,grab}
 }
 @media(forced-colors:active){.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}}
 

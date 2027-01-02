@@ -5,8 +5,8 @@ left, where an arrow's tip is. Needs Pillow. Run: python3 tools/bolt_cursor.py "
 It writes bolt.png (32 px) and bolt-2x.png, and prints the hotspot that models.css must name."""
 import math, sys
 from PIL import Image, ImageDraw
-OUT, TURN = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else -22
-BOLT = [(14, 0), (3.5, 18.5), (11, 18.5), (9, 32), (19.5, 13.5), (12, 13.5)]   # in a box of 24 by 32: upper tip, left, notch, lower tip, right, notch
+OUT, TURN = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else -20
+BOLT = [(14.6, 0), (1, 18.8), (10.7, 18.8), (8.1, 32), (21.8, 13.2), (12, 13.2)]   # in a box of 24 by 32: upper tip, left, notch, lower tip, right, notch
 def turn(p):
     a = math.radians(TURN); x, y = p[0] - 12, p[1] - 16
     return (12 + x * math.cos(a) - y * math.sin(a), 16 + x * math.sin(a) + y * math.cos(a))
