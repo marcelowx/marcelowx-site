@@ -1374,10 +1374,10 @@
        1. /youtube-newest.json says which Short is the newest (YouTube's embed information for the channel's list of
           Shorts, by way of this site: see _redirects). If it is the one written in the page, that is all.
        2. If it is another one, YouTube's feed (/youtube-shorts.xml) lists the newest videos with their titles.
-       3. If the feed is down or behind (it answered with an error for days around New Year 2027), the list comes from
-          YouTube's privacy-enhanced player, which tells the page it is in which videos its list holds, and the titles
-          from YouTube's embed information. That player is about 1.4 MB: it loads after the page, never with Data Saver
-          on, and its answer is kept for the visit.
+       3. If the feed is down or behind (around New Year 2027 it answered with an error on and off, for every
+          channel), the list comes from YouTube's privacy-enhanced player, which tells the page it is in which
+          videos its list holds, and the titles from YouTube's embed information. That player is about 1.4 MB:
+          it loads after the page, never with Data Saver on, and its answer is kept for the visit.
      A video's language is told by its title. If nothing can be read, the players keep the videos written in the page. ---------- */
   (function () {
     const frames = [...document.querySelectorAll("iframe[data-yt-latest]")];
@@ -1454,20 +1454,27 @@
         const net = navigator.connection;
         if (net && (net.saveData || /2g/.test(net.effectiveType || ""))) return reject("saving data");
         const start = () => {
-          const frame = document.createElement("iframe"); let timer, over = false;
-          const end = (ids) => { over = true; clearInterval(timer); clearTimeout(limit); removeEventListener("message", hear); frame.remove(); ids && ids.length ? resolve(ids) : reject("no list"); };
+          let frame, timer, tries = 0, over = false;
+          const end = (ids) => { over = true; clearInterval(timer); clearTimeout(limit); removeEventListener("message", hear); frame.remove(); ids ? resolve(ids) : reject("no list"); };
+          const ask = () => { try { frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), PLAYER); } catch (_) { /* gone */ } };
+          const open = () => {
+            clearInterval(timer); if (frame) frame.remove();
+            const one = (frame = document.createElement("iframe"));
+            one.hidden = true; one.tabIndex = -1; one.setAttribute("aria-hidden", "true");
+            one.src = `${PLAYER}/embed/videoseries?list=${LIST}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+            one.addEventListener("load", () => { if (over || one !== frame) return; ask(); timer = setInterval(ask, 250); }, { once: true }); // it may start listening a moment after it loads
+            document.body.appendChild(one);
+          };
           const hear = (e) => {
             if (e.origin !== PLAYER || e.source !== frame.contentWindow) return;
-            let list; try { list = JSON.parse(e.data).info.playlist; } catch (_) { return; }
-            if (Array.isArray(list) && list.length) end(list.filter((id) => ID.test(id)));
+            let said; try { said = JSON.parse(e.data); } catch (_) { return; }
+            const list = said && said.info && Array.isArray(said.info.playlist) ? said.info.playlist.filter((id) => ID.test(id)) : [];
+            if (list.length) end(list);
+            else if (said && said.event === "initialDelivery") ++tries < 4 ? open() : end(); // about one player in eight starts without its list and never gets it: a new one does
           };
-          const ask = () => { try { frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), PLAYER); } catch (_) { /* gone */ } };
           const limit = setTimeout(() => end(), 10000);
-          frame.hidden = true; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true");
-          frame.src = `${PLAYER}/embed/videoseries?list=${LIST}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
-          frame.addEventListener("load", () => { if (over) return; ask(); timer = setInterval(ask, 250); }, { once: true }); // the player may start listening a moment after it loads
           addEventListener("message", hear);
-          document.body.appendChild(frame);
+          open();
         };
         if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
       });
