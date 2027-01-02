@@ -81,8 +81,9 @@
     .cima h2,.card h2{font:800 clamp(22px,5.4vw,28px)/1.15 "Inter Display",var(--sys)}
     .cima{padding:var(--gap) var(--gap) 0;border-radius:28px;overflow:hidden}
     .cima .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .cima .top button{flex:none;min-height:40px;padding:0 15px;border-radius:999px;background:var(--go);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -10px rgba(255,51,51,.75);font:800 14.5px/1 "Inter Display",var(--sys);transition:transform .3s var(--spring)}
+    .cima .top button{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border-radius:999px;background:var(--go);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -10px rgba(255,51,51,.75);font:800 14.5px/1 "Inter Display",var(--sys);transition:transform .3s var(--spring)}
     .cima .top button:active{transform:scale(.93)}
+    .cima .top button svg{flex:none;width:11px;height:11px;fill:currentColor}
     .cima>p{margin-top:6px;color:var(--dim)}
     .peak{position:relative;height:clamp(290px,min(96vw,76vh),480px);margin:4px calc(-1*var(--gap)) 0;touch-action:pan-y;cursor:ew-resize;-webkit-user-select:none;user-select:none}
     .peak svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -94,6 +95,7 @@
     .climber::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--hot)}
     .climber::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid rgba(255,255,255,.7);animation:ping 2.2s ease-out infinite}
     @keyframes ping{from{transform:scale(.5);opacity:.9}to{transform:scale(1.5);opacity:0}}
+    .peak.settle .climber,.peak.settle .bubble{transition:top .35s ease,left .35s ease}
     .bubble{position:absolute;z-index:3;display:grid;gap:1px;width:max-content;padding:7px 12px 8px;border-radius:14px;white-space:nowrap;transform:translate(-50%,calc(-100% - 22px));pointer-events:none;background:linear-gradient(160deg,rgba(46,46,50,.94),rgba(10,10,12,.96))}
     .bubble b{font:800 19px/1 "Inter Display",var(--sys);font-feature-settings:"tnum"}
     .bubble i{font-style:normal;font-size:13px;color:var(--dim)}
@@ -212,7 +214,7 @@
   </section>
 
   <section id="cima" class="cima glass">
-    <div class="top"><h2>La cima</h2><button id="climb" type="button">▶ Subir</button></div>
+    <div class="top"><h2>La cima</h2><button id="climb" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1l8.5 5-8.5 5z"/></svg><span>Subir</span></button></div>
     <p>Desde los años 70, cada década ha sido más cálida que la anterior. Arrastra el punto para subir.</p>
     <div id="peak" class="peak">
       <svg id="mount" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -290,10 +292,10 @@ const signed = (v, d = 1) => (Math.abs(v) < 0.05 ? "0.0" : (v < 0 ? "−" : "+")
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ramp = (stops, v) => { let i = 1; while (i < stops.length - 1 && stops[i][0] < v) i++; const a = stops[i - 1], b = stops[i], k = clamp((v - a[0]) / (b[0] - a[0]), 0, 1); return `rgb(${[1, 2, 3].map((j) => Math.round(a[j] + (b[j] - a[j]) * k)).join(",")})`; };
 const HEAT = [[-0.45, 84, 130, 192], [-0.15, 146, 174, 212], [0.05, 228, 230, 236], [0.35, 255, 170, 152], [0.75, 236, 60, 46], [1.3, 186, 6, 14]]; // azul acero para los años fríos, los rojos de la marca para los cálidos
-function count(el, to, text, ms = 650) { // los números corren hasta su valor
+function count(el, to, text, ms = 1100) { // los números van hasta su valor sin prisa: salen despacio y llegan despacio
   const from = el._now ?? to; cancelAnimationFrame(el._raf);
   if (CALM || !ms || from === to) { el._now = to; el.textContent = text(to); return; }
-  let t0; const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / ms); el._now = from + (to - from) * (1 - (1 - k) ** 3); el.textContent = text(el._now); if (k < 1) el._raf = requestAnimationFrame(step); };
+  let t0; const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / ms); el._now = from + (to - from) * (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2); el.textContent = text(el._now); if (k < 1) el._raf = requestAnimationFrame(step); };
   el._raf = requestAnimationFrame(step);
 }
 
@@ -336,49 +338,76 @@ function curve(id, data, lo, hi, color) { // una línea con su sombra: el CO2 y 
 curve("spark", C, 310, 432, "#ff7a6e"); curve("sea-line", S, -8, 106, "#b4cdea");
 $("chips").innerHTML = T.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 10).map(([, i], k) => `<button type="button" data-year="${T0 + i}" aria-pressed="false"><small>${k + 1}.</small>${T0 + i}</button>`).join("");
 
-let year = LAST, tab = "world", climbing = 0, touched = false;
-function setYear(y, ms = 650) { // todo responde al año: la cima, el termómetro, el aire y el mar
-  year = clamp(Math.round(y), T0, LAST); const i = year - T0, v = T[i], f = v * 1.8, left = (X(i) / W) * 100, top = (Y(v) / H) * 100;
-  Object.assign($("climber").style, { left: left + "%", top: top + "%" });
-  const b = $("bubble"); b.firstChild.textContent = i === PEAK ? `${year} · récord` : year; b.lastChild.textContent = `${signed(f)}°F (${signed(v)}°C)`;
-  { const wide = $("peak").clientWidth, half = b.offsetWidth / 2 + 8; Object.assign(b.style, { left: clamp((left / 100) * wide, half, wide - half) + "px", top: top + "%" }); }
-  $("walked-r").setAttribute("width", X(i).toFixed(1));
+/* La nota de cada tarjeta, según el año */
+const tNote = (year) => (year - T0 === PEAK ? `${year}: el año más cálido desde que empezó el registro, en 1850.` : `${year}, comparado con el promedio del siglo XX.`);
+const cNote = (year) => (year < C0 ? "Mauna Loa lo mide desde 1958. Antes de la era industrial había unas 280 ppm." : `Promedio de ${year} en Mauna Loa, Hawái.` + (year === LAST ? ` Lo más reciente: ${Math.round(CNOW)} ppm, en ${CMONTH}.` : ""));
+const sNote = (year) => (year < S0 ? "Los satélites lo miden desde 1993." : year > S0 + S.length - 1 ? "Desde 1993, medido por satélites. El último año completo es 2024." : `En ${year}, comparado con 1993. Medido por satélites.`);
+function steady() { // cada texto que cambia con el año guarda sitio para su versión más larga: así nada cambia de alto, ni mueve lo de abajo, mientras pasan los años
+  const all = [["t-hint", [T0, T0 + PEAK].map(tNote)], ["c-hint", [T0, C0, LAST].map(cNote)], ["s-hint", [T0, S0, LAST].map(sNote)],
+    ["lead", [leadLine(1, true), leadLine(1), leadLine(-1), leadLine(0)]], ["sub", [subLine(0, true), ...NTH.map((_, k) => subLine(k + 1))]]];
+  for (const [id, texts] of all) {
+    const el = $(id), was = el.textContent; if (tab !== "world" || !el.offsetParent) { el.style.minHeight = ""; continue; } // en el Valle y en Puerto Rico los textos son otros
+    el.style.minHeight = "0"; let tall = 0; for (const x of texts) { el.textContent = x; tall = Math.max(tall, el.getBoundingClientRect().height); } el.textContent = was; el.style.minHeight = tall + "px";
+  }
+}
+let year = LAST, tab = "world", climbing = 0, paused = false, gone = 0, half = 0; // climbing: la subida en marcha; gone: los segundos que lleva; half: medio globo
+function put(at, path) { // el punto y su globo van sobre un año; durante la subida se deslizan por el camino (sin los picos de cada año), de un año al siguiente
+  const i = Math.min(N - 2, Math.floor(at)), k = at - i, line = path ? SOFT : T, x = X(at), top = (Y(line[i] + (line[i + 1] - line[i]) * k) / H) * 100 + "%";
+  Object.assign($("climber").style, { left: (x / W) * 100 + "%", top }); Object.assign($("bubble").style, { left: clamp(x, half, W - half) + "px", top });
+  $("walked-r").setAttribute("width", x.toFixed(1));
+}
+function setYear(y, ms = 1100) { // todo responde al año: la cima, el termómetro, el aire y el mar
+  year = clamp(Math.round(y), T0, LAST); const i = year - T0, v = T[i], f = v * 1.8;
+  const b = $("bubble"); b.firstChild.textContent = i === PEAK ? `${year} · récord` : year; b.lastChild.textContent = `${signed(f)}°F (${signed(v)}°C)`; half = b.offsetWidth / 2 + 8; put(i);
   const r = $("year"); r.value = year; r.style.setProperty("--p", ((year - T0) / (LAST - T0)) * 100 + "%"); r.setAttribute("aria-valuetext", `${year}: ${signed(f)} grados Fahrenheit`);
   for (const c of $("chips").children) c.setAttribute("aria-pressed", String(+c.dataset.year === year));
   const was = $("stripes").querySelector(".on"); if (was) was.classList.remove("on"); $("stripes").children[i].classList.add("on");
   // el termómetro
   $("thermo").style.setProperty("--k", clamp((f + 1) / 3.4, 0.05, 1).toFixed(3)); $("thermo").style.setProperty("--c", ramp(HEAT, v));
-  count($("t-val"), f, signed, ms); $("t-hint").textContent = i === PEAK ? `${year}: el año más cálido desde que empezó el registro, en 1850.` : `${year}, comparado con el promedio del siglo XX.`;
+  count($("t-val"), f, signed, ms); $("t-hint").textContent = tNote(year);
   // el aire: un punto por cada 10 ppm de CO2
   const c = year >= C0 ? C[year - C0] : null, dots = Math.round((c ?? 280) / 10); $("dome")._n = dots;
   [...$("dome").children].forEach((d, k) => d.classList.toggle("on", k < dots)); $("dome").classList.toggle("ref", !c); // sin medición, los puntos quedan tenues: son solo la referencia
   if (c) count($("c-val"), c, (x) => x.toFixed(0), ms); else { $("c-val")._now = undefined; $("c-val").textContent = "—"; }
-  $("c-hint").textContent = !c ? "Mauna Loa lo mide desde 1958. Antes de la era industrial había unas 280 ppm." : `Promedio de ${year} en Mauna Loa, Hawái.` + (year === LAST ? ` Lo más reciente: ${Math.round(CNOW)} ppm, en ${CMONTH}.` : "");
+  $("c-hint").textContent = cNote(year);
   const at = $("spark")._at(clamp(year - C0, 0, C.length - 1)); Object.assign($("spark-dot").style, { left: at[0] + "%", top: at[1] + "%", opacity: c ? 1 : 0 });
   // el mar
   const s = year >= S0 ? S[Math.min(year - S0, S.length - 1)] / 25.4 : null;
   $("tank").style.setProperty("--lv", (34 + ((s ?? 0) / 4) * 48).toFixed(1) + "%");
   if (s !== null) count($("s-val"), s, signed, ms); else { $("s-val")._now = undefined; $("s-val").textContent = "—"; }
   const sat = $("sea-line")._at(clamp(year - S0, 0, S.length - 1)); Object.assign($("sea-dot").style, { left: sat[0] + "%", top: sat[1] + "%", opacity: s === null ? 0 : 1 });
-  $("s-hint").textContent = s === null ? "Los satélites lo miden desde 1993." : year > S0 + S.length - 1 ? "Desde 1993, medido por satélites. El último año completo es 2024." : `En ${year}, comparado con 1993. Medido por satélites.`;
+  $("s-hint").textContent = sNote(year);
   if (tab === "world") head(ms);
 }
 const ORDER = [...T].sort((a, b) => b - a), NTH = ["", "", "segundo", "tercer", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno", "décimo"];
-function head(ms = 500) { // 1. Jerarquía: el número grande y sus dos líneas
+const leadLine = (f, run) => (run ? "comparado con el promedio del siglo XX" : f >= 0.05 ? "más cálido que el promedio del siglo XX" : f <= -0.05 ? "más frío que el promedio del siglo XX" : "igual que el promedio del siglo XX");
+const subLine = (place, run) => (run ? `De ${T0} a ${LAST}, año por año. Toca Pausa para detenerte donde quieras.` : place === 1 ? "El año más cálido desde que empezó el registro, en 1850. Los 10 más cálidos han llegado todos desde 2015." : place <= 10 ? `El ${NTH[place]} año más cálido registrado. Los 10 más cálidos han llegado todos desde 2015.` : "Mueve el año en la cima para ver cómo ha cambiado desde 1850.");
+function head(ms = 1100) { // 1. Jerarquía: el número grande y sus dos líneas. Durante la subida las líneas se quedan quietas: solo cambian el año y el número
   if (tab === "world") {
-    const v = T[year - T0], f = v * 1.8, place = ORDER.indexOf(v) + 1; count($("big"), f, (x) => (x < -0.05 ? Math.abs(x).toFixed(1) : signed(x)), ms); $("where").textContent = "El planeta"; $("when").textContent = year;
-    $("lead").textContent = f >= 0.05 ? "más cálido que el promedio del siglo XX" : f <= -0.05 ? "más frío que el promedio del siglo XX" : "igual que el promedio del siglo XX";
-    $("sub").textContent = place === 1 ? "El año más cálido desde que empezó el registro, en 1850. Los 10 más cálidos han llegado todos desde 2015." : place <= 10 ? `El ${NTH[place]} año más cálido registrado. Los 10 más cálidos han llegado todos desde 2015.` : "Mueve el año en la cima para ver cómo ha cambiado desde 1850.";
+    const v = T[year - T0], f = v * 1.8, place = ORDER.indexOf(v) + 1; count($("big"), f, (x) => (!climbing && x < -0.05 ? Math.abs(x).toFixed(1) : signed(x)), ms); $("where").textContent = "El planeta"; $("when").textContent = year;
+    $("lead").textContent = leadLine(f, climbing); $("sub").textContent = subLine(place, climbing);
   } else {
-    const p = LOCAL[tab]; count($("big"), p.bars.at(-1), signed, 700); $("where").textContent = p.where; $("when").textContent = "2020–2025"; $("lead").textContent = "más cálido que el promedio del siglo XX"; $("sub").textContent = "Temperatura promedio de lo que va de esta década. Las décadas de 2000, 2010 y 2020 son las tres más cálidas registradas.";
+    const p = LOCAL[tab]; count($("big"), p.bars.at(-1), signed, 1200); $("where").textContent = p.where; $("when").textContent = "2020–2025"; $("lead").textContent = "más cálido que el promedio del siglo XX"; $("sub").textContent = "Temperatura promedio de lo que va de esta década. Las décadas de 2000, 2010 y 2020 son las tres más cálidas registradas.";
   }
 }
+/* La subida va a paso tranquilo: sale a 12 años por segundo y va frenando hasta 5 al llegar a hoy, unos 20 segundos en total.
+   Los números cambian una vez por año, el punto se desliza por el camino, y el mismo botón la pausa y la sigue. */
+const PACE = [12, 5], LONG = (2 * (N - 1)) / (PACE[0] + PACE[1]), reached = (s) => PACE[0] * s - ((PACE[0] - PACE[1]) / (2 * LONG)) * s * s; // años por segundo al salir y al llegar; los segundos que dura; los años andados a los s segundos
+const settle = () => { $("peak").classList.add("settle"); setTimeout(() => $("peak").classList.remove("settle"), 420); }; // al parar, el punto llega a su año con suavidad
+const button = () => { const b = $("climb"); b.lastChild.textContent = climbing ? "Pausa" : paused ? "Seguir" : "Subir"; b.firstChild.firstChild.setAttribute("d", climbing ? "M2 1h3v10H2zM7 1h3v10H7z" : "M2.5 1l8.5 5-8.5 5z"); };
 function climb() { // sube solo, desde 1850
-  if (CALM) return setYear(LAST); cancelAnimationFrame(climbing); const ms = 5200; let t0;
-  const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / ms); setYear(T0 + (LAST - T0) * (1 - (1 - k) ** 2.2), 0); climbing = k < 1 ? requestAnimationFrame(step) : 0; if (!climbing) setYear(LAST); };
-  climbing = requestAnimationFrame(step);
+  if (CALM) return setYear(LAST);
+  if (climbing) { cancelAnimationFrame(climbing); climbing = 0; paused = true; settle(); setYear(year, 0); return button(); } // en pausa, el punto se queda en su año
+  if (!paused) gone = 0; paused = false; let last;
+  const step = (t) => {
+    gone += Math.min(0.25, (t - (last ?? t)) / 1000); last = t; // si la pantalla se duerme o se cambia de pestaña, sigue donde iba; en un teléfono lento no pierde el paso
+    if (gone >= LONG) { climbing = gone = 0; settle(); setYear(LAST, 0); return button(); }
+    const at = reached(gone), y = T0 + Math.round(at); climbing = requestAnimationFrame(step);
+    if (y !== year) setYear(y, 0); put(at, true);
+  };
+  climbing = requestAnimationFrame(step); button(); setYear(T0 + Math.round(reached(gone)), 0); put(reached(gone), true);
 }
-const stop = () => { touched = true; cancelAnimationFrame(climbing); climbing = 0; };
+const stop = () => { cancelAnimationFrame(climbing); climbing = gone = 0; paused = false; button(); };
 function drag(el, pick) { // de lado a lado cambia el año; hacia arriba o abajo, la página sigue su camino
   let held = false; const at = (e) => { const r = el.getBoundingClientRect(); pick(clamp((e.clientX - r.left) / r.width, 0, 1)); };
   el.addEventListener("pointerdown", (e) => { stop(); held = true; try { el.setPointerCapture(e.pointerId); } catch {} at(e); });
@@ -389,7 +418,7 @@ drag($("peak"), (k) => setYear(T0 + ((k * W - GL) / (W - GL - G)) * (N - 1), 160
 drag($("stripes"), (k) => setYear(T0 + Math.min(N - 1, Math.floor(k * N)), 160));
 drag($("sparkbox"), (k) => setYear(C0 + k * (C.length - 1), 160));
 drag($("seabox"), (k) => setYear(S0 + k * (S.length - 1), 160));
-new ResizeObserver(() => { const b = $("peak"); if (b.clientWidth && (b.clientWidth !== W || b.clientHeight !== H)) { mount(); setYear(year, 0); } }).observe($("peak"));
+new ResizeObserver(() => { const b = $("peak"); if (b.clientWidth && (b.clientWidth !== W || b.clientHeight !== H)) { mount(); setYear(year, 0); steady(); } }).observe($("peak"));
 
 /* 5. Los objetos también responden al dedo: se vacían y vuelven a llenarse */
 const again = (el, name, low) => { if (CALM) return; const v = el.style.getPropertyValue(name); el.style.setProperty(name, low); setTimeout(() => { if (el.style.getPropertyValue(name) === low) el.style.setProperty(name, v); }, 380); };
@@ -410,33 +439,33 @@ function bars(p) {
   const up = Math.max(...p.bars, 0), down = Math.max(...p.bars.map((v) => -v), 0), all = up + down; $("bars").style.setProperty("--z", ((down / all) * 100).toFixed(1) + "%");
   $("bars").innerHTML = p.bars.map((v, k) => `<button type="button" class="${v < 0 ? "down" : "up"}" aria-pressed="${k === p.bars.length - 1}" aria-label="${decade(k)}: ${signed(v)}°F" data-k="${k}"><i style="--h:${((Math.abs(v) / all) * 100).toFixed(1)}%;--c:${ramp(HEAT, v / 1.8)};--d:${k * 55}ms"></i></button>`).join("");
   $("axis").innerHTML = DEC.map((d) => `<span>${d.slice(0, 4)}</span>`).join("");
-  $("d-val")._now = undefined; count($("d-val"), p.bars.at(-1), signed, 700); $("d-hint").textContent = "2020–2025. Toca una barra para ver su número.";
+  $("d-val")._now = undefined; count($("d-val"), p.bars.at(-1), signed, 1200); $("d-hint").textContent = "2020–2025. Toca una barra para ver su número.";
   document.querySelectorAll("#local .fact").forEach((el, k) => { const f = p.facts[k]; el.querySelector(".label").textContent = f[0]; el.querySelector(".value span").textContent = f[1]; el.querySelector(".value small").textContent = f[2]; el.querySelector(".hint").textContent = f[3]; });
   warm(p.bars.at(-1)); const lv = (34 + (p.sea[0] / 12) * 48).toFixed(1) + "%", here = tab; // el mar sube hasta lo que ha subido en cada lugar: un pie en Port Isabel, 4½ pulgadas en San Juan
   $("tank2").style.setProperty("--lv", "34%"); $("tank2-then").textContent = p.sea[1]; $("tank2-now").style.bottom = lv; setTimeout(() => tab === here && $("tank2").style.setProperty("--lv", lv), CALM ? 0 : 650);
 }
-$("bars").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of $("bars").children) x.setAttribute("aria-pressed", String(x === b)); const k = +b.dataset.k; count($("d-val"), LOCAL[tab].bars[k], signed, 450); warm(LOCAL[tab].bars[k]); $("d-hint").textContent = decade(k) + "."; };
+$("bars").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of $("bars").children) x.setAttribute("aria-pressed", String(x === b)); const k = +b.dataset.k; count($("d-val"), LOCAL[tab].bars[k], signed, 800); warm(LOCAL[tab].bars[k]); $("d-hint").textContent = decade(k) + "."; };
 function setTab(t) {
   tab = t; stop(); for (const b of menu.querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === t)); slide();
   const world = t === "world"; $("cima").hidden = $("world").hidden = !world; $("local").hidden = world; if (!world) bars(LOCAL[t]); head();
   for (const el of document.querySelectorAll(world ? "#world .reveal" : "#local .reveal")) { el.classList.remove("in"); seen.unobserve(el); seen.observe(el); } // las barras vuelven a crecer
-  if (!world) scrollTo({ top: 0, behavior: CALM ? "auto" : "smooth" });
+  steady(); if (!world) scrollTo({ top: 0, behavior: CALM ? "auto" : "smooth" });
 }
 menu.onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.tab !== tab) setTab(b.dataset.tab); };
-addEventListener("resize", slide); document.fonts?.ready.then(slide);
+addEventListener("resize", slide); document.fonts?.ready.then(() => { slide(); steady(); });
 
 /* ---------- 2. El cristal: el reflejo sigue al dedo ---------- */
 for (const k of ["pointermove", "pointerdown"]) addEventListener(k, (e) => { const g = e.target.closest?.(".glass"); if (!g) return; const r = g.getBoundingClientRect(); g.style.setProperty("--mx", e.clientX - r.left + "px"); g.style.setProperty("--my", e.clientY - r.top + "px"); }, { passive: true });
 const seen = new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { requestAnimationFrame(() => x.target.classList.add("in")); seen.unobserve(x.target); } }, { threshold: 0.18 });
 document.querySelectorAll(".reveal").forEach((el) => seen.observe(el));
 
-slide(); setYear(LAST, 0); head();
+slide(); setYear(LAST, 0); head(); steady();
 (async () => { // el CO2 del mes más reciente: el mismo aviso mensual de NOAA que ya lee el sitio (/co2.xml)
   try {
     const r = await fetch("/co2.xml"); if (!r.ok) return;
     const f = (await r.text()).match(/Recent Mauna Loa CO2[^:]*?([A-Z][a-z]+) (\d{4}): (\d{3}(?:\.\d+)?) ppm/), m = f && new Date(`${f[1]} 1, ${f[2]}`);
     if (!f || isNaN(m) || m < new Date("2026-11-01T00:00")) return; // nunca hacia atrás
-    CNOW = Number(f[3]); CMONTH = m.toLocaleDateString("es-US", { month: "long", year: "numeric" }); if (year === LAST && !climbing) setYear(LAST, 0);
+    CNOW = Number(f[3]); CMONTH = m.toLocaleDateString("es-US", { month: "long", year: "numeric" }); if (year === LAST && !climbing) setYear(LAST, 0); steady();
   } catch {}
 })();
 if (document.documentElement.classList.contains("embed")) { // dentro de la portada, le dice a la página cuánto mide
