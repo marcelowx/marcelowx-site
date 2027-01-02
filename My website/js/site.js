@@ -1369,13 +1369,22 @@
     });
   })();
 
-  /* ---------- Newest YouTube Shorts, one in English and one in Spanish: read the
-     channel's Shorts feed (proxied by Netlify at /youtube-shorts.xml, see _redirects)
-     and show the newest one in each player's language. If the feed can't be read, or
-     has nothing newer, the players keep the IDs written in the page. ---------- */
+  /* ---------- Newest YouTube Shorts, one in English and one in Spanish.
+     Each home page is written with the newest video of each language. This looks for newer ones on every visit:
+       1. /youtube-newest.json says which Short is the newest (YouTube's embed information for the channel's list of
+          Shorts, by way of this site: see _redirects). If it is the one written in the page, that is all.
+       2. If it is another one, YouTube's feed (/youtube-shorts.xml) lists the newest videos with their titles.
+       3. If the feed is down or behind (around New Year 2027 it answered with an error on and off, for every
+          channel), the list comes from YouTube's privacy-enhanced player, which tells the page it is in which
+          videos its list holds, and the titles from YouTube's embed information. That player is about 1.4 MB:
+          it loads after the page, never with Data Saver on, and its answer is kept for the visit.
+     A video's language is told by its title. If nothing can be read, the players keep the videos written in the page. ---------- */
   (function () {
-    var frames = document.querySelectorAll("iframe[data-yt-latest]");
+    const frames = [...document.querySelectorAll("iframe[data-yt-latest]")];
     if (!frames.length || !window.fetch || !window.DOMParser) return;
+    const LIST = "UUSH-2IFehFse-CisJiPlqO9QA"; // the channel's Shorts, newest first: a list YouTube keeps for every channel
+    const PLAYER = "https://www.youtube-nocookie.com", ABOUT = "https://www.youtube.com/oembed?format=json&url=";
+    const ID = /^[A-Za-z0-9_-]{11}$/, STORE = "mwx-videos", KEEP_MS = 30 * 60 * 1000;
 
     // Each topic is posted in both languages. The small words in the title tell them apart;
     // hashtags and the names El Niño / La Niña appear in both, so they don't count.
@@ -1394,26 +1403,113 @@
       return es > en ? "es" : "en";
     }
 
-    fetch("/youtube-shorts.xml", { cache: "no-cache" })
-      .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
-      .then(function (xml) {
-        var doc = new DOMParser().parseFromString(xml, "application/xml");
-        var newest = {};
-        Array.prototype.forEach.call(doc.getElementsByTagName("entry"), function (entry) {
-          var get = function (tag) { var el = entry.getElementsByTagName(tag)[0]; return el ? el.textContent.trim() : ""; };
-          var idEl = entry.getElementsByTagNameNS("http://www.youtube.com/xml/schemas/2015", "videoId")[0];
-          var id = idEl ? idEl.textContent.trim() : "";
-          var time = Date.parse(get("published"));
-          if (!/^[A-Za-z0-9_-]{11}$/.test(id) || isNaN(time)) return;
-          var lang = language(get("title"));
-          if (!newest[lang] || time > newest[lang].time) newest[lang] = { id: id, time: time };
+    const json = (url) => fetch(url, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    const idOf = (frame) => (/\/embed\/([A-Za-z0-9_-]{11})/.exec(frame.getAttribute("src") || "") || [])[1];
+    const since = (frame) => Date.parse(frame.getAttribute("data-yt-published")) || 0;
+
+    // The newest video of each language in a list. A list without times is in YouTube's order, newest first
+    function pick(list) {
+      const newest = {};
+      list.forEach((v) => { const lang = language(v.title); if (!newest[lang] || v.time > newest[lang].time) newest[lang] = v; });
+      return newest;
+    }
+    // Put them in the players. behind: the list may be old, so only a video published after the one in the page
+    function show(newest, behind) {
+      frames.forEach((frame, i) => {
+        const video = newest[frame.getAttribute("data-yt-latest")];
+        if (!video || !ID.test(video.id) || video.id === idOf(frame) || document.activeElement === frame) return; // a player someone is using stays
+        if (behind && !(video.time > since(frame))) return;
+        const fresh = frame.cloneNode(false); // a new frame, not a new address in the old one: that would add a step to the Back button
+        fresh.src = `${PLAYER}/embed/${video.id}?rel=0`;
+        frame.replaceWith(fresh); frames[i] = fresh;
+      });
+    }
+
+    // 1. Which Short is the newest. The picture YouTube gives for the list is the picture of its first video
+    function newestId() {
+      const read = (url) => json(url).then((d) => { const m = /\/vi\/([A-Za-z0-9_-]{11})\//.exec(d.thumbnail_url || ""); if (!m) throw Error("no picture"); return m[1]; });
+      return read("/youtube-newest.json").catch(() => read(ABOUT + encodeURIComponent("https://www.youtube.com/playlist?list=" + LIST))).catch(() => "");
+    }
+
+    // 2. YouTube's feed: the newest 15, with titles and times
+    function feed() {
+      return fetch("/youtube-shorts.xml", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+        .then((xml) => {
+          const doc = new DOMParser().parseFromString(xml, "application/xml"), list = [];
+          for (const entry of doc.getElementsByTagName("entry")) {
+            const get = (tag) => { const el = entry.getElementsByTagName(tag)[0]; return el ? el.textContent.trim() : ""; };
+            const idEl = entry.getElementsByTagNameNS("http://www.youtube.com/xml/schemas/2015", "videoId")[0];
+            const id = idEl ? idEl.textContent.trim() : "", time = Date.parse(get("published"));
+            if (ID.test(id) && !isNaN(time)) list.push({ id, title: get("title"), time });
+          }
+          return list.length ? list : Promise.reject("empty");
         });
-        Array.prototype.forEach.call(frames, function (frame) {
-          var video = newest[frame.getAttribute("data-yt-latest")];
-          var shown = Date.parse(frame.getAttribute("data-yt-published")) || 0;
-          if (video && video.time > shown) frame.src = "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0";
+    }
+
+    // 3. The list of YouTube's player. A player tells the page it is in what it holds when the page says it is listening:
+    //    it is how YouTube's own script for pages learns it, and no script from YouTube runs in this page
+    function playerList() {
+      return new Promise((resolve, reject) => {
+        const net = navigator.connection;
+        if (net && (net.saveData || /2g/.test(net.effectiveType || ""))) return reject("saving data");
+        const start = () => {
+          let frame, timer, tries = 0, over = false;
+          const end = (ids) => { over = true; clearInterval(timer); clearTimeout(limit); removeEventListener("message", hear); frame.remove(); ids ? resolve(ids) : reject("no list"); };
+          const ask = () => { try { frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), PLAYER); } catch (_) { /* gone */ } };
+          const open = () => {
+            clearInterval(timer); if (frame) frame.remove();
+            const one = (frame = document.createElement("iframe"));
+            one.hidden = true; one.tabIndex = -1; one.setAttribute("aria-hidden", "true");
+            one.allowFullscreen = true; // never seen, so never full screen, but without it Safari's player writes an error in the console
+            one.src = `${PLAYER}/embed/videoseries?list=${LIST}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+            one.addEventListener("load", () => { if (over || one !== frame) return; ask(); timer = setInterval(ask, 250); }, { once: true }); // it may start listening a moment after it loads
+            document.body.appendChild(one);
+          };
+          const hear = (e) => {
+            if (e.origin !== PLAYER || e.source !== frame.contentWindow) return;
+            let said; try { said = JSON.parse(e.data); } catch (_) { return; }
+            const list = said && said.info && Array.isArray(said.info.playlist) ? said.info.playlist.filter((id) => ID.test(id)) : [];
+            if (list.length) end(list);
+            else if (said && said.event === "initialDelivery") ++tries < 4 ? open() : end(); // about one player in eight starts without its list and never gets it: a new one does
+          };
+          const limit = setTimeout(() => end(), 10000);
+          addEventListener("message", hear);
+          open();
+        };
+        if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
+      });
+    }
+    // The titles of those videos, four at a time, until there is one of each language. A video that can't be shown in a page has none
+    function titled(ids) {
+      let found = [], at = 0;
+      const more = () => {
+        const four = ids.slice(at, at + 4); at += 4;
+        return Promise.all(four.map((id) => json(ABOUT + encodeURIComponent("https://www.youtube.com/watch?v=" + id)).then((d) => ({ id, title: String(d.title || "") }), () => null))).then((got) => {
+          found = found.concat(got.filter(Boolean));
+          const newest = pick(found);
+          return (newest.es && newest.en) || at >= 12 || at >= ids.length ? found : more();
         });
-      })
-      .catch(function () { /* keep the IDs already in the page */ });
+      };
+      return more();
+    }
+
+    const page = [...frames].sort((a, b) => since(b) - since(a))[0]; // the newer of the two written in the page
+    newestId().then((top) => {
+      if (top && top === idOf(page)) return; // nothing newer than the page
+      let kept = null; try { kept = JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (_) { /* storage blocked */ }
+      if (kept && (top ? kept.top === top : Date.now() - kept.at < KEEP_MS)) return show({ es: { id: kept.es }, en: { id: kept.en } }); // worked out earlier in this visit
+      return feed()
+        .then((list) => (!top || list.some((v) => v.id === top) ? { list, behind: !top } : Promise.reject(list))) // a feed without the newest video is behind
+        .catch((old) => playerList()
+          .then((ids) => { top = top || ids[0]; return titled(ids); })
+          .then((list) => (list.length ? { list } : Promise.reject("no titles")))
+          .catch(() => (Array.isArray(old) ? { list: old, behind: true } : Promise.reject("nothing to read"))))
+        .then(({ list, behind }) => {
+          const newest = pick(list);
+          show(newest, behind);
+          if (!behind) try { sessionStorage.setItem(STORE, JSON.stringify({ at: Date.now(), top, es: newest.es && newest.es.id, en: newest.en && newest.en.id })); } catch (_) { /* storage blocked */ }
+        });
+    }).catch(() => { /* keep the videos written in the page */ });
   })();
 })();
